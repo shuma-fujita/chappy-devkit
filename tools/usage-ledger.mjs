@@ -26,7 +26,7 @@ function checkEvent(event) {
     !Number.isFinite(Date.parse(event.date + 'T00:00:00Z')) ||
     !KINDS.has(event.kind) || !VERIFICATIONS.has(event.verification) ||
     typeof event.task !== 'string' || event.task.length < 1 || event.task.length > 80 ||
-    /[\u0000-\u001f<>]/.test(event.task) ||
+    /[\u0000-\u001f]/.test(event.task) ||
     typeof event.evidence !== 'string' || !safePath.test(event.evidence) ||
     (event.event_id !== undefined && (typeof event.event_id !== 'string' || !safeID.test(event.event_id))) ||
     (event.commit_sha !== undefined && (typeof event.commit_sha !== 'string' || !safeSha.test(event.commit_sha))) ||
