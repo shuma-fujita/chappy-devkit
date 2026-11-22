@@ -57,6 +57,7 @@ h2{font-size:17px;font-weight:720;margin:0;letter-spacing:-.018em}
 footer{margin-top:29px;font-size:12px;line-height:1.9;color:#829e8f}
 footer a{color:#aad9b8}
 @media(min-width:651px) and (max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:650px){.page{padding:25px 15px 50px}.cards{grid-template-columns:1fr}.card{min-height:124px}.number{margin-top:7px;font-size:38px}header{flex-direction:column}.stamp{text-align:left}.panel{padding:17px}.history-item{grid-template-columns:1fr auto}.history time{grid-column:1/-1}.pair{grid-template-columns:34px 1fr 66px;gap:8px}.section-top{align-items:flex-start}}
+.metric-section+.metric-section{border-top:2px solid #2f5541;padding-top:26px;margin-top:30px}.metric-section h3{font-size:16px;color:#b9e8c7;margin:0 0 14px}.metric-note{font-size:12px;line-height:1.8;color:#93ad9e;margin:16px 0 0}.metric-section .compare:last-of-type{border-bottom:0}
 </style>
 </head>
 <body>
@@ -67,26 +68,11 @@ footer a{color:#aad9b8}
 <h1>ツール利用・生産性モニター</h1>
 <p class="lead">実際に使われた記録と、作業ごとの効率改善を数字で見る。</p>
 </div>
-<div class="stamp">データ時点<br><strong id="asof">—</strong><br>記録済みデータのスナップショット</div>
+<div class="stamp">データ時点<br><strong id="asof">2026-11-22</strong><br>記録済みデータのスナップショット</div>
 </header>
-<div class="cards" aria-label="利用状況">
-<div class="card"><div class="eyebrow">File Scout 本体の実行</div><div class="number" id="nodeCount">—</div><div class="sub">直接確認できたNode実行の件数</div></div>
-<div class="card accent"><div class="eyebrow">GitHub連携の実利用</div><div class="number" id="observedCount">—</div><div class="sub" id="observedSub">直接観測できたワークフローの件数</div></div>
-<div class="card"><div class="eyebrow">別チャットからの利用報告</div><div class="number" id="guideCount">—</div><div class="sub">報告と実行の直接確認は分けて集計</div></div>
-<div class="card"><div class="eyebrow">探索でのAPI操作削減</div><div class="number unknown" id="discoverySaving">—</div><div class="sub">同条件の検証2件。実開発での生産性向上は未算定</div></div>
-</div>
-<section aria-label="比較した作業">
-<div class="section-top"><div><h2>検証タスクの効率比較 <span class="mini-stat" id="caseCount"></span></h2><p class="hint">同じファイルを調べた場合の従来手順と改善手順を比較</p></div>
-<div class="switch" aria-label="比較指標を切り替え">
-<button type="button" id="modeApi" aria-pressed="true">API操作回数</button>
-<button type="button" id="modeTime" aria-pressed="false">処理時間</button>
-</div></div>
-<div class="panel"><div id="comparisonList"></div>
-<div class="footnote" id="comparisonNote">API操作回数はGitHub連携の実測値。Node版の高速化実績ではありません。</div></div>
-</section>
-<section aria-label="利用された記録"><div class="section-top"><div><h2>確認できた利用履歴</h2><p class="hint">使用状況を確認できたケースだけ表示。検証のための測定3件とは区別しています。</p></div></div>
-<div class="panel"><div class="history" id="usageHistory"></div></div>
-</section>
+<!-- DASHBOARD_VIEW_START -->
+<div class="cards" aria-label="利用状況"><div class="card"><div class="eyebrow">File Scout 本体の実行</div><div class="number">0 件</div><div class="sub">直接確認できたNode実行の件数</div></div><div class="card accent"><div class="eyebrow">GitHub連携の実利用</div><div class="number">1 件</div><div class="sub">API操作 6回を計測（1件）</div></div><div class="card"><div class="eyebrow">別チャットからの利用報告</div><div class="number">1 件</div><div class="sub">報告と直接観測した利用は別集計</div></div><div class="card"><div class="eyebrow">探索でのAPI操作削減</div><div class="number unknown">22.2–42.9%</div><div class="sub">検証2件。実開発全体の生産性向上は未算定</div></div></div><section aria-label="比較した作業"><div class="section-top"><div><h2>検証タスクの効率比較 <span class="mini-stat">（3件）</span></h2><p class="hint">API操作回数と処理時間を両方表示</p></div></div><div class="panel"><div class="metric-section"><h3>API操作回数</h3><article class="compare"><div class="compare-head"><div><b>既知ファイル5件の取得</b><span class="tag">既知ファイル</span></div><span class="delta worse">16.7% 増加</span></div><div class="pair"><span class="which">従来</span><div class="track"><div class="fill " style="width:85.7%"></div></div><span class="value">6回</span></div><div class="pair"><span class="which">改善</span><div class="track"><div class="fill after" style="width:100.0%"></div></div><span class="value">7回</span></div></article><article class="compare"><div class="compare-head"><div><b>モック関連ファイル6件の探索</b><span class="tag">関連ファイル探索</span></div><span class="delta better">22.2% 削減</span></div><div class="pair"><span class="which">従来</span><div class="track"><div class="fill " style="width:100.0%"></div></div><span class="value">9回</span></div><div class="pair"><span class="which">改善</span><div class="track"><div class="fill after" style="width:77.8%"></div></div><span class="value">7回</span></div></article><article class="compare"><div class="compare-head"><div><b>建物エディター関連3件の探索</b><span class="tag">関連ファイル探索</span></div><span class="delta better">42.9% 削減</span></div><div class="pair"><span class="which">従来</span><div class="track"><div class="fill " style="width:100.0%"></div></div><span class="value">7回</span></div><div class="pair"><span class="which">改善</span><div class="track"><div class="fill after" style="width:57.1%"></div></div><span class="value">4回</span></div></article><p class="metric-note">同じ取得対象のAPI操作を比べた検証値。実際の開発全体の生産性向上率ではありません。</p></div><div class="metric-section"><h3>処理時間</h3><article class="compare"><div class="compare-head"><div><b>既知ファイル5件の取得</b><span class="tag">既知ファイル</span></div><span class="delta worse">23.2% 増加</span></div><div class="pair"><span class="which">従来</span><div class="track"><div class="fill " style="width:81.2%"></div></div><span class="value">1.28秒</span></div><div class="pair"><span class="which">改善</span><div class="track"><div class="fill after" style="width:100.0%"></div></div><span class="value">1.58秒</span></div></article><article class="compare"><div class="compare-head"><div><b>モック関連ファイル6件の探索</b><span class="tag">関連ファイル探索</span></div><span class="delta better">40.2% 削減</span></div><div class="pair"><span class="which">従来</span><div class="track"><div class="fill " style="width:100.0%"></div></div><span class="value">1.76秒</span></div><div class="pair"><span class="which">改善</span><div class="track"><div class="fill after" style="width:59.8%"></div></div><span class="value">1.05秒</span></div></article><article class="compare"><div class="compare-head"><div><b>建物エディター関連3件の探索</b><span class="tag">関連ファイル探索</span></div><span class="delta better">54.6% 削減</span></div><div class="pair"><span class="which">従来</span><div class="track"><div class="fill " style="width:100.0%"></div></div><span class="value">2.18秒</span></div><div class="pair"><span class="which">改善</span><div class="track"><div class="fill after" style="width:45.4%"></div></div><span class="value">0.99秒</span></div></article><p class="metric-note">各方式につき1回の処理時間。通信条件で変動するため、安定した高速化率とは区別します。</p></div></div></section><section aria-label="利用された記録"><div class="section-top"><div><h2>確認できた利用履歴</h2><p class="hint">比較検証と実際の利用記録は別集計</p></div></div><div class="panel"><div class="history"><div class="history-item"><time>2026-11-22</time><div><strong>Komorebi地図JSON公開経路のGitHub調査</strong><span class="method">GitHub連携の実利用 · 直接確認</span><span class="usage-metric">API 6回 ／ ファイル 4件</span></div><a href="https://github.com/shuma-fujita/chappy-devkit/blob/main/docs/usage-observation-2026-11-22.md" target="_blank" rel="noreferrer">記録を見る</a></div><div class="history-item"><time>2026-11-22</time><div><strong>モック画面の構成調査</strong><span class="method">devkit手順の活用 · ユーザー報告</span></div><a href="https://github.com/shuma-fujita/chappy-devkit/blob/main/docs/cross-chat-test-2026-11-22.md" target="_blank" rel="noreferrer">記録を見る</a></div></div></div></section>
+<!-- DASHBOARD_VIEW_END -->
 <footer>本ページは <a href="https://github.com/shuma-fujita/chappy-devkit" target="_blank" rel="noreferrer">chappy-devkit</a> に記録された数値・報告を表示します。全チャットの自動追跡ではなく、記録がないことは「利用がなかった」という意味ではありません。比較データは各条件で1回ずつの測定で、通常開発全体の時間短縮率を表すものではありません。<br>ページは外部スクリプト・外部計測サービスを使用せず、オフラインでも動作します。</footer>
 </main>
 <!-- DASHBOARD_DATA_START -->
@@ -210,100 +196,6 @@ footer a{color:#aad9b8}
 }
 </script>
 <!-- DASHBOARD_DATA_END -->
-<script>
-'use strict';
-const raw = document.getElementById('dashboard-data').textContent;
-const report = JSON.parse(raw);
-const cases = Array.isArray(report.measurements?.cases) ? report.measurements.cases : [];
-const events = Array.isArray(report.usage?.events) ? report.usage.events : [];
-const $ = id => document.getElementById(id);
-$('asof').textContent = report.measured_at || '—';
-const node = events.filter(e => e.kind === 'node_file_scout_executed');
-const guided = events.filter(e => e.kind === 'connector_guidance_reported');
-const observed = events.filter(e => e.kind === 'connector_workflow_observed' && e.verification === 'direct_tool_observation');
-$('nodeCount').textContent = node.filter(e=>e.verification==='direct_tool_observation').length + ' 件';
-$('observedCount').textContent = observed.length + ' 件';
-$('guideCount').textContent = guided.length + ' 件';
-const apiObserved=observed.filter(e=>Number.isInteger(e.api_requests));
-if(apiObserved.length) $('observedSub').textContent = 'API操作 ' + apiObserved.reduce((n,e)=>n+e.api_requests,0) + '回を計測（' + apiObserved.length + '件）';
-const checkedDiscovery=cases.filter(e=>e.task_kind==='discovery'&&e.same_commit&&e.same_scope&&e.quality_checked&&e.baseline.relevant_found===e.candidate.relevant_found&&e.candidate.errors<=e.baseline.errors&&e.baseline.api_requests>0&&e.candidate.api_requests<e.baseline.api_requests);
-if(checkedDiscovery.length){
- const savings=checkedDiscovery.map(e=>Math.round((1-e.candidate.api_requests/e.baseline.api_requests)*1000)/10);
- $('discoverySaving').textContent = Math.min(...savings).toFixed(1)+'–'+Math.max(...savings).toFixed(1)+'%';
-}
-$('caseCount').textContent = '(' + cases.length + '件)';
-const titles = {known_files:'場所が分かっているファイルの取得',discovery:'関連ファイルの探索'};
-const names = {'docs/benchmark-2026-11-22.md':'既知ファイル5件の取得','docs/benchmark-discovery-2026-11-22.md':'モック関連ファイル6件の探索','docs/benchmark-guide-2026-11-22.md':'建物エディター関連3件の探索'};
-const pretty = (n,mode) => mode === 'api' ? n + '回' : (n / 1000).toFixed(2) + '秒';
-let mode = 'api';
-function add(parent,tag,css,text) {
-  const e=document.createElement(tag);
-  if(css)e.className=css;
-  if(text !== undefined)e.textContent=text;
-  parent.append(e);
-  return e;
-}
-function comparisonRow(root,record) {
-  const before = mode==='api' ? record.baseline.api_requests : record.baseline.elapsed_ms;
-  const after = mode==='api' ? record.candidate.api_requests : record.candidate.elapsed_ms;
-  const max=Math.max(before,after,1);
-  const item=add(root,'div','compare');
-  const header=add(item,'div','compare-head');
-  const label=add(header,'div');
-  add(label,'b',null,names[record.source]||titles[record.task_kind]||'比較ケース');
-  add(label,'span','tag',record.task_kind==='known_files'?'既知ファイル · '+record.runner:'探索タスク · '+record.runner);
-  let text='差分なし', cls='same';
-  if(before===0) text='比較不可';
-  else {
-    const percent=Math.round(Math.abs((before-after)/before)*1000)/10;
-    if(after<before){text=percent+'% 少ない';cls='better';}
-    else if(after>before){text=percent+'% 多い';cls='worse';}
-  }
-  add(header,'span','delta '+cls,text);
-  for(const [kind,value] of [['従来',before],['改善',after]]){
-    const row=add(item,'div','pair');
-    add(row,'span','which',kind);
-    const track=add(row,'div','track');
-    const fill=add(track,'div','fill '+(kind==='改善'?'after':''));
-    fill.style.width=(value===0?0:Math.max(2,value/max*100))+'%';
-    add(row,'span','value',pretty(value,mode));
-  }
-}
-function render() {
-  const root=$('comparisonList');root.replaceChildren();
-  if(cases.length===0)add(root,'p','empty','比較データはまだありません。');
-  for(const item of cases)comparisonRow(root,item);
-  $('modeApi').setAttribute('aria-pressed',String(mode==='api'));
-  $('modeTime').setAttribute('aria-pressed',String(mode==='time'));
-  $('comparisonNote').textContent=mode==='api'
-    ? 'GitHub連携を使った検証時のAPI操作回数。取得対象を揃えた比較であり、Node版ツールの実行回数や実開発全体の生産性とは別です。'
-    : '処理時間は各手順1回ずつの計測値で、通信状況によって変動します。恒常的な高速化や開発工数の削減率を示すものではありません。';
-}
-$('modeApi').addEventListener('click',()=>{mode='api';render();});
-$('modeTime').addEventListener('click',()=>{mode='time';render();});
-render();
-const history=$('usageHistory');
-if(!events.length)add(history,'p','empty','利用を確認できる記録はまだありません。');
-const repo='https://github.com/shuma-fujita/chappy-devkit/blob/main/';
-for(const event of [...events].reverse()){
- const row=add(history,'div','history-item');
- add(row,'time',null,event.date||'日付不明');
- const middle=add(row,'div');
- add(middle,'strong',null,event.task||'利用記録');
- const method=event.kind==='node_file_scout_executed'?'File Scout本体の実行'
- :event.kind==='connector_workflow_observed'?'GitHub連携の実利用を直接確認':'GitHub連携でdevkit手順を参考';
- add(middle,'span','method',method+(event.verification==='user_report'?' · ユーザー報告':' · 直接確認'));
- const measured=[];
- if(Number.isInteger(event.api_requests))measured.push('API '+event.api_requests+'回');
- if(Number.isInteger(event.files_read))measured.push('ファイル '+event.files_read+'件');
- if(Number.isInteger(event.elapsed_ms))measured.push('経過 '+(event.elapsed_ms/1000).toFixed(2)+'秒');
- if(measured.length)add(middle,'span','usage-metric',measured.join(' ／ '));
- const path=event.evidence||'';
- if(/^docs\/[A-Za-z0-9._-]+\.md$/.test(path)){
-   const link=add(row,'a',null,'記録を見る');
-   link.href=repo+path;link.target='_blank';link.rel='noreferrer';
- }
-}
-</script>
+
 </body>
 </html>
