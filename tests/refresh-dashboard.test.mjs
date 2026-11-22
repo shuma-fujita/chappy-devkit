@@ -43,3 +43,31 @@ test('missing or duplicated markers cannot silently overwrite unrelated files', 
   assert.throws(()=>refreshDashboard('<html></html>',measurements,usage,'2026-11-22'),/markers/);
   assert.throws(()=>refreshDashboard(index+index,measurements,usage,'2026-11-22'),/markers/);
 });
+
+test('monitor must show all data with JavaScript disabled (iOS file preview)', () => {
+  const rendered=refreshDashboard(index, measurements, usage, '2026-11-22');
+  // All bars, counts and history items must exist as ordinary DOM HTML.
+  assert.equal((rendered.match(/class="pair"/g) || []).length, measurements.cases.length * 4);
+  assert.equal((rendered.match(/class="history-item"/g) || []).length, usage.events.length);
+  assert.ok(rendered.includes('<h3>API操作回数</h3>'));
+  assert.ok(rendered.includes('<h3>処理時間</h3>'));
+  assert.ok(rendered.includes('GitHub連携の実利用'));
+  assert.ok(rendered.includes('API操作 6回'));
+  assert.ok(!rendered.includes('id="modeTime"'));
+  assert.equal((rendered.match(/<script/g)||[]).length,1);
+  assert.ok(rendered.includes('type="application/json"'));
+});
+test('new observations are rendered statically without a preview refresh script', () => {
+  const next = structuredClone(usage);
+  next.events.push({
+    date:'2026-11-22',kind:'connector_workflow_observed',
+    task:'another directly witnessed GitHub investigation',
+    evidence:'docs/usage-observation-2026-11-22.md',
+    verification:'direct_tool_observation',event_id:'example-observation-001',
+    api_requests:2,files_read:1,
+  });
+  const rendered=refreshDashboard(index,measurements,next,'2026-11-22');
+  assert.ok(rendered.includes('another directly witnessed GitHub investigation'));
+  assert.ok(rendered.includes('API 2回'));
+  assert.equal((rendered.match(/class="history-item"/g)||[]).length, next.events.length);
+});
