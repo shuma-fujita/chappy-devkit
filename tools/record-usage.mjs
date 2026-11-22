@@ -36,9 +36,9 @@ export function parseRecordArgs(args) {
   return record;
 }
 
-export function prepareRecording({usage,measurements,html,date,entry}) {
+export function prepareRecording({usage,measurements,efficiency,html,date,entry}) {
   const result=recordEvent(usage,entry);
-  const updated=refreshDashboard(html,measurements,result.data,date);
+  const updated=refreshDashboard(html,measurements,result.data,date,efficiency);
   return {added:result.added, usage:result.data, html:updated};
 }
 
@@ -66,9 +66,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const usagePath=path('data/usage-events.json'), dashboardPath=path('dashboard/index.html');
       const usage=JSON.parse(readFileSync(usagePath,'utf8'));
       const measurements=JSON.parse(readFileSync(path('data/measurement-pairs.json'),'utf8'));
+      const efficiency=JSON.parse(readFileSync(path('data/efficiency-cases.json'),'utf8'));
       const html=readFileSync(dashboardPath,'utf8');
       const todayUTC=new Date().toISOString().slice(0,10);
-      const output=prepareRecording({usage,measurements,html,date:todayUTC,entry});
+      const output=prepareRecording({usage,measurements,efficiency,html,date:todayUTC,entry});
       if(output.added) {
         // Validate and prepare both outputs before modifying either target.
         const useTmp=usagePath+'.tmp', dashTmp=dashboardPath+'.tmp';
