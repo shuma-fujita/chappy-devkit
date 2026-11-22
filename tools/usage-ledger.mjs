@@ -53,12 +53,13 @@ export function validateEvents(data) {
       data.schema_version !== 1 || !Array.isArray(data.events) ||
       Object.keys(data).some(key => !['schema_version','events'].includes(key)) ||
       data.events.length > 200) throw new Error('Invalid usage event dataset');
-  const ids=new Set(), legacy=new Set();
+  const ids=new Set(), naturalKeys=new Set();
   for (const event of data.events) {
     checkEvent(event);
-    const key=event.event_id || [event.date,event.kind,event.task,event.evidence].join('|');
-    if (legacy.has(key)) throw new Error('Duplicate usage event');
-    legacy.add(key);
+    // A changed event_id must never double-count the very same recorded action.
+    const naturalKey=[event.date,event.kind,event.task,event.evidence].join('|');
+    if (naturalKeys.has(naturalKey)) throw new Error('Duplicate usage event');
+    naturalKeys.add(naturalKey);
     if (event.event_id) {
       if(ids.has(event.event_id)) throw new Error('Duplicate usage event_id');
       ids.add(event.event_id);
@@ -71,8 +72,11 @@ export function validateEvents(data) {
 export function recordEvent(dataset, entry) {
   validateEvents(dataset);
   checkEvent(entry);
-  const key = entry.event_id || [entry.date,entry.kind,entry.task,entry.evidence].join('|');
-  const matching = dataset.events.find(e => (e.event_id || [e.date,e.kind,e.task,e.evidence].join('|')) === key);
+  const naturalKey = e => [e.date,e.kind,e.task,e.evidence].join('|');
+  const matching = dataset.events.find(e =>
+    (entry.event_id && e.event_id === entry.event_id) ||
+    naturalKey(e) === naturalKey(entry)
+  );
   if (matching) {
     if(JSON.stringify(matching) !== JSON.stringify(entry)) throw new Error('Conflicting usage record with same identifier');
     return {data:dataset,added:false};
