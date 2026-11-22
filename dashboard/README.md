@@ -17,22 +17,54 @@
 - **生産性の比較グラフ：** `data/measurement-pairs.json` の過去の実測。API操作回数と処理時間を切り替えられる。比較は同じタスク・コミット・取得対象で記録できたケースのみ。
 - **実開発の生産性向上：** 本番作業の総工数削減を実測したデータがないため「未算定」。過去の検証だけで生産性が何%上がったと表示しない。
 
-現時点の初期値は**Node版の実行確認0件（記録ベース）／ガイド利用報告1件／比較検証3件**。この0件は全チャットにおける利用実態の断定ではない。
+現時点の初期値は**Node版の実行確認0件／直接観測した連携活用0件／ガイド利用報告1件／比較検証3件**。この0件は全チャットにおける利用実態の断定ではない。
+
+## 利用実績の分類（実行と報告は別）
+
+- `node_file_scout_executed`：Node版File Scoutそのものの起動を直接確認できた場合に限る
+- `connector_workflow_observed`：チャッピーが既存GitHub連携を実際に使い、devkitに記載した手順でファイル調査をしたと直接確認できた場合に限る
+- `connector_guidance_reported`：別チャット等からの利用報告。GitHub連携の実使用をこのチャットで直接観測した回数とは混ぜない
+
+追加した記録には、確認できた場合だけ `api_requests`、`elapsed_ms`、`files_read`、`commit_sha` を保存する。未計測の数値を0で埋めない。時刻・ソース本文・トークン・会話内容は保存しない。
+
+**既存1件はユーザーの利用報告であり、直接観測されたFile Scout本体実行ではない。** 記録のないチャットを「ツール不使用」と決めつけない。
 
 ## 記録を追加・ページを更新する
 
-過去のGitHub操作の実測を後から捏造せず、**利用事実が確認できる場合だけ** `data/usage-events.json` にイベントを追加する。必須フィールド：`date`、`kind`、`task`、`evidence`、`verification`。関連する検証メモの `docs/*.md` のパスを示す。Node版の実行を確認できたときだけ `node_file_scout_executed` を使う。
+**ローカルで最も簡単な方法：** devkitルートから次のコマンドを使う。関連する `docs/*.md` の検証記録を**先に用意する**（実測のあるものだけ）。以下は入力形式の例であり、未実施の利用を記録するものではない。
+
+```bash
+node tools/record-usage.mjs \
+  --date 2026-11-22 \
+  --kind connector_workflow_observed \
+  --verification direct_tool_observation \
+  --task "実際に調査した内容の短い名前" \
+  --evidence docs/実測の根拠.md \
+  --event-id observation-20261122-001 \
+  --api-requests 4 \
+  --files-read 2
+```
+
+これで、同一イベントの重複登録を防ぎながら **`data/usage-events.json` と `dashboard/index.html` を一度に更新**する。同じIDで数値だけを変える操作は拒否する。API回数・時間・ファイル数などは直接測れた場合だけ指定し、計測していなければ省略する。
+
+このコマンドは**Nodeを動かせるローカル環境専用**。ChatGPTのGitHub連携だけの環境で、このNodeコードが自動起動するわけではない。チャッピーがGitHub連携で実際の利用を確認できた場合も、ログの書き込みは **devkit側だけ** に行い、モニターへ反映する。その更新にはGitHubの書き込み操作が必要であり、完全自動・無料のリアルタイム監視ではない。
+
+既存の実測比較は [計測ルール](../docs/MEASUREMENT.md) に従う。誤解を避けるため、File Scoutの利用回数とGitHub API要求数は別指標として扱う。
+
+
+
+ログは**利用事実が確認できる場合だけ**追加する。関連する根拠文書の `docs/*.md` パスを明記し、Node版の実行を確認できた場合にだけ `node_file_scout_executed` を使用する。
 
 実測比較は [計測ルール](../docs/MEASUREMENT.md) に従い `data/measurement-pairs.json` に追記。記録はソース本文・個人情報・秘密を含まない最小限の件数・時間に限る。
 
-ローカルのNode.js環境で、次のコマンドをdevkitのルートから実行すれば、記録済みデータをページ内へ埋め込んで更新できる：
+比較データだけを書き換えた場合など、利用イベントを追加せずに再生成したいときは次を使う：
 
 ```bash
 node tools/refresh-dashboard.mjs
 node --test tests/refresh-dashboard.test.mjs
 ```
 
-更新するのは `dashboard/index.html` だけ。**ブラウザ表示だけではGitHubの記録やページは更新されない**。GitHubへ更新を反映するには通常のコミットが必要。
+この単独の再生成コマンドで更新するのは `dashboard/index.html` だけ。**ブラウザ表示だけではGitHubの記録やページは更新されない**。GitHubへ更新を反映するには通常のコミットが必要。
 
 ## データ収集の制約
 
