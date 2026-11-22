@@ -39,7 +39,7 @@ node tools/record-usage.mjs \
   --kind connector_workflow_observed \
   --verification direct_tool_observation \
   --task "実際に調査した内容の短い名前" \
-  --evidence docs/実測の根拠.md \
+  --evidence docs/observation-2026-11-22.md \
   --event-id observation-20261122-001 \
   --api-requests 4 \
   --files-read 2
