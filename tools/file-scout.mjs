@@ -5,6 +5,7 @@
  * Supports a GitHub REST adapter or caller-supplied read-only adapter.
  */
 import { pathToFileURL } from 'node:url';
+import { traceReferences } from './reference-tracker.mjs';
 
 const HARD_MAX_FILES = 20;
 const HARD_MAX_TOTAL_BYTES = 1_000_000;
@@ -57,7 +58,7 @@ function scorePath(path, terms) {
  * Lists a pinned tree and optionally retrieves ranked or explicitly selected files.
  * The caller controls which repository is in scope. No data is persisted.
  */
-export async function runFileScout({ adapter, repository, ref = 'main', query = '', paths = [], listOnly = false, maxFiles = DEFAULT_MAX_FILES, maxFileBytes = DEFAULT_MAX_FILE_BYTES, maxTotalBytes = DEFAULT_MAX_TOTAL_BYTES, summary = false, now = () => Date.now() }) {
+export async function runFileScout({ adapter, repository, ref = 'main', query = '', paths = [], listOnly = false, maxFiles = DEFAULT_MAX_FILES, maxFileBytes = DEFAULT_MAX_FILE_BYTES, maxTotalBytes = DEFAULT_MAX_TOTAL_BYTES, summary = false, trace = false, fragmentDir = null, now = () => Date.now() }) {
   checkRepo(repository);
   checkRef(ref);
   checkPositiveInt(maxFiles, 'maxFiles', HARD_MAX_FILES);
@@ -100,7 +101,7 @@ export async function runFileScout({ adapter, repository, ref = 'main', query = 
     // No query => do not blindly fetch the first N files in an unknown repository.
     chosen = terms.length ? ranked.slice(0, maxFiles) : [];
   }
-  const files = [], skipped = [];
+  const files = [], skipped = [], sourceFiles = [];
   for (const e of chosen) {
     if (typeof e.size === 'number' && (e.size > maxFileBytes || e.size > maxTotalBytes - metrics.bytes_read)) {
       skipped.push({ path: e.path, reason: 'size_limit' });
@@ -122,6 +123,7 @@ export async function runFileScout({ adapter, repository, ref = 'main', query = 
         continue;
       }
       files.push({ path: e.path, blob_sha: data.sha || e.sha || null, bytes: size, ...(summary ? {} : { content: data.content }) });
+      if (trace) sourceFiles.push({ path: e.path, content: data.content });
       metrics.bytes_read += size;
       metrics.files_read += 1;
     } catch (err) {
@@ -130,8 +132,22 @@ export async function runFileScout({ adapter, repository, ref = 'main', query = 
       // Avoid echoing raw error details that might include tokens or sensitive responses.
     }
   }
+  let reference_trace = null;
+  if (trace && sourceFiles.length) {
+    reference_trace = await traceReferences({
+      entries: tree.entries, initialFiles: sourceFiles,
+      readFile: path => call('readFile', repository, path, sha),
+      maxDepth: 2,
+      maxExtraFiles: Math.min(8, HARD_MAX_FILES - metrics.files_read),
+      maxFileBytes, maxTotalBytes, fragmentDir,
+    });
+    metrics.files_read += reference_trace.additional_reads.length;
+    metrics.bytes_read += reference_trace.additional_reads.reduce((n, f) => n + f.bytes, 0);
+    metrics.skipped_files += reference_trace.skipped.length;
+    metrics.errors += reference_trace.errors.length;
+  }
   metrics.elapsed_ms = Math.max(0, now() - start);
-  return { tool: 'chappy-file-scout', version: '0.1', mode: 'read', repository, commit_sha: sha, files, skipped, ...(paths.length || terms.length ? {} : { notice: 'No query or explicit paths: no source files were fetched.' }), metrics };
+  return { tool: 'chappy-file-scout', version: trace ? '0.2' : '0.1', mode: 'read', repository, commit_sha: sha, files, skipped, ...(trace ? { reference_trace: reference_trace || { candidates: [], edges: [], note: 'No seed files were read.' } } : {}), ...(paths.length || terms.length ? {} : { notice: 'No query or explicit paths: no source files were fetched.' }), metrics };
 }
 
 /** GitHub REST adapter. Private repos require GITHUB_TOKEN/GH_TOKEN with read access. */
@@ -171,7 +187,7 @@ export function createGitHubRestAdapter({ token = '', fetchImpl = globalThis.fet
 }
 
 function usage() {
-  return `Chappy File Scout v0.1 (READ ONLY)\n\nUsage:\n  node tools/file-scout.mjs --repo owner/name --query "layout panel" [--summary]\n  node tools/file-scout.mjs --repo owner/name --list --query "panel"\n  node tools/file-scout.mjs --repo owner/name --ref <commitSHA> --path src/a.js --path src/b.js\n\nOptions:\n  --repo owner/name     Required repository\n  --ref branch-or-sha   Default: main; pinned to one commit\n  --query words         Filename/path search (not semantic search)\n  --path path           Repeatable exact path selection\n  --list                List candidate paths only\n  --summary             Omit source text from JSON output\n  --max-files N         Default 8; hard cap 20\n  --max-file-bytes N    Default 120000; hard cap 1000000\n  --max-total-bytes N   Default 400000; hard cap 1000000\n  --help                Print help\n\nPrivate repos: supply GITHUB_TOKEN or GH_TOKEN with read-only access.\nWrites no files and makes only GitHub GET requests.\n`;
+  return `Chappy File Scout v0.1 (READ ONLY)\n\nUsage:\n  node tools/file-scout.mjs --repo owner/name --query "layout panel" [--summary]\n  node tools/file-scout.mjs --repo owner/name --list --query "panel"\n  node tools/file-scout.mjs --repo owner/name --ref <commitSHA> --path src/a.js --path src/b.js\n\nOptions:\n  --repo owner/name     Required repository\n  --ref branch-or-sha   Default: main; pinned to one commit\n  --query words         Filename/path search (not semantic search)\n  --path path           Repeatable exact path selection\n  --list                List candidate paths only\n  --summary             Omit source text from JSON output\n  --trace               Opt-in static reference tracking (v0.2)\n  --fragment-dir PATH   Optional fragment('name') convention, e.g. panels\n  --max-files N         Default 8; hard cap 20\n  --max-file-bytes N    Default 120000; hard cap 1000000\n  --max-total-bytes N   Default 400000; hard cap 1000000\n  --help                Print help\n\nPrivate repos: supply GITHUB_TOKEN or GH_TOKEN with read-only access.\nWrites no files and makes only GitHub GET requests.\n`;
 }
 export function parseArgs(argv) {
   const out = { paths: [] };
@@ -180,7 +196,8 @@ export function parseArgs(argv) {
     if (['--help', '-h'].includes(arg)) { out.help = true; continue; }
     if (arg === '--list') { out.listOnly = true; continue; }
     if (arg === '--summary') { out.summary = true; continue; }
-    const dest = ({ '--repo': 'repository', '--ref': 'ref', '--query': 'query', '--path': 'paths', '--max-files': 'maxFiles', '--max-file-bytes': 'maxFileBytes', '--max-total-bytes': 'maxTotalBytes' })[arg];
+    if (arg === '--trace') { out.trace = true; continue; }
+    const dest = ({ '--repo': 'repository', '--ref': 'ref', '--query': 'query', '--path': 'paths', '--max-files': 'maxFiles', '--max-file-bytes': 'maxFileBytes', '--max-total-bytes': 'maxTotalBytes', '--fragment-dir': 'fragmentDir' })[arg];
     if (!dest || i + 1 >= argv.length || argv[i + 1].startsWith('--')) throw new Error(`Unknown or incomplete argument: ${arg}`);
     let value = argv[++i];
     if (dest.startsWith('max')) value = Number(value);
