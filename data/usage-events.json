@@ -7,6 +7,17 @@
       "task": "モック画面の構成調査",
       "evidence": "docs/cross-chat-test-2026-11-22.md",
       "verification": "user_report"
+    },
+    {
+      "date": "2026-11-22",
+      "kind": "connector_workflow_observed",
+      "task": "Komorebi地図JSON公開経路のGitHub調査",
+      "evidence": "docs/usage-observation-2026-11-22.md",
+      "verification": "direct_tool_observation",
+      "event_id": "map-publish-connector-20261122-01",
+      "api_requests": 6,
+      "files_read": 4,
+      "commit_sha": "affbda0b30ec6ff62e7ae8d9ac8770fdae4d52a4"
     }
   ]
 }
