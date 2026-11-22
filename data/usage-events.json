@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "events": [
+    {
+      "date": "2026-11-22",
+      "kind": "connector_guidance_reported",
+      "task": "モック画面の構成調査",
+      "evidence": "docs/cross-chat-test-2026-11-22.md",
+      "verification": "user_report"
+    }
+  ]
+}
