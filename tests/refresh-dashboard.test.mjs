@@ -17,7 +17,7 @@ test('standalone dashboard includes exactly three real comparisons and the repor
   assert.equal(data.measurements.cases.length, 3);
   assert.equal(data.usage.events.filter(e => e.kind === 'connector_guidance_reported').length, 1);
   assert.equal(data.usage.events.filter(e => e.kind === 'node_file_scout_executed').length, 0);
-  assert.ok(report.includes('実開発の生産性向上'));
+  assert.ok(report.includes('実開発全体の生産性向上'));
   assert.ok(report.includes('未算定'));
 });
 test('updating the dashboard twice using the same data is idempotent', () => {
