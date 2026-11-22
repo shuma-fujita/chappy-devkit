@@ -67,7 +67,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const usage=JSON.parse(readFileSync(usagePath,'utf8'));
       const measurements=JSON.parse(readFileSync(path('data/measurement-pairs.json'),'utf8'));
       const html=readFileSync(dashboardPath,'utf8');
-      const output=prepareRecording({usage,measurements,html,date:entry.date,entry});
+      const todayUTC=new Date().toISOString().slice(0,10);
+      const output=prepareRecording({usage,measurements,html,date:todayUTC,entry});
       if(output.added) {
         // Validate and prepare both outputs before modifying either target.
         const useTmp=usagePath+'.tmp', dashTmp=dashboardPath+'.tmp';
