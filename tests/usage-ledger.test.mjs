@@ -9,6 +9,7 @@ const fixture = name => readFileSync(fileURLToPath(new URL('../'+name,import.met
 const actualUsage=JSON.parse(fixture('data/usage-events.json'));
 const usage={schema_version:1,events:actualUsage.events.filter(e=>e.kind==='connector_guidance_reported')}; // stable isolated test fixture
 const measurements=JSON.parse(fixture('data/measurement-pairs.json'));
+const efficiency=JSON.parse(fixture('data/efficiency-cases.json'));
 const html=fixture('dashboard/index.html');
 const observed={
  date:'2026-11-22',kind:'connector_workflow_observed',task:'mock panel file reference lookup',
@@ -85,7 +86,7 @@ test('event cap enforced',()=>{
 });
 test('prepare recording refreshes dashboard without changing input objects',()=>{
  const copy=JSON.stringify(usage);
- const out=prepareRecording({usage,measurements,html,date:'2026-11-22',entry:observed});
+ const out=prepareRecording({usage,measurements,efficiency,html,date:'2026-11-22',entry:observed});
  assert.equal(out.added,true);
  assert.equal(JSON.stringify(usage),copy);
  const match=out.html.match(/<script type="application\/json" id="dashboard-data">\s*([\s\S]*?)\s*<\/script>/);
