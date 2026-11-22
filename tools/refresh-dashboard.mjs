@@ -8,8 +8,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluateWork } from './evaluate-work.mjs';
 import { validateEvents, summarizeUsage } from './usage-ledger.mjs';
+import { renderStaticView } from './dashboard-static-view.mjs';
 export { validateEvents } from './usage-ledger.mjs';
 
+const viewStart = '<!-- DASHBOARD_VIEW_START -->\n';
+const viewEnd = '\n<!-- DASHBOARD_VIEW_END -->';
 const start = '<!-- DASHBOARD_DATA_START -->\n<script type="application/json" id="dashboard-data">\n';
 const end = '\n</script>\n<!-- DASHBOARD_DATA_END -->';
 export function refreshDashboard(html, measurements, usage, measuredAt) {
@@ -21,13 +24,23 @@ export function refreshDashboard(html, measurements, usage, measuredAt) {
   const usage_summary = summarizeUsage(usage);
   const a = html.indexOf(start);
   const b = html.indexOf(end, a + start.length);
-  if (a < 0 || b < 0 || html.indexOf(start, a + start.length) !== -1 || html.indexOf(end, b + end.length) !== -1) {
-    throw new Error('Dashboard data markers missing or duplicated');
+  const v = html.indexOf(viewStart);
+  const w = html.indexOf(viewEnd, v + viewStart.length);
+  if (a < 0 || b < 0 || v < 0 || w < 0 ||
+    html.indexOf(start, a + start.length) !== -1 ||
+    html.indexOf(end, b + end.length) !== -1 ||
+    html.indexOf(viewStart, v + viewStart.length) !== -1 ||
+    html.indexOf(viewEnd, w + viewEnd.length) !== -1) {
+    throw new Error('Dashboard data/view markers missing or duplicated');
   }
-  // Escaping prevents closing the inert JSON script tag via injected text.
+  if (!/<strong id="asof">[^<]*<\/strong>/.test(html)) throw new Error('Missing snapshot date');
   const payload = JSON.stringify({schema_version:1, measured_at:measuredAt, measurements, usage, usage_summary}, null, 2)
     .replaceAll('<', '\\u003c').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
-  return html.slice(0, a) + start + payload + end + html.slice(b + end.length);
+  const withView = html.slice(0,v) + viewStart + renderStaticView(measurements,usage,usage_summary) + viewEnd + html.slice(w+viewEnd.length);
+  const c = withView.indexOf(start);
+  const d = withView.indexOf(end,c+start.length);
+  const withData = withView.slice(0,c) + start + payload + end + withView.slice(d+end.length);
+  return withData.replace(/<strong id="asof">[^<]*<\/strong>/, '<strong id="asof">'+measuredAt+'</strong>');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
