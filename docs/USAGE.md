@@ -1,4 +1,4 @@
-# Chappy File Scout v0.1 — 利用ガイド
+# Chappy File Scout v0.2 — 利用ガイド（v0.1互換）
 
 **ChatGPT（チャッピー）用の独自開発支援ツールです。GitHub公式サービスではありません。**
 
@@ -88,6 +88,37 @@ node --test tests/*.test.mjs
 - 機密ファイル名に見えるもの、バイナリ、大きすぎるファイルを避ける。ツリーが省略されている場合は安全のため停止。
 - GitHubへのHTTPリクエストはGETのみ。取得したソースは**メモリと標準出力**にのみ置き、ローカルファイルへの自動保存はしない。
 - --summary を指定せずに実行した場合は、ソース本文が標準出力に表示される。チャット・端末のログに残る可能性には注意する。
+
+## v0.2：参照関係・生成元の追跡（任意機能）
+
+`--trace` を付けたときだけ、最大2段階の静的な参照関係を調べる。指定しない場合はv0.1と同じ動作で、追跡用の追加読み取りは発生しない。
+
+~~~bash
+# まず候補を調べる（余計な読み取りはしない）
+node tools/file-scout.mjs --repo owner/repo --list --query "mock game"
+
+# 必要なときだけ参照追跡。本文を出さず候補・理由・件数を確認
+node tools/file-scout.mjs --repo owner/repo --query "mock game" --trace --summary
+
+# プロジェクト独自のfragment('name')が、panels/name.htmlを指す慣例がある場合だけ
+node tools/file-scout.mjs --repo owner/repo --query "mock game" --trace --fragment-dir panels --summary
+
+# 同一コミットの明示パスを起点に調べる
+node tools/file-scout.mjs --repo owner/repo --ref aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --path app/mock.html --trace --summary
+~~~
+
+**新しい結果：** `reference_trace` に `candidates`（参照候補と `reason` / `from_path` / `depth`）、`edges`（関係）、`additional_reads`、`skipped`、`unresolved_count` を表示する。`candidates` は同じコミットにパスが存在するという意味での**候補**であり、すべての本文を取得・解析済みとは限らない。
+
+- JSの静的`import`・`export from`、HTMLのscript/link、CSSの`@import`、固定文字列の`read(...)`・`write(...)` などを対象とする。
+- 同じフォルダの `build*.mjs` など、最大4件の生成スクリプト候補を読み、`write('mock.html', ...)` のような生成元の逆引きを試みる。
+- 参照解析は**ヒューリスティック**。複雑な式、動的なパス、コメント中の類似表記、生成スクリプト以外の逆方向参照は完全には解釈できない。
+- 最大2段階、追跡の追加ファイル読み取りは最大8件。初期取得と合わせたファイル総数は最大20件、合計バイト数は従来の `--max-total-bytes` 制限を維持する。
+- 追跡用の読み取りも、最初に固定した**同じコミットSHA**を使う。対象リポジトリ以外・外部URL・機密ファイルを追跡しない。
+- 参照追跡のための追加GETが発生するので、**ファイル名を知っている簡単な調査では使わない**。取得内容はメモリで扱い、GitHubのblobやコミットに保存しない。
+- `--summary` でも追跡解析は本文を一時的に読み込むが、JSON出力にはソース本文を載せない。
+- GitHub連携だけのチャットでは**Node版の自動実行は未実装**。前述の方式Aによる通常の読み取りと、Node版の実行を混同しない。
+
+v0.2の設計資料： [関連ファイル追跡設計](file-scout-v0.2-design.md)。
 
 ## 効果測定（初期版）
 
