@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Chappy Devkit | 利用・効果モニター</title>
+<style>
+:root{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;color:#e9f2ee;background:#0b1412;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse 65% 36% at 85% -5%,#14362b 0%,transparent 75%),#0b1412;color:#e9f2ee}
+.page{max-width:1130px;margin:0 auto;padding:38px 25px 76px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:37px}
+.brand{display:flex;align-items:center;gap:11px;color:#d9f0e2;font-size:13px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+.brand .mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #426b59;background:#1c3c2d;border-radius:12px;font-size:19px}
+h1{font-size:clamp(27px,4vw,41px);line-height:1.19;letter-spacing:-.045em;margin:14px 0 8px}
+.lead{color:#94aaa0;font-size:14px;line-height:1.8;margin:0}
+.stamp{color:#97b4a4;font-size:12px;line-height:1.7;text-align:right;margin-top:10px}
+.stamp strong{color:#d5e8da;font-weight:650}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:29px}
+.card,.panel{border:1px solid #2a4037;background:linear-gradient(140deg,rgba(24,44,36,.94),rgba(16,31,27,.97));border-radius:17px}
+.card{padding:23px 21px;min-height:157px}
+.card .eyebrow{font-size:12px;font-weight:650;color:#9eb3a9;line-height:1.6}
+.number{font-size:44px;font-weight:750;line-height:1.25;letter-spacing:-.035em;margin-top:12px;font-variant-numeric:tabular-nums;color:#effaf3}
+.number small{font-size:16px;letter-spacing:0;margin-left:4px;color:#b3c8b9}
+.number.unknown{font-size:24px;color:#d5e0d9;letter-spacing:-.02em;margin-top:21px}
+.card .sub{font-size:11px;color:#8da698;margin-top:7px;line-height:1.7}
+.card.accent{border-color:#3d815b;background:linear-gradient(140deg,#193f30,#122c23)}
+.card.accent .number{color:#a7f3b9}
+section{margin-top:28px}.section-top{display:flex;justify-content:space-between;align-items:flex-end;gap:13px;flex-wrap:wrap;margin-bottom:14px}
+h2{font-size:17px;font-weight:720;margin:0;letter-spacing:-.018em}
+.hint{color:#8ba79a;font-size:12px;margin:5px 0 0;line-height:1.8}
+.switch{display:flex;gap:4px;padding:4px;background:#15241e;border:1px solid #2d4437;border-radius:11px}
+.switch button{background:transparent;color:#9baca4;border:0;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer}
+.switch button[aria-pressed=true]{background:#28523a;color:#e5f4e8;box-shadow:0 1px 4px #061b0d}
+.switch button:focus-visible,a:focus-visible{outline:2px solid #abffc0;outline-offset:3px}
+.panel{padding:21px 23px}
+#comparisonList{display:flex;flex-direction:column;gap:0}
+.compare{padding:18px 0 22px;border-bottom:1px solid #294136}.compare:first-child{padding-top:2px}.compare:last-child{border-bottom:0;padding-bottom:3px}
+.compare-head{display:flex;justify-content:space-between;gap:14px;align-items:baseline;margin-bottom:15px}
+.compare-head b{font-size:14px;font-weight:700}.compare-head .tag{display:block;margin-top:4px;color:#91a89b;font-size:11px}
+.delta{font-weight:750;font-size:14px;white-space:nowrap}.delta.better{color:#9aefb2}.delta.worse{color:#ffb2a4}.delta.same{color:#cedad2}
+.pair{display:grid;grid-template-columns:40px minmax(0,1fr) 80px;gap:12px;align-items:center;margin:10px 0}
+.pair .which{color:#a4baaa;font-size:11px;font-weight:650}
+.track{height:14px;border-radius:5px;background:#1a3226;overflow:hidden}
+.fill{height:100%;border-radius:4px;min-width:2px;background:#6b8677;transition:width .25s}
+.fill.after{background:linear-gradient(90deg,#428c62,#9ce5ac)}
+.pair .value{text-align:right;color:#e0eee3;font-size:13px;font-variant-numeric:tabular-nums}
+.footnote{border-top:1px solid #2c4438;margin-top:16px;padding-top:14px;color:#92a99d;font-size:12px;line-height:1.8}
+.history{display:grid;gap:0}
+.history-item{display:grid;grid-template-columns:105px 1fr auto;gap:12px;align-items:center;padding:17px 0;border-bottom:1px solid #2c4438}
+.history-item:last-child{border-bottom:0}
+.history time{color:#94ad9f;font-size:12px;font-variant-numeric:tabular-nums}
+.history strong{display:block;font-size:13px}.history .method{display:block;color:#9bb0a4;font-size:12px;margin-top:6px}
+.history a{color:#b1edc3;font-size:12px;white-space:nowrap;text-decoration:none}.history a:hover{text-decoration:underline}
+.empty{color:#9bb0a4;padding:18px 0;font-size:13px}
+.mini-stat{font-size:12px;color:#94b09e}.mini-stat strong{color:#dff4e3}
+footer{margin-top:29px;font-size:12px;line-height:1.9;color:#829e8f}
+footer a{color:#aad9b8}
+@media(max-width:650px){.page{padding:25px 15px 50px}.cards{grid-template-columns:1fr}.card{min-height:124px}.number{margin-top:7px;font-size:38px}header{flex-direction:column}.stamp{text-align:left}.panel{padding:17px}.history-item{grid-template-columns:1fr auto}.history time{grid-column:1/-1}.pair{grid-template-columns:34px 1fr 66px;gap:8px}.section-top{align-items:flex-start}}
+</style>
+</head>
+<body>
+<main class="page">
+<header>
+<div>
+<div class="brand"><span class="mark" aria-hidden="true">🌳</span><span>Chappy Devkit · Usage & Impact</span></div>
+<h1>ツール利用・生産性モニター</h1>
+<p class="lead">実際に使われた記録と、作業ごとの効率改善を数字で見る。</p>
+</div>
+<div class="stamp">データ時点<br><strong id="asof">—</strong><br>記録済みデータのスナップショット</div>
+</header>
+<div class="cards" aria-label="利用状況">
+<div class="card"><div class="eyebrow">File Scout 本体の実行記録</div><div class="number" id="nodeCount">—</div><div class="sub">Node版を実際に起動したと確認できる記録</div></div>
+<div class="card accent"><div class="eyebrow">devkit手順の活用報告</div><div class="number" id="guideCount">—</div><div class="sub">GitHub連携でガイドを利用した報告</div></div>
+<div class="card"><div class="eyebrow">実開発での生産性向上</div><div class="number unknown">未算定</div><div class="sub">実作業の工数削減率はまだ実測されていない</div></div>
+</div>
+<section aria-label="比較した作業">
+<div class="section-top"><div><h2>検証タスクの効率比較 <span class="mini-stat" id="caseCount"></span></h2><p class="hint">同じファイルを調べた場合の従来手順と改善手順を比較</p></div>
+<div class="switch" aria-label="比較指標を切り替え">
+<button type="button" id="modeApi" aria-pressed="true">API操作回数</button>
+<button type="button" id="modeTime" aria-pressed="false">処理時間</button>
+</div></div>
+<div class="panel"><div id="comparisonList"></div>
+<div class="footnote" id="comparisonNote">API操作回数はGitHub連携の実測値。Node版の高速化実績ではありません。</div></div>
+</section>
+<section aria-label="利用された記録"><div class="section-top"><div><h2>確認できた利用履歴</h2><p class="hint">使用状況を確認できたケースだけ表示。検証のための測定3件とは区別しています。</p></div></div>
+<div class="panel"><div class="history" id="usageHistory"></div></div>
+</section>
+<footer>本ページは <a href="https://github.com/shuma-fujita/chappy-devkit" target="_blank" rel="noreferrer">chappy-devkit</a> に記録された数値・報告を表示します。全チャットの自動追跡ではなく、記録がないことは「利用がなかった」という意味ではありません。比較データは各条件で1回ずつの測定で、通常開発全体の時間短縮率を表すものではありません。<br>ページは外部スクリプト・外部計測サービスを使用せず、オフラインでも動作します。</footer>
+</main>
+<!-- DASHBOARD_DATA_START -->
+<script type="application/json" id="dashboard-data">
+{
+  "schema_version": 1,
+  "measured_at": "2026-11-22",
+  "measurements": {
+    "schema_version": 1,
+    "cases": [
+      {
+        "task_kind": "known_files",
+        "runner": "connector_procedure",
+        "source": "docs/benchmark-2026-11-22.md",
+        "same_commit": true,
+        "same_scope": true,
+        "quality_checked": true,
+        "baseline": {
+          "api_requests": 6,
+          "elapsed_ms": 1283,
+          "relevant_found": 5,
+          "relevant_total": 5,
+          "errors": 0
+        },
+        "candidate": {
+          "api_requests": 7,
+          "elapsed_ms": 1581,
+          "relevant_found": 5,
+          "relevant_total": 5,
+          "errors": 0
+        }
+      },
+      {
+        "task_kind": "discovery",
+        "runner": "connector_procedure",
+        "source": "docs/benchmark-discovery-2026-11-22.md",
+        "same_commit": true,
+        "same_scope": true,
+        "quality_checked": true,
+        "baseline": {
+          "api_requests": 9,
+          "elapsed_ms": 1764,
+          "relevant_found": 6,
+          "relevant_total": 6,
+          "errors": 0
+        },
+        "candidate": {
+          "api_requests": 7,
+          "elapsed_ms": 1055,
+          "relevant_found": 6,
+          "relevant_total": 6,
+          "errors": 0
+        }
+      },
+      {
+        "task_kind": "discovery",
+        "runner": "connector_procedure",
+        "source": "docs/benchmark-guide-2026-11-22.md",
+        "same_commit": true,
+        "same_scope": true,
+        "quality_checked": true,
+        "baseline": {
+          "api_requests": 7,
+          "elapsed_ms": 2181,
+          "relevant_found": 3,
+          "relevant_total": 3,
+          "errors": 0
+        },
+        "candidate": {
+          "api_requests": 4,
+          "elapsed_ms": 991,
+          "relevant_found": 3,
+          "relevant_total": 3,
+          "errors": 0
+        }
+      }
+    ]
+  },
+  "usage": {
+    "schema_version": 1,
+    "events": [
+      {
+        "date": "2026-11-22",
+        "kind": "connector_guidance_reported",
+        "task": "モック画面の構成調査",
+        "evidence": "docs/cross-chat-test-2026-11-22.md",
+        "verification": "user_report"
+      }
+    ]
+  }
+}
+</script>
+<!-- DASHBOARD_DATA_END -->
+<script>
+'use strict';
+const raw = document.getElementById('dashboard-data').textContent;
+const report = JSON.parse(raw);
+const cases = Array.isArray(report.measurements?.cases) ? report.measurements.cases : [];
+const events = Array.isArray(report.usage?.events) ? report.usage.events : [];
+const $ = id => document.getElementById(id);
+$('asof').textContent = report.measured_at || '—';
+const node = events.filter(e => e.kind === 'node_file_scout_executed');
+const guided = events.filter(e => e.kind === 'connector_guidance_reported');
+$('nodeCount').textContent = node.length + ' 件';
+$('guideCount').textContent = guided.length + ' 件';
+$('caseCount').textContent = '(' + cases.length + '件)';
+const titles = {known_files:'場所が分かっているファイルの取得',discovery:'関連ファイルの探索'};
+const names = {'docs/benchmark-2026-11-22.md':'既知ファイル5件の取得','docs/benchmark-discovery-2026-11-22.md':'モック関連ファイル6件の探索','docs/benchmark-guide-2026-11-22.md':'建物エディター関連3件の探索'};
+const pretty = (n,mode) => mode === 'api' ? n + '回' : (n / 1000).toFixed(2) + '秒';
+let mode = 'api';
+function add(parent,tag,css,text) {
+  const e=document.createElement(tag);
+  if(css)e.className=css;
+  if(text !== undefined)e.textContent=text;
+  parent.append(e);
+  return e;
+}
+function comparisonRow(root,record) {
+  const before = mode==='api' ? record.baseline.api_requests : record.baseline.elapsed_ms;
+  const after = mode==='api' ? record.candidate.api_requests : record.candidate.elapsed_ms;
+  const max=Math.max(before,after,1);
+  const item=add(root,'div','compare');
+  const header=add(item,'div','compare-head');
+  const label=add(header,'div');
+  add(label,'b',null,names[record.source]||titles[record.task_kind]||'比較ケース');
+  add(label,'span','tag',record.task_kind==='known_files'?'既知ファイル · '+record.runner:'探索タスク · '+record.runner);
+  let text='差分なし', cls='same';
+  if(before===0) text='比較不可';
+  else {
+    const percent=Math.round(Math.abs((before-after)/before)*1000)/10;
+    if(after<before){text=percent+'% 少ない';cls='better';}
+    else if(after>before){text=percent+'% 多い';cls='worse';}
+  }
+  add(header,'span','delta '+cls,text);
+  for(const [kind,value] of [['従来',before],['改善',after]]){
+    const row=add(item,'div','pair');
+    add(row,'span','which',kind);
+    const track=add(row,'div','track');
+    const fill=add(track,'div','fill '+(kind==='改善'?'after':''));
+    fill.style.width=(value===0?0:Math.max(2,value/max*100))+'%';
+    add(row,'span','value',pretty(value,mode));
+  }
+}
+function render() {
+  const root=$('comparisonList');root.replaceChildren();
+  if(cases.length===0)add(root,'p','empty','比較データはまだありません。');
+  for(const item of cases)comparisonRow(root,item);
+  $('modeApi').setAttribute('aria-pressed',String(mode==='api'));
+  $('modeTime').setAttribute('aria-pressed',String(mode==='time'));
+  $('comparisonNote').textContent=mode==='api'
+    ? 'GitHub連携を使った検証時のAPI操作回数。取得対象を揃えた比較であり、Node版ツールの実行回数や実開発全体の生産性とは別です。'
+    : '処理時間は各手順1回ずつの計測値で、通信状況によって変動します。恒常的な高速化や開発工数の削減率を示すものではありません。';
+}
+$('modeApi').addEventListener('click',()=>{mode='api';render();});
+$('modeTime').addEventListener('click',()=>{mode='time';render();});
+render();
+const history=$('usageHistory');
+if(!events.length)add(history,'p','empty','利用を確認できる記録はまだありません。');
+const repo='https://github.com/shuma-fujita/chappy-devkit/blob/main/';
+for(const event of [...events].reverse()){
+ const row=add(history,'div','history-item');
+ add(row,'time',null,event.date||'日付不明');
+ const middle=add(row,'div');
+ add(middle,'strong',null,event.task||'利用記録');
+ const method=event.kind==='node_file_scout_executed'?'File Scout本体を実行':'GitHub連携でdevkit手順を参考';
+ add(middle,'span','method',method+(event.verification==='user_report'?' · ユーザー報告':''));
+ const path=event.evidence||'';
+ if(/^docs\/[A-Za-z0-9._-]+\.md$/.test(path)){
+   const link=add(row,'a',null,'記録を見る');
+   link.href=repo+path;link.target='_blank';link.rel='noreferrer';
+ }
+}
+</script>
+</body>
+</html>
