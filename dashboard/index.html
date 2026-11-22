@@ -16,13 +16,13 @@ h1{font-size:clamp(27px,4vw,41px);line-height:1.19;letter-spacing:-.045em;margin
 .lead{color:#94aaa0;font-size:14px;line-height:1.8;margin:0}
 .stamp{color:#97b4a4;font-size:12px;line-height:1.7;text-align:right;margin-top:10px}
 .stamp strong{color:#d5e8da;font-weight:650}
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:29px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:29px}
 .card,.panel{border:1px solid #2a4037;background:linear-gradient(140deg,rgba(24,44,36,.94),rgba(16,31,27,.97));border-radius:17px}
 .card{padding:23px 21px;min-height:157px}
 .card .eyebrow{font-size:12px;font-weight:650;color:#9eb3a9;line-height:1.6}
-.number{font-size:44px;font-weight:750;line-height:1.25;letter-spacing:-.035em;margin-top:12px;font-variant-numeric:tabular-nums;color:#effaf3}
+.number{font-size:37px;font-weight:750;line-height:1.25;letter-spacing:-.035em;margin-top:12px;font-variant-numeric:tabular-nums;color:#effaf3}
 .number small{font-size:16px;letter-spacing:0;margin-left:4px;color:#b3c8b9}
-.number.unknown{font-size:24px;color:#d5e0d9;letter-spacing:-.02em;margin-top:21px}
+.number.unknown{font-size:20px;color:#d5e0d9;letter-spacing:-.02em;margin-top:21px}
 .card .sub{font-size:11px;color:#8da698;margin-top:7px;line-height:1.7}
 .card.accent{border-color:#3d815b;background:linear-gradient(140deg,#193f30,#122c23)}
 .card.accent .number{color:#a7f3b9}
@@ -53,10 +53,10 @@ h2{font-size:17px;font-weight:720;margin:0;letter-spacing:-.018em}
 .history strong{display:block;font-size:13px}.history .method{display:block;color:#9bb0a4;font-size:12px;margin-top:6px}
 .history a{color:#b1edc3;font-size:12px;white-space:nowrap;text-decoration:none}.history a:hover{text-decoration:underline}
 .empty{color:#9bb0a4;padding:18px 0;font-size:13px}
-.mini-stat{font-size:12px;color:#94b09e}.mini-stat strong{color:#dff4e3}
+.usage-metric{color:#a1d9b2;font-size:11px;margin-top:5px;display:block;font-variant-numeric:tabular-nums}.mini-stat{font-size:12px;color:#94b09e}.mini-stat strong{color:#dff4e3}
 footer{margin-top:29px;font-size:12px;line-height:1.9;color:#829e8f}
 footer a{color:#aad9b8}
-@media(max-width:650px){.page{padding:25px 15px 50px}.cards{grid-template-columns:1fr}.card{min-height:124px}.number{margin-top:7px;font-size:38px}header{flex-direction:column}.stamp{text-align:left}.panel{padding:17px}.history-item{grid-template-columns:1fr auto}.history time{grid-column:1/-1}.pair{grid-template-columns:34px 1fr 66px;gap:8px}.section-top{align-items:flex-start}}
+@media(min-width:651px) and (max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:650px){.page{padding:25px 15px 50px}.cards{grid-template-columns:1fr}.card{min-height:124px}.number{margin-top:7px;font-size:38px}header{flex-direction:column}.stamp{text-align:left}.panel{padding:17px}.history-item{grid-template-columns:1fr auto}.history time{grid-column:1/-1}.pair{grid-template-columns:34px 1fr 66px;gap:8px}.section-top{align-items:flex-start}}
 </style>
 </head>
 <body>
@@ -70,9 +70,10 @@ footer a{color:#aad9b8}
 <div class="stamp">データ時点<br><strong id="asof">—</strong><br>記録済みデータのスナップショット</div>
 </header>
 <div class="cards" aria-label="利用状況">
-<div class="card"><div class="eyebrow">File Scout 本体の実行記録</div><div class="number" id="nodeCount">—</div><div class="sub">Node版を実際に起動したと確認できる記録</div></div>
-<div class="card accent"><div class="eyebrow">devkit手順の活用報告</div><div class="number" id="guideCount">—</div><div class="sub">GitHub連携でガイドを利用した報告</div></div>
-<div class="card"><div class="eyebrow">実開発での生産性向上</div><div class="number unknown">未算定</div><div class="sub">実作業の工数削減率はまだ実測されていない</div></div>
+<div class="card"><div class="eyebrow">File Scout 本体の実行</div><div class="number" id="nodeCount">—</div><div class="sub">直接確認できたNode実行の件数</div></div>
+<div class="card accent"><div class="eyebrow">GitHub連携の実利用</div><div class="number" id="observedCount">—</div><div class="sub" id="observedSub">直接観測できたワークフローの件数</div></div>
+<div class="card"><div class="eyebrow">別チャットからの利用報告</div><div class="number" id="guideCount">—</div><div class="sub">報告と実行の直接確認は分けて集計</div></div>
+<div class="card"><div class="eyebrow">探索でのAPI操作削減</div><div class="number unknown" id="discoverySaving">—</div><div class="sub">同条件の検証2件。実開発での生産性向上は未算定</div></div>
 </div>
 <section aria-label="比較した作業">
 <div class="section-top"><div><h2>検証タスクの効率比較 <span class="mini-stat" id="caseCount"></span></h2><p class="hint">同じファイルを調べた場合の従来手順と改善手順を比較</p></div>
@@ -189,8 +190,17 @@ const $ = id => document.getElementById(id);
 $('asof').textContent = report.measured_at || '—';
 const node = events.filter(e => e.kind === 'node_file_scout_executed');
 const guided = events.filter(e => e.kind === 'connector_guidance_reported');
-$('nodeCount').textContent = node.length + ' 件';
+const observed = events.filter(e => e.kind === 'connector_workflow_observed' && e.verification === 'direct_tool_observation');
+$('nodeCount').textContent = node.filter(e=>e.verification==='direct_tool_observation').length + ' 件';
+$('observedCount').textContent = observed.length + ' 件';
 $('guideCount').textContent = guided.length + ' 件';
+const apiObserved=observed.filter(e=>Number.isInteger(e.api_requests));
+if(apiObserved.length) $('observedSub').textContent = 'API操作 ' + apiObserved.reduce((n,e)=>n+e.api_requests,0) + '回を計測（' + apiObserved.length + '件）';
+const checkedDiscovery=cases.filter(e=>e.task_kind==='discovery'&&e.same_commit&&e.same_scope&&e.quality_checked&&e.baseline.relevant_found===e.candidate.relevant_found&&e.candidate.errors<=e.baseline.errors&&e.baseline.api_requests>0&&e.candidate.api_requests<e.baseline.api_requests);
+if(checkedDiscovery.length){
+ const savings=checkedDiscovery.map(e=>Math.round((1-e.candidate.api_requests/e.baseline.api_requests)*1000)/10);
+ $('discoverySaving').textContent = Math.min(...savings).toFixed(1)+'–'+Math.max(...savings).toFixed(1)+'%';
+}
 $('caseCount').textContent = '(' + cases.length + '件)';
 const titles = {known_files:'場所が分かっているファイルの取得',discovery:'関連ファイルの探索'};
 const names = {'docs/benchmark-2026-11-22.md':'既知ファイル5件の取得','docs/benchmark-discovery-2026-11-22.md':'モック関連ファイル6件の探索','docs/benchmark-guide-2026-11-22.md':'建物エディター関連3件の探索'};
@@ -250,8 +260,14 @@ for(const event of [...events].reverse()){
  add(row,'time',null,event.date||'日付不明');
  const middle=add(row,'div');
  add(middle,'strong',null,event.task||'利用記録');
- const method=event.kind==='node_file_scout_executed'?'File Scout本体を実行':'GitHub連携でdevkit手順を参考';
- add(middle,'span','method',method+(event.verification==='user_report'?' · ユーザー報告':''));
+ const method=event.kind==='node_file_scout_executed'?'File Scout本体の実行'
+ :event.kind==='connector_workflow_observed'?'GitHub連携の実利用を直接確認':'GitHub連携でdevkit手順を参考';
+ add(middle,'span','method',method+(event.verification==='user_report'?' · ユーザー報告':' · 直接確認'));
+ const measured=[];
+ if(Number.isInteger(event.api_requests))measured.push('API '+event.api_requests+'回');
+ if(Number.isInteger(event.files_read))measured.push('ファイル '+event.files_read+'件');
+ if(Number.isInteger(event.elapsed_ms))measured.push('経過 '+(event.elapsed_ms/1000).toFixed(2)+'秒');
+ if(measured.length)add(middle,'span','usage-metric',measured.join(' ／ '));
  const path=event.evidence||'';
  if(/^docs\/[A-Za-z0-9._-]+\.md$/.test(path)){
    const link=add(row,'a',null,'記録を見る');
