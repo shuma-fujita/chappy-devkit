@@ -63,7 +63,47 @@ function usageHistory(events){
   return html;
 }
 
-export function renderStaticView(measurements,usage,summary){
+function renderNetEfficiency(efficiency){
+  const items=efficiency.cases;
+  const comparable=items.filter(item=>['net_faster','net_slower','net_equal'].includes(item.status));
+  const totalSaved=comparable.reduce((n,item)=>n+item.net_time.saved_ms,0);
+  const saved=comparable.length===0?'未算定':
+    (totalSaved>=0?'':'−')+(Math.abs(totalSaved)/1000).toFixed(2)+'秒';
+  const headline=comparable.length===0?'比較可能な実測 0件':
+    '記録済みの比較 '+comparable.length+'件';
+  let details='';
+  for (const item of items) {
+    const valid=['net_faster','net_slower','net_equal'].includes(item.status);
+    const label=item.task_kind==='discovery'?'関連ファイル探索':
+      item.task_kind==='known_files'?'既知ファイル':'その他の開発調査';
+    const message=item.status==='quality_regression'?'取得漏れ・エラー悪化のため改善として扱わない':
+      item.status==='overhead_unmeasured'?'計測・記録の追加コスト未測定':
+      item.status==='not_comparable'?'比較条件が揃っていない':
+      item.status==='net_faster'?'記録コストを差し引いて短縮':
+      item.status==='net_slower'?'記録コストを含むと遅延':'差し引き時間は同じ';
+    const cost=item.recording_overhead;
+    const time=item.net_time;
+    const text=valid ? '<span class="usage-metric">調査 '+(item.work_time.baseline_ms/1000).toFixed(2)+'秒 → '+
+      (item.work_time.candidate_ms/1000).toFixed(2)+'秒 ｜ 追加計測・記録 '+(cost.baseline_ms/1000).toFixed(2)+'秒 → '+
+      (cost.candidate_ms/1000).toFixed(2)+'秒 ｜ 正味 '+(time.baseline_ms/1000).toFixed(2)+'秒 → '+
+      (time.candidate_ms/1000).toFixed(2)+'秒</span><span class="usage-metric">総API操作 '+
+      item.net_api.baseline+'回 → '+item.net_api.candidate+'回（追加記録分込み）</span>' : '';
+    details+='<div class="compare"><div class="compare-head"><div><b>'+esc(label)+' · '+esc(item.task_id)+
+      '</b><span class="tag">'+esc(message)+'</span></div><span class="delta '+(item.status==='net_faster'?'better':item.status==='net_slower'?'worse':'same')+'">'+
+      (valid ? (time.saved_ms>=0?'+':'−')+(Math.abs(time.saved_ms)/1000).toFixed(2)+'秒':'算定対象外')+
+      '</span></div>'+text+'<div class="usage-metric"><a href="'+esc(ROOT+item.source)+
+      '" target="_blank" rel="noreferrer">実測の根拠を見る</a></div></div>';
+  }
+  return '<section aria-label="記録コストを含む実効率"><div class="section-top"><div><h2>記録コスト込みの作業効率</h2>'+
+    '<p class="hint">調査時間 ＋ 計測・記録時間。品質を落とした調査は改善として数えない</p></div></div>'+
+    '<div class="panel"><div class="net-summary"><div><span class="tag">実測ケース</span>'+
+    '<div class="number small-number">'+comparable.length+'件</div></div><div><span class="tag">正味の合計短縮</span>'+
+    '<div class="number small-number">'+saved+'</div></div></div>'+
+    (details || '<p class="empty">記録コストまで測った比較はまだありません。過去の検証3件は、調査だけの数値なのでここには加えていません。</p>')+
+    '<p class="metric-note">同じ条件で測れた記録だけを表示。合計短縮は記録された作業分のみで、通常開発の平均改善率ではありません。</p></div></section>';
+}
+
+export function renderStaticView(measurements,usage,summary,efficiency){
   const cases=measurements.cases;
   const discovery=cases.filter(c=>c.task_kind==='discovery' && comparable(c) && c.baseline.api_requests>c.candidate.api_requests);
   const percentages=discovery.map(c=>pct(c.baseline.api_requests,c.candidate.api_requests));
@@ -84,6 +124,7 @@ export function renderStaticView(measurements,usage,summary){
     '<section aria-label="比較した作業"><div class="section-top"><div><h2>検証タスクの効率比較 <span class="mini-stat">（'+cases.length+
     '件）</span></h2><p class="hint">API操作回数と処理時間を両方表示</p></div></div><div class="panel">'+
     metricBlock(cases,'api')+metricBlock(cases,'time')+'</div></section>'+
+    renderNetEfficiency(efficiency)+
     '<section aria-label="利用された記録"><div class="section-top"><div><h2>確認できた利用履歴</h2>'+
     '<p class="hint">比較検証と実際の利用記録は別集計</p></div></div><div class="panel"><div class="history">'+
     usageHistory(usage.events)+'</div></div></section>';
