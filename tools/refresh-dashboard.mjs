@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluateWork } from './evaluate-work.mjs';
+import { evaluateEfficiency } from './evaluate-efficiency.mjs';
 import { validateEvents, summarizeUsage } from './usage-ledger.mjs';
 import { renderStaticView } from './dashboard-static-view.mjs';
 export { validateEvents } from './usage-ledger.mjs';
@@ -15,11 +16,12 @@ const viewStart = '<!-- DASHBOARD_VIEW_START -->\n';
 const viewEnd = '\n<!-- DASHBOARD_VIEW_END -->';
 const start = '<!-- DASHBOARD_DATA_START -->\n<script type="application/json" id="dashboard-data">\n';
 const end = '\n</script>\n<!-- DASHBOARD_DATA_END -->';
-export function refreshDashboard(html, measurements, usage, measuredAt) {
+export function refreshDashboard(html, measurements, usage, measuredAt, efficiencyCases) {
   if (typeof html !== 'string' || typeof measuredAt !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(measuredAt)) {
     throw new Error('Invalid dashboard HTML/date');
   }
   evaluateWork(measurements); // refuse incomplete or malformed numeric records
+  const efficiency_report = evaluateEfficiency(efficiencyCases);
   validateEvents(usage);
   const usage_summary = summarizeUsage(usage);
   const a = html.indexOf(start);
@@ -34,9 +36,9 @@ export function refreshDashboard(html, measurements, usage, measuredAt) {
     throw new Error('Dashboard data/view markers missing or duplicated');
   }
   if (!/<strong id="asof">[^<]*<\/strong>/.test(html)) throw new Error('Missing snapshot date');
-  const payload = JSON.stringify({schema_version:1, measured_at:measuredAt, measurements, usage, usage_summary}, null, 2)
+  const payload = JSON.stringify({schema_version:1, measured_at:measuredAt, measurements, usage, usage_summary, efficiency:efficiencyCases, efficiency_report}, null, 2)
     .replaceAll('<', '\\u003c').replaceAll('\u2028', '\\u2028').replaceAll('\u2029', '\\u2029');
-  const withView = html.slice(0,v) + viewStart + renderStaticView(measurements,usage,usage_summary) + viewEnd + html.slice(w+viewEnd.length);
+  const withView = html.slice(0,v) + viewStart + renderStaticView(measurements,usage,usage_summary,efficiency_report) + viewEnd + html.slice(w+viewEnd.length);
   const c = withView.indexOf(start);
   const d = withView.indexOf(end,c+start.length);
   const withData = withView.slice(0,c) + start + payload + end + withView.slice(d+end.length);
@@ -49,11 +51,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const index = fileURLToPath(new URL('dashboard/index.html', root));
     const measurements = JSON.parse(readFileSync(fileURLToPath(new URL('data/measurement-pairs.json', root)), 'utf8'));
     const usage = JSON.parse(readFileSync(fileURLToPath(new URL('data/usage-events.json', root)), 'utf8'));
+    const efficiencyCases = JSON.parse(readFileSync(fileURLToPath(new URL('data/efficiency-cases.json', root)), 'utf8'));
     const date = new Date().toISOString().slice(0,10);
     const current = readFileSync(index, 'utf8');
-    const next = refreshDashboard(current, measurements, usage, date);
+    const next = refreshDashboard(current, measurements, usage, date, efficiencyCases);
     if (next !== current) writeFileSync(index, next, 'utf8');
-    process.stdout.write(JSON.stringify({result:'dashboard_refreshed', output:'dashboard/index.html', recorded_events:usage.events.length, comparison_cases:measurements.cases.length})+'\n');
+    process.stdout.write(JSON.stringify({result:'dashboard_refreshed', output:'dashboard/index.html', recorded_events:usage.events.length, comparison_cases:measurements.cases.length, net_efficiency_cases:efficiencyCases.cases.length})+'\n');
   } catch {
     // Never echo sensitive source content or raw dataset contents to stderr.
     process.stderr.write('Dashboard refresh failed: invalid evidence or files.\n');
