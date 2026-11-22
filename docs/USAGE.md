@@ -2,6 +2,8 @@
 
 **ChatGPT（チャッピー）用の独自開発支援ツールです。GitHub公式サービスではありません。**
 
+**最初に短い手順だけ確認したい場合は [QUICKSTART.md](QUICKSTART.md) を参照。** 計測値の比較・判定は [MEASUREMENT.md](MEASUREMENT.md) に記録する。
+
 ## 最重要ルール
 
 - Komorebiの開発は従来どおり。必要かつ効果が見込めるときだけFile Scoutを利用する。
@@ -135,6 +137,8 @@ File Scoutの実行結果には metrics が含まれる。
 
 ~~~bash
 node tools/compare-metrics.mjs baseline.json scout.json
+# 作業の種類・品質まで含む比較（過去の実測3件、読み取り専用）
+node tools/evaluate-work.mjs data/measurement-pairs.json
 ~~~
 
 比較ファイルにはソース本文・秘密情報を入れず、数値など最低限のメタデータだけを含める。改善の判断では品質・取得漏れ・手戻りも確認する。速いだけで間違った結果を出す仕組みは不採用。
