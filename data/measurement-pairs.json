@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "task_kind": "known_files",
+      "runner": "connector_procedure",
+      "source": "docs/benchmark-2026-11-22.md",
+      "same_commit": true,
+      "same_scope": true,
+      "quality_checked": true,
+      "baseline": { "api_requests": 6, "elapsed_ms": 1283, "relevant_found": 5, "relevant_total": 5, "errors": 0 },
+      "candidate": { "api_requests": 7, "elapsed_ms": 1581, "relevant_found": 5, "relevant_total": 5, "errors": 0 }
+    },
+    {
+      "task_kind": "discovery",
+      "runner": "connector_procedure",
+      "source": "docs/benchmark-discovery-2026-11-22.md",
+      "same_commit": true,
+      "same_scope": true,
+      "quality_checked": true,
+      "baseline": { "api_requests": 9, "elapsed_ms": 1764, "relevant_found": 6, "relevant_total": 6, "errors": 0 },
+      "candidate": { "api_requests": 7, "elapsed_ms": 1055, "relevant_found": 6, "relevant_total": 6, "errors": 0 }
+    }
+  ]
+}
