@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const fixture = name => readFileSync(fileURLToPath(new URL('../'+name,import.meta.url)),'utf8');
-const usage=JSON.parse(fixture('data/usage-events.json'));
+const actualUsage=JSON.parse(fixture('data/usage-events.json'));
+const usage={schema_version:1,events:actualUsage.events.filter(e=>e.kind==='connector_guidance_reported')}; // stable isolated test fixture
 const measurements=JSON.parse(fixture('data/measurement-pairs.json'));
 const html=fixture('dashboard/index.html');
 const observed={
@@ -16,6 +17,22 @@ const observed={
  commit_sha:'a'.repeat(40),
 };
 
+test('live usage ledger accepts the real observed workflow without inventing elapsed time',()=>{
+ const e=actualUsage.events.find(x=>x.event_id==='map-publish-connector-20261122-01');
+ assert.ok(e);
+ assert.equal(e.kind,'connector_workflow_observed');
+ assert.equal(e.api_requests,6);
+ assert.equal(e.files_read,4);
+ assert.equal(Object.hasOwn(e,'elapsed_ms'),false);
+ const count=summarizeUsage(actualUsage);
+ assert.ok(count.observed_connector_workflows>=1);
+});
+test('re-labeled event ID cannot double-count the same observation',()=>{
+ const once=recordEvent(usage,observed);
+ const renamed={...observed,event_id:'connector-test-alt-20261122'};
+ assert.throws(()=>recordEvent(once.data,renamed),/Conflicting/);
+ assert.throws(()=>validateEvents({schema_version:1,events:[observed,renamed]}),/Duplicate/);
+});
 test('legacy report is accepted and not counted as directly observed execution',()=>{
  const s=summarizeUsage(usage);
  assert.equal(s.reported_guidance_uses,1);
