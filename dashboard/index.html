@@ -174,25 +174,36 @@ footer a{color:#aad9b8}
         "task": "モック画面の構成調査",
         "evidence": "docs/cross-chat-test-2026-11-22.md",
         "verification": "user_report"
+      },
+      {
+        "date": "2026-11-22",
+        "kind": "connector_workflow_observed",
+        "task": "Komorebi地図JSON公開経路のGitHub調査",
+        "evidence": "docs/usage-observation-2026-11-22.md",
+        "verification": "direct_tool_observation",
+        "event_id": "map-publish-connector-20261122-01",
+        "api_requests": 6,
+        "files_read": 4,
+        "commit_sha": "affbda0b30ec6ff62e7ae8d9ac8770fdae4d52a4"
       }
     ]
   },
   "usage_summary": {
-    "recorded_events": 1,
+    "recorded_events": 2,
     "node_executions": 0,
-    "observed_connector_workflows": 0,
+    "observed_connector_workflows": 1,
     "reported_guidance_uses": 1,
     "observed_api_requests": {
-      "known_runs": 0,
-      "total": 0
+      "known_runs": 1,
+      "total": 6
     },
     "observed_elapsed_ms": {
       "known_runs": 0,
       "total": 0
     },
     "observed_files_read": {
-      "known_runs": 0,
-      "total": 0
+      "known_runs": 1,
+      "total": 4
     },
     "note": "Counts refer only to explicitly documented events. An unrecorded ChatGPT tool call cannot be detected or assumed absent."
   }
