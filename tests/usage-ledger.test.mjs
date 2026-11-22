@@ -57,7 +57,7 @@ test('invalid data, secrets and unsafe evidence paths are rejected',()=>{
  assert.throws(()=>recordEvent(usage,{...observed,content:'file source'}),/Invalid/);
  assert.throws(()=>recordEvent(usage,{...observed,evidence:'../../secrets.json'}),/Invalid/);
  assert.throws(()=>recordEvent(usage,{...observed,api_requests:-1}),/Invalid/);
- assert.throws(()=>recordEvent(usage,{...observed,task:'<script>alert(1)</script>'}),/Invalid/);
+ assert.throws(()=>recordEvent(usage,{...observed,task:'bad\u0000task'}),/Invalid/);
  assert.throws(()=>recordEvent(usage,{...observed,commit_sha:'bad'}),/Invalid/);
 });
 test('event cap enforced',()=>{
