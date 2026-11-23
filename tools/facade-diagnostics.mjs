@@ -5,6 +5,7 @@
  * No writes, no credentials, no persistent snapshots.
  */
 import {readFile} from 'node:fs/promises';
+import {analyzeFrontages,roadSource} from './facade-geometry-analysis.mjs';
 import {pathToFileURL} from 'node:url';
 import {fileURLToPath} from 'node:url';
 
@@ -95,9 +96,6 @@ function closedGeometry(e,xy){
 }
 const bounds=p=>[Math.min(...p.map(v=>v[0])),Math.max(...p.map(v=>v[0])),
  Math.min(...p.map(v=>v[1])),Math.max(...p.map(v=>v[1]))];
-function nearBounds(a,b,margin=35){
- return a[0]<=b[1]+margin&&a[1]>=b[0]-margin&&a[2]<=b[3]+margin&&a[3]>=b[2]-margin;
-}
 function nearestPOIToBuilding(building,pois,xy){
  return pois.filter(p=>{
   const [x,z]=xy(p);
@@ -129,9 +127,24 @@ export function diagnoseTile(map,selector,{name=[],buildingId=[],limit=15,origin
   const polygon=closedGeometry(e,xy);
   return polygon?[{element:e,polygon,bounds:bounds(polygon)}]:[];
  });
- const roads=map.elements.filter(e=>e.tags?.highway&&
+ // Match map-builder's 50m building grid and +/-35m cell lookup.
+ // A simple 35m bounding-box search is NOT equivalent near grid boundaries.
+ const CELL=50,buildingCells=new Map();
+ for(const building of buildings){
+  const [minX,maxX,minZ,maxZ]=building.bounds;
+  for(let x=Math.floor(minX/CELL);x<=Math.floor(maxX/CELL);x++)
+   for(let z=Math.floor(minZ/CELL);z<=Math.floor(maxZ/CELL);z++){
+    const key=x+','+z;
+    if(!buildingCells.has(key))buildingCells.set(key,[]);
+    buildingCells.get(key).push(building);
+   }
+ }
+ const detailedRoads=map.elements.filter(e=>e.tags?.highway&&
   !['proposed','construction'].includes(e.tags.highway)).flatMap(e=>
-  (e.geometry||[]).slice(1).map((p,i)=>[xy(e.geometry[i]),xy(p)]));
+  (e.geometry||[]).slice(1).map((p,i)=>({
+   way_id:e.id,highway:e.tags.highway,pair:[xy(e.geometry[i]),xy(p)]
+  })));
+ const roads=detailedRoads.map(e=>e.pair);
  const matchingPOIs=map.elements.filter(e=>e.type==='node'&&
   Number.isFinite(e.lat)&&Number.isFinite(e.lon)&&name.some(q=>matches(e.tags,q)));
  const matchingNames=map.elements.filter(e=>name.some(q=>matches(e.tags,q)));
@@ -142,27 +155,34 @@ export function diagnoseTile(map,selector,{name=[],buildingId=[],limit=15,origin
   matchingNames.some(p=>p.type!=='node'&&p.id===b.element.id));
  const selected=candidates.slice(0,limit).map(building=>{
   const {polygon,element,bounds:b}=building;
-  const near=buildings.filter(other=>other!==building&&nearBounds(b,other.bounds)).map(x=>x.polygon);
+  const nearMap=new Map();
+  for(let x=Math.floor((b[0]-35)/CELL);x<=Math.floor((b[1]+35)/CELL);x++)
+   for(let z=Math.floor((b[2]-35)/CELL);z<=Math.floor((b[3]+35)/CELL);z++)
+    for(const other of buildingCells.get(x+','+z)||[])
+     if(other.element.id!==element.id)nearMap.set(other.element.id,other.polygon);
+  const near=[...nearMap.values()];
   const blocked=selector.blockedBuildingWalls(polygon,near);
   const edges=selector.eligibleFacadeWalls(polygon,roads,near,0,blocked);
   const logos=selector.selectLogoWalls(polygon,roads,near,blocked);
   const entrance=selector.selectEntranceWall(polygon,roads,near,4,blocked);
-  const edgeByIndex=new Map(edges.map(edge=>[edge.i,edge]));
+  // Capture the normals of obstructed walls too, without changing actual selection.
+  const allEdges=selector.eligibleFacadeWalls(polygon,roads,near,0,new Set())
+   .map(e=>({...e,blocked:blocked.has(e.i),roadEligible:e.roadEligible&&!blocked.has(e.i)}));
+  const edgeByIndex=new Map(allEdges.map(edge=>[edge.i,edge]));
   const actualGroups=typeof selector.frontageGroups==='function'
-   ?selector.frontageGroups(edges,polygon.length).map((run,i)=>({
-     group_index:i,edge_indices:run.map(e=>e.i),
-     road_eligible:run.some(e=>e.roadEligible),
-     drawable_edges:run.filter(e=>e.len>=1.2).map(e=>e.i),
-     chosen_logo_edges:logos.filter(id=>run.some(e=>e.i===id))
-    })):null;
+   ?selector.frontageGroups(edges,polygon.length):null;
+  const analyzed=actualGroups?analyzeFrontages(allEdges,actualGroups,logos)
+   :{actual_frontage_groups:null,geometry_observations:null};
   const all=polygon.map((pt,i)=>{
    const b=polygon[(i+1)%polygon.length],e=edgeByIndex.get(i);
    const len=Math.hypot(b[0]-pt[0],b[1]-pt[1]);
+   const source=roadSource(e,detailedRoads);
    return {index:i,length_m:rounded(len),
     outward_angle_degrees:e?rounded((Math.atan2(e.normal[1],e.normal[0])*180/Math.PI+360)%360):null,
     neighbor_blocked:blocked.has(i),road_facing:!!e?.road,
     road_obstructed:!!e?.roadBlocked,road_eligible:!!e?.roadEligible,
     road_distance_m:e?.road?rounded(e.road.distance):null,
+    road_way_id:source?.way_id??null,road_highway:source?.highway??null,
     logo_drawable:len>=1.2,chosen_logo:logos.includes(i),chosen_door:entrance===i};
   });
   const longest=b=>b.reduce((v,e)=>v+e.length_m,0);
@@ -171,7 +191,8 @@ export function diagnoseTile(map,selector,{name=[],buildingId=[],limit=15,origin
    name:firstName(element.tags)||nearestPOIToBuilding(building,matchingPOIs,xy).map(p=>firstName(p.tags)).join('; '),
    nearby_buildings:near.length,roads_considered:roads.length,
    chosen_logo_edges:logos,chosen_door_edge:entrance,
-   actual_frontage_groups:actualGroups,
+   actual_frontage_groups:analyzed.actual_frontage_groups,
+   geometry_observations:analyzed.geometry_observations,
    edge_count:polygon.length,edges:all,
    hints:{
     multiple_signs:logos.length>1,
@@ -181,7 +202,7 @@ export function diagnoseTile(map,selector,{name=[],buildingId=[],limit=15,origin
   };
  });
  return {
-  kind:'chappy-facade-diagnostic',schema_version:1,
+  kind:'chappy-facade-diagnostic',schema_version:2,
   origin:{latitude:anchor.latitude,longitude:anchor.longitude},
   origin_exact_for_tile:!!origin,
   matched_buildings:candidates.length,reported_buildings:selected.length,
@@ -225,6 +246,8 @@ async function main(){
    console.log('\n'+building.osm_id+' '+building.name+'; logo walls='+JSON.stringify(building.chosen_logo_edges)+
     '; door wall='+building.chosen_door_edge);
    console.table(building.edges);
+   console.table(building.actual_frontage_groups||[]);
+   console.log('Geometry observations: '+JSON.stringify(building.geometry_observations));
   }
   if(!result.buildings.length)console.log('No matching building; try --building-id or inspect the name/POI tags');
  }else if(!opts.output||opts.output==='json')console.log(JSON.stringify(result,null,2));
