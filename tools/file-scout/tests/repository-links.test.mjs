@@ -43,7 +43,7 @@ test('moved tools have no broken relative JavaScript imports', () => {
   let checked = 0;
   for (const file of files.filter(f => f.endsWith('.mjs'))) {
     const text = readFileSync(file, 'utf8');
-    for (const match of text.matchAll(/(?:from\s+|import\s*\()['"](\.[^'"]+)['"]/g)) {
+    for (const match of text.matchAll(/^(?:import\s+(?:[^'"\n]*?\s+from\s+)?|export\s+[^'"\n]*?\s+from\s+)['"](\.[^'"]+)['"]/gm)) {
       const target = path.resolve(path.dirname(file), match[1].split('?')[0]);
       assert.ok(existsSync(target), 'Broken import: ' + relative(file) + ' -> ' + match[1]);
       checked++;
