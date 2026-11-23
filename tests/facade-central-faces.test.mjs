@@ -40,6 +40,7 @@ test('one tiny road facing edge does not qualify a large facade',()=>{
  const result=run([e(0,10,0,false),e(1,.4,0,true),e(2,10,0,false),
   e(3,15,90,false),e(4,20,180,false),e(5,15,270,false)]);
  assert.equal(result.representative_groups.find(g=>g.edge_indices.includes(1)).road_qualified,false);
+ assert.deepEqual(result.chosen_logo_edges,[]);
 });
 
 test('blocked gap does not connect disconnected frontage runs',()=>{
