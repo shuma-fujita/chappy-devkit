@@ -22,7 +22,7 @@
 
 モニターに**「記録コスト込みの作業効率」**を追加した。調査時間・測定やログ保存の追加時間・関連ファイル品質を両方式で記録できたケースだけ表示する。結果はHTMLに最初から出力され、iPhoneのプレビューでJavaScriptを必要としない。
 
-**現在の正味比較データは0件で、合計短縮時間は「未算定」**。従来の検証3件は計測・記録コストを測っていないため流用しない。詳細は [実測と算定ルール](../docs/EFFICIENCY.md)。更新は `data/efficiency-cases.json` に実測を保存した後、`node tools/usage-monitor/refresh-dashboard.mjs` を実行する。
+**現在の正味比較データは0件で、合計短縮時間は「未算定」**。従来の検証3件は計測・記録コストを測っていないため流用しない。詳細は [実測と算定ルール](../docs/measurement/EFFICIENCY.md)。更新は `data/efficiency-cases.json` に実測を保存した後、`node tools/usage-monitor/refresh-dashboard.mjs` を実行する。
 
 ## ページの数字が意味すること
 
@@ -35,7 +35,7 @@
 
 ## 実運用での記録反映
 
-[2026年11月22日の地図JSON公開経路の読み取り調査](../docs/usage-observation-2026-11-22.md)で、コミットSHA固定のGitHub連携を実際に使い、**API読み取り6回・ファイル4件・エラー0件**を直接確認できた。利用ログを `connector_workflow_observed` として記録し、HTMLにも反映済み。
+[2026年11月22日の地図JSON公開経路の読み取り調査](../docs/observations/usage-observation-2026-11-22.md)で、コミットSHA固定のGitHub連携を実際に使い、**API読み取り6回・ファイル4件・エラー0件**を直接確認できた。利用ログを `connector_workflow_observed` として記録し、HTMLにも反映済み。
 
 この1件の調査時間は全体として計測していないため `elapsed_ms` は省略し、**生産性向上率には加えない**。記録とHTML更新には追加のGitHub操作が必要であり、実運用時の計測コストとして無視しない。
 
@@ -51,7 +51,7 @@
 
 ## 記録を追加・ページを更新する
 
-**ローカルで最も簡単な方法：** devkitルートから次のコマンドを使う。関連する `docs/*.md` の検証記録を**先に用意する**（実測のあるものだけ）。以下は入力形式の例であり、未実施の利用を記録するものではない。
+**ローカルで最も簡単な方法：** devkitルートから次のコマンドを使う。関連する `docs/*.md` の検証記録を**先に用意する**（実測のあるものだけ）。以下は入力形式の例であり、未実施の利用を記録するものではない。実際に記録するときは、指定する根拠ファイルを先に作成し、存在するパスを指定する。
 
 ```bash
 node tools/usage-monitor/record-usage.mjs \
@@ -59,7 +59,7 @@ node tools/usage-monitor/record-usage.mjs \
   --kind connector_workflow_observed \
   --verification direct_tool_observation \
   --task "実際に調査した内容の短い名前" \
-  --evidence docs/observation-2026-11-22.md \
+  --evidence docs/observations/recorded-example.md \
   --event-id observation-20261122-001 \
   --api-requests 4 \
   --files-read 2
@@ -69,13 +69,13 @@ node tools/usage-monitor/record-usage.mjs \
 
 このコマンドは**Nodeを動かせるローカル環境専用**。ChatGPTのGitHub連携だけの環境で、このNodeコードが自動起動するわけではない。チャッピーがGitHub連携で実際の利用を確認できた場合も、ログの書き込みは **devkit側だけ** に行い、モニターへ反映する。その更新にはGitHubの書き込み操作が必要であり、完全自動・無料のリアルタイム監視ではない。
 
-既存の実測比較は [計測ルール](../docs/MEASUREMENT.md) に従う。誤解を避けるため、File Scoutの利用回数とGitHub API要求数は別指標として扱う。
+既存の実測比較は [計測ルール](../docs/measurement/MEASUREMENT.md) に従う。誤解を避けるため、File Scoutの利用回数とGitHub API要求数は別指標として扱う。
 
 
 
-ログは**利用事実が確認できる場合だけ**追加する。関連する根拠文書の `docs/*.md` パスを明記し、Node版の実行を確認できた場合にだけ `node_file_scout_executed` を使用する。
+ログは**利用事実が確認できる場合だけ**追加する。移動後の根拠資料は `docs/benchmarks/`・`docs/observations/` などに分類し、各イベントの根拠ファイルを確認する。関連する根拠文書の `docs/*.md` パスを明記し、Node版の実行を確認できた場合にだけ `node_file_scout_executed` を使用する。
 
-実測比較は [計測ルール](../docs/MEASUREMENT.md) に従い `data/measurement-pairs.json` に追記。記録はソース本文・個人情報・秘密を含まない最小限の件数・時間に限る。
+実測比較は [計測ルール](../docs/measurement/MEASUREMENT.md) に従い `data/measurement-pairs.json` に追記。記録はソース本文・個人情報・秘密を含まない最小限の件数・時間に限る。
 
 比較データだけを書き換えた場合など、利用イベントを追加せずに再生成したいときは次を使う：
 

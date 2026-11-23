@@ -73,4 +73,33 @@ test('the tool folder index links to all independent tool READMEs', () => {
     assert.ok(existsSync(path.join(root, doc)), 'Missing tool README ' + doc);
   }
   assert.ok(existsSync(path.join(root, 'docs/README.md')));
+  for (const group of ['guides','measurement','benchmarks','observations','design','archive']) {
+    assert.ok(existsSync(path.join(root,'docs',group,'README.md')), 'Missing docs group '+group);
+  }
+});
+
+test('recorded metrics and dashboard evidence resolve to current docs', () => {
+  const paths = [
+    path.join(root,'data/usage-events.json'),
+    path.join(root,'data/measurement-pairs.json'),
+    path.join(root,'data/efficiency-cases.json'),
+  ];
+  const [usage,measurements,efficiency] = paths.map(file => JSON.parse(readFileSync(file, 'utf8')));
+  const refs = [
+    ...usage.events.map(item => item.evidence),
+    ...measurements.cases.map(item => item.source),
+    ...efficiency.cases.map(item => item.source),
+  ];
+  for (const ref of refs) {
+    assert.match(ref, /^docs\\/[a-z][a-z0-9-]*\\/[A-Za-z0-9._-]+\\.md$/, 'Non-categorized evidence path');
+    const resolved = path.resolve(root, ref);
+    assert.ok(existsSync(resolved), 'Missing evidence document: ' + ref);
+  }
+  const html = readFileSync(path.join(root,'dashboard/index.html'),'utf8');
+  const match = html.match(/<script type="application\\/json" id="dashboard-data">\\s*([\\s\\S]*?)\\s*<\\/script>/);
+  assert.ok(match,'Missing dashboard data');
+  const embedded = JSON.parse(match[1]);
+  assert.deepEqual(embedded.usage.events,usage.events);
+  assert.deepEqual(embedded.measurements.cases,measurements.cases);
+  assert.deepEqual(embedded.efficiency.cases,efficiency.cases);
 });

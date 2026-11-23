@@ -7,7 +7,7 @@ GitHubリポジトリから関連ファイルを**同一コミットに固定し
 - [file-scout.mjs](file-scout.mjs)：Node.js 20+ の読み取り専用CLI。アクセスできるGitHub接続・権限が必要
 - [reference-tracker.mjs](reference-tracker.mjs)：参照追跡ロジック
 - [tests/](tests/)：File Scout・参照追跡・v0.2統合テスト。`repository-links.test.mjs` は移動後のCLI、相対import、ドキュメント内リンク、ツール目次も点検する
-- [使い方](../../docs/USAGE.md) ／ [30秒ガイド](../../docs/QUICKSTART.md) ／ [設計](../../docs/file-scout-v0.2-design.md)
+- [使い方](../../docs/guides/USAGE.md) ／ [30秒ガイド](../../docs/guides/QUICKSTART.md) ／ [設計](../../docs/design/file-scout-v0.2-design.md)
 
 ```bash
 node tools/file-scout/file-scout.mjs --repo owner/repo --query panel --trace --summary

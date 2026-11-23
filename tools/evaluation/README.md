@@ -8,7 +8,7 @@ GitHub調査やdevkit支援の効果を**実測**で比較する。API要求数�
 - [evaluate-work.mjs](evaluate-work.mjs)：タスク単位の作業比較
 - [evaluate-efficiency.mjs](evaluate-efficiency.mjs)：ログ作成などの追加コストを含む正味効率
 - [tests/](tests/)：比較・集計テスト
-- [測定ルール](../../docs/MEASUREMENT.md) ／ [記録コスト込みのルール](../../docs/EFFICIENCY.md)
+- [測定ルール](../../docs/measurement/MEASUREMENT.md) ／ [記録コスト込みのルール](../../docs/measurement/EFFICIENCY.md)
 - 共有記録はリポジトリルート `data/measurement-pairs.json` と `data/efficiency-cases.json` に置く。
 
 ```bash
