@@ -141,7 +141,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const file=process.argv[2];
     if (process.argv.length!==3 || !file || file==='--help') {
-      process.stdout.write('Usage: node tools/evaluate-efficiency.mjs data/efficiency-cases.json\n');
+      process.stdout.write('Usage: node tools/evaluation/evaluate-efficiency.mjs data/efficiency-cases.json\n');
       if (file!=='--help') process.exitCode=1;
     } else {
       const input=readFileSync(file,'utf8');
