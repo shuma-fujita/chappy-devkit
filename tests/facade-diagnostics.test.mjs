@@ -20,7 +20,7 @@ const selector={
   assert.equal(others.length,1);
   return p.map((a,i)=>{
    const b=p[(i+1)%p.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
-   return {i,len,normal:[[0,-1],[1,0],[0,1],[-1,0]][i],
+   return {i,len,mid:[(a[0]+b[0])/2,(a[1]+b[1])/2],normal:[[0,-1],[1,0],[0,1],[-1,0]][i],
     road:i===0?{distance:3}:null,roadBlocked:false,
     roadEligible:i===0};
   }).filter(e=>e.len>=minWidth&&!blocked.has(e.i));
@@ -32,7 +32,7 @@ const selector={
 
 test('real OSM structure maps nearby POIs, roads, and wall decisions to explainable output',()=>{
  const result=diagnoseTile(map,selector,{name:['星乃珈琲店'],limit:5,origin});
- assert.equal(result.schema_version,3);
+ assert.equal(result.schema_version,4);
  assert.equal(result.matched_buildings,1);
  assert.equal(result.buildings[0].osm_id,'way/25');
  assert.equal(result.buildings[0].name,'星乃珈琲店 松戸テスト');
@@ -40,6 +40,8 @@ test('real OSM structure maps nearby POIs, roads, and wall decisions to explaina
  assert.deepEqual(result.buildings[0].chosen_logo_edges,[0]);
  assert.ok(Array.isArray(result.buildings[0].prototype_central_faces.chosen_logo_edges));
  assert.equal(typeof result.buildings[0].prototype_comparison.unchanged,'boolean');
+ assert.equal(result.buildings[0].naturalness_audit.current.sign_count,1);
+ assert.equal(typeof result.buildings[0].naturalness_audit.prototype_geometry_stability.sensitive_variants,'number');
  assert.equal(result.buildings[0].edges[0].chosen_logo,true);
  assert.equal(result.buildings[0].edges[1].neighbor_blocked,true);
  assert.equal(result.buildings[0].edges[0].road_distance_m,3);
