@@ -16,7 +16,7 @@ const make=(overrides={})=>({
   task_id:'discovery-20261122-001',
   task_kind:'discovery',
   runner:'connector_procedure',
-  source:'docs/usage-observation-2026-11-22.md',
+  source:'docs/observations/usage-observation-2026-11-22.md',
   same_commit:true,same_scope:true,quality_checked:true,
   baseline:{...base},
   candidate:{...candidate},

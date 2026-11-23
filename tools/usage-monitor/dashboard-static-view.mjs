@@ -4,9 +4,9 @@
  * Inputs are separately validated by the dashboard refresher.
  */
 const TITLES = Object.freeze({
-  'docs/benchmark-2026-11-22.md':'既知ファイル5件の取得',
-  'docs/benchmark-discovery-2026-11-22.md':'モック関連ファイル6件の探索',
-  'docs/benchmark-guide-2026-11-22.md':'建物エディター関連3件の探索',
+  'docs/benchmarks/benchmark-2026-11-22.md':'既知ファイル5件の取得',
+  'docs/benchmarks/benchmark-discovery-2026-11-22.md':'モック関連ファイル6件の探索',
+  'docs/benchmarks/benchmark-guide-2026-11-22.md':'建物エディター関連3件の探索',
 });
 const ROOT='https://github.com/shuma-fujita/chappy-devkit/blob/main/';
 const esc = value => String(value).replace(/[&<>"']/g, c => ({

@@ -23,7 +23,7 @@ const percent = (before, after) => before === 0 ? null : Math.round(((before - a
 export function evaluateCase(record) {
   fields(record, ['task_kind', 'runner', 'source', 'same_commit', 'same_scope', 'quality_checked', 'baseline', 'candidate'], 'case');
   if (!KINDS.has(record.task_kind) || !RUNNERS.has(record.runner)) throw new Error('Unsupported task_kind or runner');
-  if (typeof record.source !== 'string' || !/^docs\/[A-Za-z0-9._-]+\.md$/.test(record.source)) throw new Error('source must name a local docs/*.md evidence record');
+  if (typeof record.source !== 'string' || !/^docs\/(?:[a-z][a-z0-9-]*\/)?[A-Za-z0-9._-]+\.md$/.test(record.source)) throw new Error('source must name a local docs/*.md evidence record');
   for (const field of ['same_commit', 'same_scope', 'quality_checked']) if (typeof record[field] !== 'boolean') throw new Error(`${field} must be a boolean`);
   const runKeys = ['api_requests', 'elapsed_ms', 'relevant_found', 'relevant_total', 'errors'];
   for (const method of ['baseline', 'candidate']) {

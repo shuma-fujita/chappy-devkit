@@ -39,7 +39,7 @@ export function evaluateEfficiencyCase(item) {
   validObject(item, CASE_KEYS, 'case');
   if (typeof item.task_id !== 'string' || !/^[a-z0-9][a-z0-9._-]{3,78}$/.test(item.task_id)) throw new Error('Invalid task_id');
   if (!TYPES.has(item.task_kind) || !RUNNERS.has(item.runner)) throw new Error('Unsupported task_kind or runner');
-  if (typeof item.source !== 'string' || !/^docs\/[A-Za-z0-9._-]+\.md$/.test(item.source)) throw new Error('Invalid evidence path');
+  if (typeof item.source !== 'string' || !/^docs\/(?:[a-z][a-z0-9-]*\/)?[A-Za-z0-9._-]+\.md$/.test(item.source)) throw new Error('Invalid evidence path');
   for (const k of ['same_commit','same_scope','quality_checked']) {
     if (typeof item[k] !== 'boolean') throw new Error('Invalid comparison flag ' + k);
   }
