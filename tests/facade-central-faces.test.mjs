@@ -62,3 +62,29 @@ test('reject malformed candidate edges',()=>{
  assert.throws(()=>proposeCentralFaceLogos([e(0,4,0),e(0,6,20)],3),/Invalid/);
  assert.throws(()=>proposeCentralFaceLogos([],2),/Expected polygon/);
 });
+
+test('changing the OSM start vertex does not move the sign on real-coordinate facades',()=>{
+ const scenarios=[
+  [[20.25,15.4,1],[7.27,330.8,1],[1.42,284,1],[.44,9.4,1],
+   [3.85,281,1],[.49,204,1],[.89,282.3,1],[12.26,193.2,0],
+   [1.09,106.6,0],[3.87,194.4,0],[.63,111.7,0],[9.19,192.9,0],[8.72,102.8,0]],
+  [[5,0,1],[10,90,0],[15,180,0],[10,270,0],[5,0,1]],
+  Array.from({length:16},(_,i)=>[2,i*22.5,1]),
+ ];
+ for(const original of scenarios){
+  const n=original.length;
+  const make=(shift=0)=>Array.from({length:n},(_,i)=>{
+   const index=(i+shift)%n,[len,heading,road]=original[index];
+   const normal=unit(heading);
+   return {i,len,normal,roadEligible:!!road,
+    mid:[Math.cos(heading*Math.PI/180)*100+index/100,
+     Math.sin(heading*Math.PI/180)*100+index/10]};
+  });
+  const base=proposeCentralFaceLogos(make(),n).chosen_logo_edges;
+  for(let shift=1;shift<n;shift++){
+   const actual=proposeCentralFaceLogos(make(shift),n).chosen_logo_edges
+    .map(index=>(index+shift)%n).sort((a,b)=>a-b);
+   assert.deepEqual(actual,base.slice().sort((a,b)=>a-b));
+  }
+ }
+});
