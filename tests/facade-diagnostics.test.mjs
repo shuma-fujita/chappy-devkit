@@ -32,12 +32,14 @@ const selector={
 
 test('real OSM structure maps nearby POIs, roads, and wall decisions to explainable output',()=>{
  const result=diagnoseTile(map,selector,{name:['星乃珈琲店'],limit:5,origin});
- assert.equal(result.schema_version,2);
+ assert.equal(result.schema_version,3);
  assert.equal(result.matched_buildings,1);
  assert.equal(result.buildings[0].osm_id,'way/25');
  assert.equal(result.buildings[0].name,'星乃珈琲店 松戸テスト');
  assert.equal(result.buildings[0].edges.length,4);
  assert.deepEqual(result.buildings[0].chosen_logo_edges,[0]);
+ assert.ok(Array.isArray(result.buildings[0].prototype_central_faces.chosen_logo_edges));
+ assert.equal(typeof result.buildings[0].prototype_comparison.unchanged,'boolean');
  assert.equal(result.buildings[0].edges[0].chosen_logo,true);
  assert.equal(result.buildings[0].edges[1].neighbor_blocked,true);
  assert.equal(result.buildings[0].edges[0].road_distance_m,3);
