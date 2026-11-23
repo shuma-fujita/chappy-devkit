@@ -29,6 +29,26 @@ node tools/facade-diagnostics.mjs \
   --building-id way/123456 --output json
 ~~~
 
+## 自動ドア式「代表面中央」プロトタイプ（schema v3）
+
+[試作ロジック](../tools/facade-central-faces.mjs) ／ [専用テスト](../tests/facade-central-faces.test.mjs)
+
+建物名・ブランド・OSM way IDに依存しない、**比較専用の代替案**。現行Komorebiの `selectLogoWalls()` と一緒に出力するが、ゲームの選択を置換・修正しない。
+
+1. 実際の `eligibleFacadeWalls(..., 0, blocked)` による非遮蔽壁と道路判定をそのまま受け取る。
+2. 75cm以下で両隣がほぼ平行（25°以内）、短壁の折れ角が各70°以上なら「小さな折れ壁」としてつなぐ。**元からつながる壁は切らない。**
+3. 同じ方向に続くOSMの分割壁を、長さ加重の向きが約40°以内の **代表面** にまとめる。短い折れ壁はグループのつなぎとして使い、独立した1面とは数えない。
+4. 道路に面した幅1.2m以上の壁を少なくとも1枚含むグループを優先する。小さすぎる道路候補だけを理由に裏側へフォールバックしない。
+5. 代表面を奇数個なら中央、偶数個なら中央2面の長いほうから選ぶ。選ばれた代表面の内部でロゴが収まる元OSM壁（1.2m以上）の中央付近を選択する。
+
+**例：** 流鉄松戸ビルの道路側OSM壁 `0,1,2,3,4,5,6` は、短壁 `3,5` を数えず、`[0] / [1] / [2,4,6]` の3代表面になる。現行のロゴ候補 `[0,4]` に対し、試作は `[1]`。
+
+診断のJSONには `buildings[].prototype_central_faces.chosen_logo_edges`、`representative_groups`、`prototype_comparison` を追加。テーブル出力でも比較結果を表示する。
+
+**評価（2026-11-23、数値判定のみ）：** Geofabrik `tile_0_0_20261123090844.json`・Komorebi `9d072e9f4f57a9efb1176763ede5f8c9961b3732` の実コードを読み取り実行し、名前付き建物＋重点建物254棟を比較。206棟不変、27棟でロゴ候補数減、21棟で同数の選択壁変更、増加0棟。**候補が減った＝表示が良くなった、ではない。** 完全なタイル全棟・実ブラウザ・Safariでの見た目確認は未実施。
+
+`node --test tests/facade-central-faces.test.mjs` は幾何学データを使う単体テスト。代表面分割と本体描画の見た目は別の確認項目。
+
 ## 診断結果の見方
 
 - osm_id / name：建物識別子と店舗名（部分一致、POI名も検索）
@@ -54,7 +74,7 @@ node tools/facade-diagnostics.mjs \
 - この追加解析は **現行の選択結果を観測するだけ**。角度や短壁の基準を変更してロゴを再配置する機能ではない。
 - 近隣建物候補の取得はKomorebi `map-builder.js` と同じ50mセル + 外側35mの照会に合わせた。道路区間の順序と元の `highway` 属性も保持する。
 - `road_highway` は最も近い道路区間のタグ。階段や歩道でも道路候補として扱う現行Komorebiの処理をそのまま示す。車道だけが正しいとは判断しない。
-- `schema_version: 2`。既存フィールドは保持するが、新しい幾何学観測項目を追加した。
+- `schema_version: 3`。既存フィールドを維持し、読み取り専用の代替判定結果を追加した。
 - 画像の縦横比・店舗の入居階・ロゴ描画サイズ・OSM POIと建物の完全一致まで検証するものではない。診断結果だけでSafariの見た目をPASS扱いしない。
 
 ## 3店舗の検証手順
@@ -71,6 +91,6 @@ node tools/facade-diagnostics.mjs \
 
 店舗POIを建物へ結びつけるのは診断用の簡易候補探索（内部または外壁約1m）。Komorebiの全業種マッチングの完全再現ではないため、曖昧な結果は building-id で確定すること。
 
-テストは `node --test tests/facade-diagnostics.test.mjs tests/facade-geometry-analysis.test.mjs`。**実タイル接続・Safari実機は、ユニットテストと区別して記録する。**
+テストは `node --test tests/facade-diagnostics.test.mjs tests/facade-geometry-analysis.test.mjs tests/facade-central-faces.test.mjs`。**実タイル接続・Safari実機は、ユニットテストと区別して記録する。**
 
 ソースのimport構成が変わって解析不能になれば処理を停止する。結果が空の場合は「該当なし」とし、勝手に壁番号を推測しない。
