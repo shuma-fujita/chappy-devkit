@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-const root = fileURLToPath(new URL('../../../', import.meta.url));
+const root = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 const skip = new Set(['.git', 'node_modules']);
 function filesIn(dir) {
   const result = [];
