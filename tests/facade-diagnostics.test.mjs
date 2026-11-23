@@ -32,6 +32,7 @@ const selector={
 
 test('real OSM structure maps nearby POIs, roads, and wall decisions to explainable output',()=>{
  const result=diagnoseTile(map,selector,{name:['星乃珈琲店'],limit:5,origin});
+ assert.equal(result.schema_version,2);
  assert.equal(result.matched_buildings,1);
  assert.equal(result.buildings[0].osm_id,'way/25');
  assert.equal(result.buildings[0].name,'星乃珈琲店 松戸テスト');
@@ -42,6 +43,8 @@ test('real OSM structure maps nearby POIs, roads, and wall decisions to explaina
  assert.equal(result.buildings[0].edges[0].road_distance_m,3);
  assert.deepEqual(result.buildings[0].actual_frontage_groups[0].edge_indices,[0,2,3]);
  assert.equal(result.buildings[0].chosen_door_edge,0);
+ assert.ok(Array.isArray(result.buildings[0].actual_frontage_groups));
+ assert.ok(Array.isArray(result.buildings[0].geometry_observations.micro_jog_edges));
  assert.equal(result.origin_exact_for_tile,true);
 });
 test('building ID selection works even without named POIs',()=>{
