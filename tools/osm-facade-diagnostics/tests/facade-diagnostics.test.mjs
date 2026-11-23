@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {diagnoseTile,parseArgs} from '../tools/facade-diagnostics.mjs';
+import {diagnoseTile,parseArgs} from '../facade-diagnostics.mjs';
 
 const origin={latitude:35.78,longitude:139.9};
 const point=(x,z)=>({lat:origin.latitude-z/111320,

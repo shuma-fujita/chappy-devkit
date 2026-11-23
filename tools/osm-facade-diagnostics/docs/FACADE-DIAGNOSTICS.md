@@ -13,7 +13,7 @@
 ## 実行例（Node.js 20以上）
 
 ~~~bash
-node tools/facade-diagnostics.mjs \
+node tools/osm-facade-diagnostics/facade-diagnostics.mjs \
   --tile ./tile_0_0_20261123090844.json \
   --ref <Komorebiの40文字コミットSHA> \
   --name "星乃珈琲店" --name "ローソン" --name "鳥貴族" \
@@ -28,7 +28,7 @@ node tools/facade-diagnostics.mjs \
 ローカルにKomorebiがある場合は次のとおり。ネットワーク接続なしで動作可能。
 
 ~~~bash
-node tools/facade-diagnostics.mjs \
+node tools/osm-facade-diagnostics/facade-diagnostics.mjs \
   --tile /path/to/tile.json \
   --selector /path/to/komorebi/komorebi3d/maps/entrance-wall-selection.js \
   --tile-grid /path/to/komorebi/komorebi3d/maps/tile-grid.js \
@@ -37,7 +37,7 @@ node tools/facade-diagnostics.mjs \
 
 ## 自動ドア式「代表面中央」プロトタイプ（schema v3）
 
-[試作ロジック](../tools/facade-central-faces.mjs) ／ [専用テスト](../tests/facade-central-faces.test.mjs)
+[試作ロジック](../facade-central-faces.mjs) ／ [専用テスト](../tools/osm-facade-diagnostics/tests/facade-central-faces.test.mjs)
 
 建物名・ブランド・OSM way IDに依存しない、**比較専用の代替案**。現行Komorebiの `selectLogoWalls()` と一緒に出力するが、ゲームの選択を置換・修正しない。
 
@@ -57,11 +57,11 @@ node tools/facade-diagnostics.mjs \
 
 **候補が減った＝表示が良くなった、ではない。** 894棟は松戸中央2kmタイル内の非無作為サンプルであり、全国的な正解率を示さない。また、実際の3D描画やPOIマッチの有無まで反映した看板数ではなく、建物輪郭に対する候補壁数の比較。完全なタイル全棟・実ブラウザ・Safariでの見た目確認は未実施。
 
-`node --test tests/facade-central-faces.test.mjs` は幾何学データを使う単体テスト（10件）。**OSMの外周開始頂点を変えるだけでロゴの場所が動かないこと**もテストしている。今回の試作は、全周が連続する輪郭では道路との距離・代表壁の方角・位置を使って決定的な開始位置を選び、候補が同点なら投影された物理座標を使って壁を選ぶ。実タイルの別抽出808棟で、最大3通りずつ計2,423通りの開始点変更を計算したところ、選択壁の不一致は0件。完全に同一な向き・座標の退化図形では最終的にOSM壁番号で同点処理するため、全入力に対する数学的な不変性を保証するものではない。代表面分割と本体描画の見た目は別の確認項目。
+`node --test tools/osm-facade-diagnostics/tests/facade-central-faces.test.mjs` は幾何学データを使う単体テスト（10件）。**OSMの外周開始頂点を変えるだけでロゴの場所が動かないこと**もテストしている。今回の試作は、全周が連続する輪郭では道路との距離・代表壁の方角・位置を使って決定的な開始位置を選び、候補が同点なら投影された物理座標を使って壁を選ぶ。実タイルの別抽出808棟で、最大3通りずつ計2,423通りの開始点変更を計算したところ、選択壁の不一致は0件。完全に同一な向き・座標の退化図形では最終的にOSM壁番号で同点処理するため、全入力に対する数学的な不変性を保証するものではない。代表面分割と本体描画の見た目は別の確認項目。
 
 ## 自然さの独立監査（schema v4）
 
-[幾何学的な監査コード](../tools/facade-naturalness-audit.mjs) ／ [監査テスト](../tests/facade-naturalness-audit.test.mjs) ／ [自然さ・分割耐性の追加検証（469棟）](facade-naturalness-review-2026-11-23.md)
+[幾何学的な監査コード](../facade-naturalness-audit.mjs) ／ [監査テスト](../tools/osm-facade-diagnostics/tests/facade-naturalness-audit.test.mjs) ／ [自然さ・分割耐性の追加検証（469棟）](facade-naturalness-review-2026-11-23.md)
 
 **前提：現行実装を正解とは扱わない。ロゴの増減も正否の基準ではない。** `naturalness_audit.current` と `naturalness_audit.prototype` の両方へ、次の観測情報を同じ条件で付与する。
 
@@ -126,6 +126,6 @@ node tools/facade-diagnostics.mjs \
 
 店舗POIを建物へ結びつけるのは診断用の簡易候補探索（内部または外壁約1m）。Komorebiの全業種マッチングの完全再現ではないため、曖昧な結果は building-id で確定すること。
 
-テストは `node --test tests/facade-diagnostics.test.mjs tests/facade-geometry-analysis.test.mjs tests/facade-central-faces.test.mjs tests/facade-naturalness-audit.test.mjs`。**実タイル接続・Safari実機は、ユニットテストと区別して記録する。**
+テストは `node --test tools/osm-facade-diagnostics/tests/facade-diagnostics.test.mjs tools/osm-facade-diagnostics/tests/facade-geometry-analysis.test.mjs tools/osm-facade-diagnostics/tests/facade-central-faces.test.mjs tools/osm-facade-diagnostics/tests/facade-naturalness-audit.test.mjs`。**実タイル接続・Safari実機は、ユニットテストと区別して記録する。**
 
 ソースのimport構成が変わって解析不能になれば処理を停止する。結果が空の場合は「該当なし」とし、勝手に壁番号を推測しない。

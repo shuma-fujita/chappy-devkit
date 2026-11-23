@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {proposeCentralFaceLogos} from '../tools/facade-central-faces.mjs';
+import {proposeCentralFaceLogos} from '../facade-central-faces.mjs';
 const unit=degree=>[Math.cos(degree*Math.PI/180),Math.sin(degree*Math.PI/180)];
 const e=(i,len,angle,roadEligible=true)=>({i,len,normal:unit(angle),roadEligible});
 const run=edges=>proposeCentralFaceLogos(edges,edges.length);

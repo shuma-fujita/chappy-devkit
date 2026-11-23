@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {analyzeFrontages, roadSource, turnDegrees} from '../tools/facade-geometry-analysis.mjs';
+import {analyzeFrontages, roadSource, turnDegrees} from '../facade-geometry-analysis.mjs';
 const unit = angle => [Math.cos(angle*Math.PI/180), Math.sin(angle*Math.PI/180)];
 const edge=(i,len,angle,opts={})=>({i,len,normal:unit(angle),blocked:false,roadEligible:true,...opts});
 

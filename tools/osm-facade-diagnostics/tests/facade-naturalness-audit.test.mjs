@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {auditFacadeSegmentation,inspectFacadeSigns} from '../tools/facade-naturalness-audit.mjs';
-import {proposeCentralFaceLogos} from '../tools/facade-central-faces.mjs';
+import {auditFacadeSegmentation,inspectFacadeSigns} from '../facade-naturalness-audit.mjs';
+import {proposeCentralFaceLogos} from '../facade-central-faces.mjs';
 
 const u=a=>[Math.cos(a*Math.PI/180),Math.sin(a*Math.PI/180)];
 const make=(values)=>values.map(([len,heading,road],i)=>({
