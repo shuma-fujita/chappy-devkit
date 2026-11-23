@@ -86,7 +86,7 @@ export function evaluateWork(dataset) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     if (process.argv.length !== 3 || ['--help', '-h'].includes(process.argv[2])) {
-      process.stdout.write('Usage: node tools/evaluate-work.mjs data/measurement-pairs.json\nReads local numeric evidence only; outputs JSON, never writes.\n');
+      process.stdout.write('Usage: node tools/evaluation/evaluate-work.mjs data/measurement-pairs.json\nReads local numeric evidence only; outputs JSON, never writes.\n');
       if (process.argv.length !== 3 || !['--help', '-h'].includes(process.argv[2])) process.exitCode = 1;
     } else {
       const input = readFileSync(process.argv[2], 'utf8');
