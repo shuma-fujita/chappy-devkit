@@ -111,8 +111,10 @@ export function proposeCentralFaceLogos(edges,edgeCount){
  const {bridges,microEdges}=findMicroJogBridges(edges,edgeCount);
  const groups=cyclicGroups(edges,edgeCount,bridges);
  // A tiny road-facing wall alone must not make a large facade road-facing.
- const qualified=groups.filter(run=>run.some(e=>e.roadEligible&&e.len>=MIN_LOGO_WIDTH_M));
- const selected=qualified.length?qualified:groups;
+ const roadGroups=groups.filter(run=>run.some(e=>e.roadEligible));
+ const qualified=roadGroups.filter(run=>run.some(e=>e.roadEligible&&e.len>=MIN_LOGO_WIDTH_M));
+ // An existing tiny road hit must not switch the whole building to no-road fallback.
+ const selected=roadGroups.length?qualified:groups;
  const picked=[],details=[];
  for(const run of groups){
   const faces=representativeFaces(run,microEdges);
