@@ -55,7 +55,7 @@ node tools/facade-diagnostics.mjs \
 
 ## 自然さの独立監査（schema v4）
 
-[幾何学的な監査コード](../tools/facade-naturalness-audit.mjs) ／ [監査テスト](../tests/facade-naturalness-audit.test.mjs)
+[幾何学的な監査コード](../tools/facade-naturalness-audit.mjs) ／ [監査テスト](../tests/facade-naturalness-audit.test.mjs) ／ [自然さ・分割耐性の追加検証（469棟）](facade-naturalness-review-2026-11-23.md)
 
 **前提：現行実装を正解とは扱わない。ロゴの増減も正否の基準ではない。** `naturalness_audit.current` と `naturalness_audit.prototype` の両方へ、次の観測情報を同じ条件で付与する。
 
