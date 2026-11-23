@@ -91,12 +91,12 @@ test('recorded metrics and dashboard evidence resolve to current docs', () => {
     ...efficiency.cases.map(item => item.source),
   ];
   for (const ref of refs) {
-    assert.match(ref, /^docs\\/[a-z][a-z0-9-]*\\/[A-Za-z0-9._-]+\\.md$/, 'Non-categorized evidence path');
+    assert.match(ref, /^docs\/[a-z][a-z0-9-]*\/[A-Za-z0-9._-]+\.md$/, 'Non-categorized evidence path');
     const resolved = path.resolve(root, ref);
     assert.ok(existsSync(resolved), 'Missing evidence document: ' + ref);
   }
   const html = readFileSync(path.join(root,'dashboard/index.html'),'utf8');
-  const match = html.match(/<script type="application\\/json" id="dashboard-data">\\s*([\\s\\S]*?)\\s*<\\/script>/);
+  const match = html.match(/<script type="application\/json" id="dashboard-data">\s*([\s\S]*?)\s*<\/script>/);
   assert.ok(match,'Missing dashboard data');
   const embedded = JSON.parse(match[1]);
   assert.deepEqual(embedded.usage.events,usage.events);
