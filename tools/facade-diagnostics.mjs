@@ -7,6 +7,7 @@
 import {readFile} from 'node:fs/promises';
 import {analyzeFrontages,roadSource} from './facade-geometry-analysis.mjs';
 import {proposeCentralFaceLogos} from './facade-central-faces.mjs';
+import {inspectFacadeSigns,auditFacadeSegmentation} from './facade-naturalness-audit.mjs';
 import {pathToFileURL} from 'node:url';
 import {fileURLToPath} from 'node:url';
 
@@ -167,6 +168,13 @@ export function diagnoseTile(map,selector,{name=[],buildingId=[],limit=15,origin
   const logos=selector.selectLogoWalls(polygon,roads,near,blocked);
   // Independent experiment; the actual Komorebi selection above remains unchanged.
   const proposal=proposeCentralFaceLogos(edges,polygon.length);
+  // Independent review signals; never treat the current selector as ground truth.
+  const naturalnessAudit={
+   current:inspectFacadeSigns(edges,logos),
+   prototype:inspectFacadeSigns(edges,proposal.chosen_logo_edges),
+   prototype_geometry_stability:auditFacadeSegmentation(
+    edges,polygon.length,proposeCentralFaceLogos,{splitCheckLimit:3})
+  };
   const entrance=selector.selectEntranceWall(polygon,roads,near,4,blocked);
   // Capture the normals of obstructed walls too, without changing actual selection.
   const allEdges=selector.eligibleFacadeWalls(polygon,roads,near,0,new Set())
@@ -195,6 +203,7 @@ export function diagnoseTile(map,selector,{name=[],buildingId=[],limit=15,origin
    nearby_buildings:near.length,roads_considered:roads.length,
    chosen_logo_edges:logos,chosen_door_edge:entrance,
    prototype_central_faces:proposal,
+   naturalness_audit:naturalnessAudit,
    prototype_comparison:{unchanged:JSON.stringify([...logos].sort((a,b)=>a-b))===
     JSON.stringify([...proposal.chosen_logo_edges].sort((a,b)=>a-b)),
     existing_count:logos.length,proposed_count:proposal.chosen_logo_edges.length},
@@ -209,7 +218,7 @@ export function diagnoseTile(map,selector,{name=[],buildingId=[],limit=15,origin
   };
  });
  return {
-  kind:'chappy-facade-diagnostic',schema_version:3,
+  kind:'chappy-facade-diagnostic',schema_version:4,
   origin:{latitude:anchor.latitude,longitude:anchor.longitude},
   origin_exact_for_tile:!!origin,
   matched_buildings:candidates.length,reported_buildings:selected.length,
@@ -256,6 +265,7 @@ async function main(){
    console.table(building.actual_frontage_groups||[]);
    console.log('Geometry observations: '+JSON.stringify(building.geometry_observations));
    console.log('Central-face prototype: '+JSON.stringify(building.prototype_central_faces));
+   console.log('Neutral naturalness audit: '+JSON.stringify(building.naturalness_audit));
   }
   if(!result.buildings.length)console.log('No matching building; try --building-id or inspect the name/POI tags');
  }else if(!opts.output||opts.output==='json')console.log(JSON.stringify(result,null,2));
