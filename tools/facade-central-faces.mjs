@@ -13,6 +13,26 @@ const MAX_JOG_M=.75;
 const MIN_LOGO_WIDTH_M=1.2;
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
 const length=edges=>edges.reduce((sum,e)=>sum+e.len,0);
+// Stable physical-world ordering when OSM's arbitrary first vertex changes.
+// Road visibility and distance come first; exact ties use direction/position.
+function physicalTie(a,b){
+ const heading=e=>(Math.atan2(e.normal[1],e.normal[0])+2*Math.PI)%(2*Math.PI);
+ const delta=heading(a)-heading(b);
+ if(Math.abs(delta)>1e-9)return delta;
+ if(Array.isArray(a.mid)&&Array.isArray(b.mid)){
+  if(Math.abs(a.mid[0]-b.mid[0])>1e-8)return a.mid[0]-b.mid[0];
+  if(Math.abs(a.mid[1]-b.mid[1])>1e-8)return a.mid[1]-b.mid[1];
+ }
+ return a.i-b.i;
+}
+function anchorEdge(a,b){
+ if(a.roadEligible!==b.roadEligible)return Number(b.roadEligible)-Number(a.roadEligible);
+ const ar=a.roadEligible&&Number.isFinite(a.road?.distance)?a.road.distance:Infinity;
+ const br=b.roadEligible&&Number.isFinite(b.road?.distance)?b.road.distance:Infinity;
+ if(Math.abs(ar-br)>1e-8)return ar-br;
+ if(Math.abs(a.len-b.len)>1e-8)return b.len-a.len;
+ return physicalTie(a,b);
+}
 
 function cyclicGroups(edges,edgeCount,bridgeEdges){
  const by=new Map(edges.map(e=>[e.i,e]));
@@ -22,7 +42,7 @@ function cyclicGroups(edges,edgeCount,bridgeEdges){
  };
  let starts=edges.filter(e=>!joins((e.i+edgeCount-1)%edgeCount,e.i));
  // If a smooth outline has no boundary, start in a predictable location.
- if(!starts.length&&edges.length)starts=[edges.reduce((a,b)=>a.i<b.i?a:b)];
+ if(!starts.length&&edges.length)starts=[edges.slice().sort(anchorEdge)[0]];
  const groups=[],visited=new Set();
  for(const first of starts){
   if(visited.has(first.i))continue;
@@ -91,7 +111,8 @@ function pickWall(face){
   }]:[];
  });
  candidates.sort((a,b)=>Number(b.fits)-Number(a.fits)||
-  a.centralDistance-b.centralDistance||b.edge.len-a.edge.len||a.edge.i-b.edge.i);
+  a.centralDistance-b.centralDistance||b.edge.len-a.edge.len||
+  physicalTie(a.edge,b.edge));
  return candidates[0].edge.i;
 }
 /** Read-only proposal, keeping actual selector logic independent and intact.
