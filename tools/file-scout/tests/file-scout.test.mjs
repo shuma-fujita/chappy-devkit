@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runFileScout, createGitHubRestAdapter, parseArgs } from '../tools/file-scout.mjs';
-import { compareMetrics } from '../tools/compare-metrics.mjs';
+import { runFileScout, createGitHubRestAdapter, parseArgs } from '../file-scout.mjs';
+import { compareMetrics } from '../../evaluation/compare-metrics.mjs';
 
 const SHA = 'a'.repeat(40);
 const makeTree = () => [

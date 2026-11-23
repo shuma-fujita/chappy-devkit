@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateEfficiency, evaluateEfficiencyCase } from '../tools/evaluate-efficiency.mjs';
+import { evaluateEfficiency, evaluateEfficiencyCase } from '../evaluate-efficiency.mjs';
 
 const base={
   work_elapsed_ms:1000, overhead_elapsed_ms:100,

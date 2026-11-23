@@ -23,13 +23,13 @@
 
 **[作業効率レポート](EFFICIENCY.md)** は従来のAPI操作比較とは別に、作業本体と計測・ログ保存の追加コストを**両方式で実測した場合だけ**正味の時間短縮を算出する。
 
-`data/efficiency-cases.json` と `tools/evaluate-efficiency.mjs` を使用。2026年11月22日時点で正味比較実測は0件。従来のベンチマーク3件は記録コストが未計測なので正味改善率として流用しない。
+`data/efficiency-cases.json` と `tools/evaluation/evaluate-efficiency.mjs` を使用。2026年11月22日時点で正味比較実測は0件。従来のベンチマーク3件は記録コストが未計測なので正味改善率として流用しない。
 
 ## 集計と判定
 
 ```
-node tools/evaluate-work.mjs data/measurement-pairs.json
-node --test tests/evaluate-work.test.mjs
+node tools/evaluation/evaluate-work.mjs data/measurement-pairs.json
+node --test tools/evaluation/tests/evaluate-work.test.mjs
 ```
 
 評価ツールは**読み取り専用**で、JSONの入力内容を編集・永続保存・外部送信しない。未知のフィールドを拒否し、認証情報やソース本文をメトリクスに混ぜない。

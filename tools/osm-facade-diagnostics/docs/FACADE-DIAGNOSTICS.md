@@ -37,7 +37,7 @@ node tools/osm-facade-diagnostics/facade-diagnostics.mjs \
 
 ## 自動ドア式「代表面中央」プロトタイプ（schema v3）
 
-[試作ロジック](../facade-central-faces.mjs) ／ [専用テスト](../tools/osm-facade-diagnostics/tests/facade-central-faces.test.mjs)
+[試作ロジック](../facade-central-faces.mjs) ／ [専用テスト](../tests/facade-central-faces.test.mjs)
 
 建物名・ブランド・OSM way IDに依存しない、**比較専用の代替案**。現行Komorebiの `selectLogoWalls()` と一緒に出力するが、ゲームの選択を置換・修正しない。
 
@@ -61,7 +61,7 @@ node tools/osm-facade-diagnostics/facade-diagnostics.mjs \
 
 ## 自然さの独立監査（schema v4）
 
-[幾何学的な監査コード](../facade-naturalness-audit.mjs) ／ [監査テスト](../tools/osm-facade-diagnostics/tests/facade-naturalness-audit.test.mjs) ／ [自然さ・分割耐性の追加検証（469棟）](facade-naturalness-review-2026-11-23.md)
+[幾何学的な監査コード](../facade-naturalness-audit.mjs) ／ [監査テスト](../tests/facade-naturalness-audit.test.mjs) ／ [自然さ・分割耐性の追加検証（469棟）](facade-naturalness-review-2026-11-23.md)
 
 **前提：現行実装を正解とは扱わない。ロゴの増減も正否の基準ではない。** `naturalness_audit.current` と `naturalness_audit.prototype` の両方へ、次の観測情報を同じ条件で付与する。
 

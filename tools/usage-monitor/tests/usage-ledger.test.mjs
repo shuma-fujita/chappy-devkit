@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateEvents, recordEvent, summarizeUsage } from '../tools/usage-ledger.mjs';
-import { prepareRecording, parseRecordArgs } from '../tools/record-usage.mjs';
+import { validateEvents, recordEvent, summarizeUsage } from '../usage-ledger.mjs';
+import { prepareRecording, parseRecordArgs } from '../record-usage.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const fixture = name => readFileSync(fileURLToPath(new URL('../'+name,import.meta.url)),'utf8');
+const fixture = name => readFileSync(fileURLToPath(new URL('../../../'+name,import.meta.url)),'utf8');
 const actualUsage=JSON.parse(fixture('data/usage-events.json'));
 const usage={schema_version:1,events:actualUsage.events.filter(e=>e.kind==='connector_guidance_reported')}; // stable isolated test fixture
 const measurements=JSON.parse(fixture('data/measurement-pairs.json'));

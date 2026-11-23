@@ -1,10 +1,20 @@
 # 📊 効果測定・比較
 
-調査時間・API呼び出し・実測品質・記録コストの比較。推測値から高速化を主張しない。
+GitHub調査やdevkit支援の効果を**実測**で比較する。API要求数・取得品質・調査時間に加え、記録コスト込みの正味効率も別に測る。
 
-- 実装：[通常比較](../compare-metrics.mjs)、[作業比較](../evaluate-work.mjs)、[正味効率](../evaluate-efficiency.mjs)
-- 記録：[測定ルール](../../docs/MEASUREMENT.md)、[記録コスト込み](../../docs/EFFICIENCY.md)
-- 実データ：`data/measurement-pairs.json`、`data/efficiency-cases.json`
-- テスト：`tests/evaluate-work.test.mjs`、`tests/evaluate-efficiency.test.mjs`
+## このフォルダ
 
-**今は索引用のフォルダ。実装本体は上記リンク先にある。**
+- [compare-metrics.mjs](compare-metrics.mjs)：2つの測定結果を比較
+- [evaluate-work.mjs](evaluate-work.mjs)：タスク単位の作業比較
+- [evaluate-efficiency.mjs](evaluate-efficiency.mjs)：ログ作成などの追加コストを含む正味効率
+- [tests/](tests/)：比較・集計テスト
+- [測定ルール](../../docs/MEASUREMENT.md) ／ [記録コスト込みのルール](../../docs/EFFICIENCY.md)
+- 共有記録はリポジトリルート `data/measurement-pairs.json` と `data/efficiency-cases.json` に置く。
+
+```bash
+node tools/evaluation/evaluate-work.mjs data/measurement-pairs.json
+node tools/evaluation/evaluate-efficiency.mjs data/efficiency-cases.json
+node --test tools/evaluation/tests/*.test.mjs
+```
+
+**注意：** 少数の事例を全体の改善率と見なさない。正味効率の実測がない場合は未算定と報告。

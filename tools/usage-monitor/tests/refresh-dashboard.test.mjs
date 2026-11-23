@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { refreshDashboard, validateEvents } from '../tools/refresh-dashboard.mjs';
+import { refreshDashboard, validateEvents } from '../refresh-dashboard.mjs';
 
-const fixture = name => readFileSync(fileURLToPath(new URL('../' + name, import.meta.url)), 'utf8');
+const fixture = name => readFileSync(fileURLToPath(new URL('../../../' + name, import.meta.url)), 'utf8');
 const index = fixture('dashboard/index.html');
 const measurements = JSON.parse(fixture('data/measurement-pairs.json'));
 const usage = JSON.parse(fixture('data/usage-events.json'));

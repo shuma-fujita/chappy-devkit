@@ -47,10 +47,10 @@
 ## 実行と見方
 
 ```bash
-node tools/evaluate-efficiency.mjs data/efficiency-cases.json
-node tools/refresh-dashboard.mjs
-node --test tests/evaluate-efficiency.test.mjs
-node --test tests/*.test.mjs
+node tools/evaluation/evaluate-efficiency.mjs data/efficiency-cases.json
+node tools/usage-monitor/refresh-dashboard.mjs
+node --test tools/evaluation/tests/evaluate-efficiency.test.mjs
+node --test tools/*/tests/*.test.mjs
 ```
 
 - `net_faster` / `net_slower` / `net_equal`：同条件、品質非悪化、両方式の追加コストを測定済み

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateCase, evaluateWork } from '../tools/evaluate-work.mjs';
+import { evaluateCase, evaluateWork } from '../evaluate-work.mjs';
 
 const build = ({kind = 'discovery', runner = 'connector_procedure', changes = {}} = {}) => ({
   task_kind: kind,

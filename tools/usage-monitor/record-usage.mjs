@@ -43,7 +43,7 @@ export function prepareRecording({usage,measurements,efficiency,html,date,entry}
 }
 
 const info = [
-'Usage: node tools/record-usage.mjs',
+'Usage: node tools/usage-monitor/record-usage.mjs',
 '  --date YYYY-MM-DD',
 '  --kind connector_workflow_observed|connector_guidance_reported|node_file_scout_executed',
 '  --verification direct_tool_observation|user_report',
@@ -61,7 +61,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const entry=parseRecordArgs(process.argv.slice(2));
     if(!entry){process.stdout.write(info);} else {
-      const root = new URL('../', import.meta.url);
+      const root = new URL('../../', import.meta.url);
       const path = p=>fileURLToPath(new URL(p,root));
       const usagePath=path('data/usage-events.json'), dashboardPath=path('dashboard/index.html');
       const usage=JSON.parse(readFileSync(usagePath,'utf8'));

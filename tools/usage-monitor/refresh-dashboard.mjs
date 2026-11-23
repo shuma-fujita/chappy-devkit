@@ -6,8 +6,8 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { evaluateWork } from './evaluate-work.mjs';
-import { evaluateEfficiency } from './evaluate-efficiency.mjs';
+import { evaluateWork } from '../evaluation/evaluate-work.mjs';
+import { evaluateEfficiency } from '../evaluation/evaluate-efficiency.mjs';
 import { validateEvents, summarizeUsage } from './usage-ledger.mjs';
 import { renderStaticView } from './dashboard-static-view.mjs';
 export { validateEvents } from './usage-ledger.mjs';
@@ -47,7 +47,7 @@ export function refreshDashboard(html, measurements, usage, measuredAt, efficien
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const root = new URL('../', import.meta.url);
+    const root = new URL('../../', import.meta.url);
     const index = fileURLToPath(new URL('dashboard/index.html', root));
     const measurements = JSON.parse(readFileSync(fileURLToPath(new URL('data/measurement-pairs.json', root)), 'utf8'));
     const usage = JSON.parse(readFileSync(fileURLToPath(new URL('data/usage-events.json', root)), 'utf8'));

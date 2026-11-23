@@ -35,7 +35,7 @@
 | 実タイルで壁単位の原因を追う | [`tools/facade-diagnostics.mjs`](../facade-diagnostics.mjs) | OSMの壁番号・道路距離・遮蔽・現行ロゴ候補・入口壁を比較。Node.js 20+ とタイル・固定ソースが必要 |
 | 別案として中央代表面を比較する | [`tools/facade-central-faces.mjs`](../facade-central-faces.mjs) | 比較専用の試作。現行ロジックの置換ではない。古い結果は旧SHAに紐づく |
 | 不自然さの兆候・OSM分割耐性を監査する | [`tools/facade-naturalness-audit.mjs`](../facade-naturalness-audit.mjs) | 道路向き・細い壁・近接平行・頂点順や辺分割による位置変動を観測。自動で『自然さの正解率』は出さない |
-| 多数の未知ファイルの依存関係を探す場合 | [`tools/file-scout.mjs`](../../file-scout.mjs) | 補助的な読み取り。既知の数ファイルなら通常のGitHub取得を優先。Node版の実GitHub接続は未実証 |
+| 多数の未知ファイルの依存関係を探す場合 | [`tools/file-scout.mjs`](../../file-scout/file-scout.mjs) | 補助的な読み取り。既知の数ファイルなら通常のGitHub取得を優先。Node版の実GitHub接続は未実証 |
 
 使い方・出力の意味は [`FACADE-DIAGNOSTICS.md`](FACADE-DIAGNOSTICS.md) を参照。診断CLIが自動的にChatGPTにインストール／実行されるわけではない。環境上実行できない場合は、通常のGitHubコネクタと読み取り専用のJavaScript検証で代替し、**devkitの実行実績と取り違えない**。
 

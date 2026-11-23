@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runFileScout, parseArgs } from '../tools/file-scout.mjs';
+import { runFileScout, parseArgs } from '../file-scout.mjs';
 
 const SHA='a'.repeat(40);
 const sources={

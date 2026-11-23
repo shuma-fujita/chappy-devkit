@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractReferences, traceReferences } from '../tools/reference-tracker.mjs';
+import { extractReferences, traceReferences } from '../reference-tracker.mjs';
 
 const files = {
   'komorebi3d/mock.html': '<!doctype html><script type="module" src="./mock-ui.js?v=20261122"></script>',

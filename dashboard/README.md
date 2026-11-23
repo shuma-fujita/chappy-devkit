@@ -10,7 +10,7 @@
 
 現在の `dashboard/index.html` は、全ての数値・API操作回数の棒グラフ・処理時間・履歴を**HTMLの内容としてあらかじめ生成する方式**。スクリプトを実行できないプレビューでも読める。切り替えボタンは使わず、**API操作回数と処理時間を常に両方表示**する。
 
-`tools/refresh-dashboard.mjs` または `tools/record-usage.mjs` で記録を更新した場合にも、数値と棒グラフを静的に再生成する。古いHTMLファイルは自動で入れ替わらないので、最新のファイルを開くこと。
+`tools/usage-monitor/refresh-dashboard.mjs` または `tools/usage-monitor/record-usage.mjs` で記録を更新した場合にも、数値と棒グラフを静的に再生成する。古いHTMLファイルは自動で入れ替わらないので、最新のファイルを開くこと。
 
 ## 開き方
 
@@ -22,7 +22,7 @@
 
 モニターに**「記録コスト込みの作業効率」**を追加した。調査時間・測定やログ保存の追加時間・関連ファイル品質を両方式で記録できたケースだけ表示する。結果はHTMLに最初から出力され、iPhoneのプレビューでJavaScriptを必要としない。
 
-**現在の正味比較データは0件で、合計短縮時間は「未算定」**。従来の検証3件は計測・記録コストを測っていないため流用しない。詳細は [実測と算定ルール](../docs/EFFICIENCY.md)。更新は `data/efficiency-cases.json` に実測を保存した後、`node tools/refresh-dashboard.mjs` を実行する。
+**現在の正味比較データは0件で、合計短縮時間は「未算定」**。従来の検証3件は計測・記録コストを測っていないため流用しない。詳細は [実測と算定ルール](../docs/EFFICIENCY.md)。更新は `data/efficiency-cases.json` に実測を保存した後、`node tools/usage-monitor/refresh-dashboard.mjs` を実行する。
 
 ## ページの数字が意味すること
 
@@ -54,7 +54,7 @@
 **ローカルで最も簡単な方法：** devkitルートから次のコマンドを使う。関連する `docs/*.md` の検証記録を**先に用意する**（実測のあるものだけ）。以下は入力形式の例であり、未実施の利用を記録するものではない。
 
 ```bash
-node tools/record-usage.mjs \
+node tools/usage-monitor/record-usage.mjs \
   --date 2026-11-22 \
   --kind connector_workflow_observed \
   --verification direct_tool_observation \
@@ -80,8 +80,8 @@ node tools/record-usage.mjs \
 比較データだけを書き換えた場合など、利用イベントを追加せずに再生成したいときは次を使う：
 
 ```bash
-node tools/refresh-dashboard.mjs
-node --test tests/refresh-dashboard.test.mjs
+node tools/usage-monitor/refresh-dashboard.mjs
+node --test tools/usage-monitor/tests/refresh-dashboard.test.mjs
 ```
 
 この単独の再生成コマンドで更新するのは `dashboard/index.html` だけ。**ブラウザ表示だけではGitHubの記録やページは更新されない**。GitHubへ更新を反映するには通常のコミットが必要。
