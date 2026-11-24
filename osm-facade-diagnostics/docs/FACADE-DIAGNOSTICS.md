@@ -2,7 +2,7 @@
 
 ## 現行Komorebiへの引き継ぎ（2026-11-23）
 
-**先に [現行実機PASS・ロジックとツールの引き継ぎ](facade-validation-handoff-2026-11-23.md) を読む。** 星乃珈琲店と鳥貴族は、ユーザーから現在のKomorebi表示に対するSafari実機PASS報告がある。基準コミット `828628277d184f5daa8ff6f0bd68e31a2bffd4db`。以下に記録する254/469/894棟の計算は旧 `9d072e9f4f57a9efb1176763ede5f8c9961b3732` を使った試作比較であり、現行mainで改めて実行・実機検証した結果ではない。
+**先に [現行実機PASS・ロジックとツールの引き継ぎ](../validation/facade-validation-handoff-2026-11-23.md) を読む。** 星乃珈琲店と鳥貴族は、ユーザーから現在のKomorebi表示に対するSafari実機PASS報告がある。基準コミット `828628277d184f5daa8ff6f0bd68e31a2bffd4db`。以下に記録する254/469/894棟の計算は旧 `9d072e9f4f57a9efb1176763ede5f8c9961b3732` を使った試作比較であり、現行mainで改めて実行・実機検証した結果ではない。
 
 診断ツールの役割は原因の**読み取りと比較**。現行と試作を正解扱いせず、看板の自然さ・OSM分割耐性を独立に調べる。Node実行が環境上できない場合は実行済みと書かず、通常のGitHub読み取りに切り替える。Komorebi本体にdevkit依存を作らない。
 
@@ -13,7 +13,7 @@
 ## 実行例（Node.js 20以上）
 
 ~~~bash
-node tools/osm-facade-diagnostics/facade-diagnostics.mjs \
+node osm-facade-diagnostics/facade-diagnostics.mjs \
   --tile ./tile_0_0_20261123090844.json \
   --ref <Komorebiの40文字コミットSHA> \
   --name "星乃珈琲店" --name "ローソン" --name "鳥貴族" \
@@ -28,7 +28,7 @@ node tools/osm-facade-diagnostics/facade-diagnostics.mjs \
 ローカルにKomorebiがある場合は次のとおり。ネットワーク接続なしで動作可能。
 
 ~~~bash
-node tools/osm-facade-diagnostics/facade-diagnostics.mjs \
+node osm-facade-diagnostics/facade-diagnostics.mjs \
   --tile /path/to/tile.json \
   --selector /path/to/komorebi/komorebi3d/maps/entrance-wall-selection.js \
   --tile-grid /path/to/komorebi/komorebi3d/maps/tile-grid.js \
@@ -61,7 +61,7 @@ node tools/osm-facade-diagnostics/facade-diagnostics.mjs \
 
 ## 自然さの独立監査（schema v4）
 
-[幾何学的な監査コード](../facade-naturalness-audit.mjs) ／ [監査テスト](../tests/facade-naturalness-audit.test.mjs) ／ [自然さ・分割耐性の追加検証（469棟）](facade-naturalness-review-2026-11-23.md)
+[幾何学的な監査コード](../facade-naturalness-audit.mjs) ／ [監査テスト](../tests/facade-naturalness-audit.test.mjs) ／ [自然さ・分割耐性の追加検証（469棟）](../validation/facade-naturalness-review-2026-11-23.md)
 
 **前提：現行実装を正解とは扱わない。ロゴの増減も正否の基準ではない。** `naturalness_audit.current` と `naturalness_audit.prototype` の両方へ、次の観測情報を同じ条件で付与する。
 

@@ -1,28 +1,20 @@
-# 🛠️ Chappy Devkit｜チャッピーの開発支援ツール集
+# 🛠️ Chappy Devkit｜開発支援ツール
 
-ChatGPT（チャッピー）がGitHub上のプロジェクトを**調査・検証・改善提案・開発推進**するときに、必要に応じて使う独立した補助ツール集。Komorebiだけに限定しない。**各ツールの使い方と検証履歴はフォルダ内のREADMEへ**まとめ、ここは目次だけにする。
+Komorebiなどの開発で必要に応じて使う**独立した補助ツール集**。ルート直下は **4つのツール名フォルダとこのREADMEだけ**。各ツールのコード・使い方・テスト・検証結果は各フォルダで管理する。
 
-## ツール一覧
-
-| ツール | 主な用途 | 詳細 |
+| ツール名 | 役割 | そのツールの検証結果・観測記録 |
 | --- | --- | --- |
-| 🧭 **OSMファサード診断** | 建物・道路・遮蔽・看板配置の原因調査、自然さ監査、試作比較 | [README](tools/osm-facade-diagnostics/README.md) |
-| 🔎 **Chappy File Scout** | GitHubの関連ファイル探索・参照追跡・同一コミットでの読み取り | [README](tools/file-scout/README.md) |
-| 📊 **効果測定・比較** | API取得回数、調査時間、記録コストを含む効率の検証 | [README](tools/evaluation/README.md) |
-| 📈 **利用記録・モニター** | 実際の利用記録、集計、オフラインHTMLダッシュボード | [README](tools/usage-monitor/README.md) |
+| [file-scout](file-scout/README.md) | GitHubの関連ファイル探索・参照追跡 | [File Scout 検証結果](file-scout/validation/README.md) |
+| [osm-facade-diagnostics](osm-facade-diagnostics/README.md) | OSM壁面・看板・入口の診断 | [OSM診断結果](osm-facade-diagnostics/validation/README.md) |
+| [evaluation](evaluation/README.md) | API要求数・時間・品質・記録コストの評価 | [計測ルール](evaluation/docs/README.md)・[計測データ](evaluation/data/README.md) |
+| [usage-monitor](usage-monitor/README.md) | 確認できた利用を記録・可視化 | [利用観測の根拠](usage-monitor/docs/README.md)・[モニター](usage-monitor/dashboard/README.md) |
 
-## 共通の運用方針
+## 運用ルール
 
-- **利用は任意。** 既知のファイルを読むだけなら通常のGitHub連携を優先し、devkitを無理に使わない。
-- **本体を依存させない。** Komorebi等のゲーム本体・ビルド・CI・公開にdevkitを必須にしない。devkitを消しても本体が動くこと。
-- **読み取り調査と書き込みは別。** 対象リポジトリの変更は、対象・目的を説明してユーザーの承認を得る。
-- **実行できるか都度確認。** GitHub上にNodeスクリプトがあるだけでChatGPTから直接実行できるわけではない。試作・分析・実機PASSを混同しない。
-- **短い工程で進める。** 取得するファイルは必要最小限とし、タイムアウト・二重書き込みを避ける。
+- **利用は任意。** 既知の少数ファイルなら通常のGitHub連携を優先。効果がありそうなときだけ使用する。
+- **Komorebi本体は独立。** devkitをビルド・CI・デプロイの依存にしない。削除・停止されたら利用をやめ、勝手に再作成しない。
+- **実行と測定は正確に。** GitHub連携の手順利用をNode版の実行と呼ばない。全チャット横断の自動収集はない。未測定の値を推測しない。
+- **計測コスト込みで判断。** 本体の開発を優先し、記録のためだけに余計な作業を増やさない。
+- **対象への書き込みは了承を得る。** 調査・診断のみのツールからKomorebi本体を書き換えない。
 
-## チャッピーへの依頼例
-
-「**devkitのREADMEを確認して、使える診断ツールで最新のKomorebiを検証して**」
-
-最新のコード・データと過去の調査時点は必ず分けて扱う。詳細は該当ツールのREADMEを参照。
-
-検証記録・共通ガイドの一覧は [ドキュメント目次](docs/README.md)。過去の大元READMEにあった設計判断・経緯は[旧概要の保存版](docs/archive/README-2026-11-23.md)へ退避（当時のリンク・数値は歴史的記録）。
+まずは [File Scoutの最短ガイド](file-scout/docs/QUICKSTART.md) か、上表の該当ツールREADMEから始めてね。旧ルートREADMEの長い経緯はGit履歴から確認できる。

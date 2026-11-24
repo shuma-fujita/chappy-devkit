@@ -8,13 +8,13 @@
 
 **以前のHTMLはiPhoneのファイルプレビューで数字・棒グラフ・利用履歴が空欄になることがあった。** 原因は表示の組み立てをブラウザ側JavaScriptに依存させていたこと。
 
-現在の `dashboard/index.html` は、全ての数値・API操作回数の棒グラフ・処理時間・履歴を**HTMLの内容としてあらかじめ生成する方式**。スクリプトを実行できないプレビューでも読める。切り替えボタンは使わず、**API操作回数と処理時間を常に両方表示**する。
+現在の `usage-monitor/dashboard/index.html` は、全ての数値・API操作回数の棒グラフ・処理時間・履歴を**HTMLの内容としてあらかじめ生成する方式**。スクリプトを実行できないプレビューでも読める。切り替えボタンは使わず、**API操作回数と処理時間を常に両方表示**する。
 
-`tools/usage-monitor/refresh-dashboard.mjs` または `tools/usage-monitor/record-usage.mjs` で記録を更新した場合にも、数値と棒グラフを静的に再生成する。古いHTMLファイルは自動で入れ替わらないので、最新のファイルを開くこと。
+`usage-monitor/refresh-dashboard.mjs` または `usage-monitor/record-usage.mjs` で記録を更新した場合にも、数値と棒グラフを静的に再生成する。古いHTMLファイルは自動で入れ替わらないので、最新のファイルを開くこと。
 
 ## 開き方
 
-`dashboard/index.html` をHTMLファイルとしてダウンロードし、ブラウザで直接開く。**外部サービス、トラッキングSDK、パスワード入力は不要**。ページはCSS・実測値・比較グラフを1ファイルに含んでいるため、JavaScriptを実行できないプレビューでもオフライン表示できる。
+`usage-monitor/dashboard/index.html` をHTMLファイルとしてダウンロードし、ブラウザで直接開く。**外部サービス、トラッキングSDK、パスワード入力は不要**。ページはCSS・実測値・比較グラフを1ファイルに含んでいるため、JavaScriptを実行できないプレビューでもオフライン表示できる。
 
 注意：現在 `chappy-devkit` リポジトリは非公開で、GitHub Pagesを公開していない。GitHubの通常のblobリンクは**ソース表示**であり、Webサイトとして描画された公開URLではない。勝手に公開設定を変更しない。
 
@@ -22,20 +22,20 @@
 
 モニターに**「記録コスト込みの作業効率」**を追加した。調査時間・測定やログ保存の追加時間・関連ファイル品質を両方式で記録できたケースだけ表示する。結果はHTMLに最初から出力され、iPhoneのプレビューでJavaScriptを必要としない。
 
-**現在の正味比較データは0件で、合計短縮時間は「未算定」**。従来の検証3件は計測・記録コストを測っていないため流用しない。詳細は [実測と算定ルール](../docs/measurement/EFFICIENCY.md)。更新は `data/efficiency-cases.json` に実測を保存した後、`node tools/usage-monitor/refresh-dashboard.mjs` を実行する。
+**現在の正味比較データは0件で、合計短縮時間は「未算定」**。従来の検証3件は計測・記録コストを測っていないため流用しない。詳細は [実測と算定ルール](../../evaluation/docs/EFFICIENCY.md)。更新は `evaluation/data/efficiency-cases.json` に実測を保存した後、`node usage-monitor/refresh-dashboard.mjs` を実行する。
 
 ## ページの数字が意味すること
 
-- **File Scout本体の実行記録：** `data/usage-events.json` で `node_file_scout_executed` として記録された件数。記録がないことは全チャットで使われていない証拠ではない。
+- **File Scout本体の実行記録：** `usage-monitor/data/usage-events.json` で `node_file_scout_executed` として記録された件数。記録がないことは全チャットで使われていない証拠ではない。
 - **devkit手順の活用報告：** `connector_guidance_reported` の件数。既存GitHub連携による調査をFile ScoutのNode版の実行と混同しない。
-- **生産性の比較グラフ：** `data/measurement-pairs.json` の過去の実測。API操作回数と処理時間を両方並べて表示する。比較は同じタスク・コミット・取得対象で記録できたケースのみ。
+- **生産性の比較グラフ：** `evaluation/data/measurement-pairs.json` の過去の実測。API操作回数と処理時間を両方並べて表示する。比較は同じタスク・コミット・取得対象で記録できたケースのみ。
 - **実開発の生産性向上：** 本番作業の総工数削減を実測したデータがないため「未算定」。過去の検証だけで生産性が何%上がったと表示しない。
 
 2026年11月22日時点の記録は**Node版の実行確認0件／GitHub連携を直接観測した利用1件／ガイド利用報告1件／比較検証3件**。この0件は全チャットにおける利用実態の断定ではない。
 
 ## 実運用での記録反映
 
-[2026年11月22日の地図JSON公開経路の読み取り調査](../docs/observations/usage-observation-2026-11-22.md)で、コミットSHA固定のGitHub連携を実際に使い、**API読み取り6回・ファイル4件・エラー0件**を直接確認できた。利用ログを `connector_workflow_observed` として記録し、HTMLにも反映済み。
+[2026年11月22日の地図JSON公開経路の読み取り調査](../docs/usage-observation-2026-11-22.md)で、コミットSHA固定のGitHub連携を実際に使い、**API読み取り6回・ファイル4件・エラー0件**を直接確認できた。利用ログを `connector_workflow_observed` として記録し、HTMLにも反映済み。
 
 この1件の調査時間は全体として計測していないため `elapsed_ms` は省略し、**生産性向上率には加えない**。記録とHTML更新には追加のGitHub操作が必要であり、実運用時の計測コストとして無視しない。
 
@@ -54,37 +54,37 @@
 **ローカルで最も簡単な方法：** devkitルートから次のコマンドを使う。関連する `docs/*.md` の検証記録を**先に用意する**（実測のあるものだけ）。以下は入力形式の例であり、未実施の利用を記録するものではない。実際に記録するときは、指定する根拠ファイルを先に作成し、存在するパスを指定する。
 
 ```bash
-node tools/usage-monitor/record-usage.mjs \
+node usage-monitor/record-usage.mjs \
   --date 2026-11-22 \
   --kind connector_workflow_observed \
   --verification direct_tool_observation \
   --task "実際に調査した内容の短い名前" \
-  --evidence docs/observations/recorded-example.md \
+  --evidence usage-monitor/docs/recorded-example.md \
   --event-id observation-20261122-001 \
   --api-requests 4 \
   --files-read 2
 ```
 
-これで、同一イベントの重複登録を防ぎながら **`data/usage-events.json` と `dashboard/index.html` を一度に更新**する。同じIDで数値だけを変える操作は拒否する。API回数・時間・ファイル数などは直接測れた場合だけ指定し、計測していなければ省略する。
+これで、同一イベントの重複登録を防ぎながら **`usage-monitor/data/usage-events.json` と `usage-monitor/dashboard/index.html` を一度に更新**する。同じIDで数値だけを変える操作は拒否する。API回数・時間・ファイル数などは直接測れた場合だけ指定し、計測していなければ省略する。
 
 このコマンドは**Nodeを動かせるローカル環境専用**。ChatGPTのGitHub連携だけの環境で、このNodeコードが自動起動するわけではない。チャッピーがGitHub連携で実際の利用を確認できた場合も、ログの書き込みは **devkit側だけ** に行い、モニターへ反映する。その更新にはGitHubの書き込み操作が必要であり、完全自動・無料のリアルタイム監視ではない。
 
-既存の実測比較は [計測ルール](../docs/measurement/MEASUREMENT.md) に従う。誤解を避けるため、File Scoutの利用回数とGitHub API要求数は別指標として扱う。
+既存の実測比較は [計測ルール](../../evaluation/docs/MEASUREMENT.md) に従う。誤解を避けるため、File Scoutの利用回数とGitHub API要求数は別指標として扱う。
 
 
 
 ログは**利用事実が確認できる場合だけ**追加する。移動後の根拠資料は `docs/benchmarks/`・`docs/observations/` などに分類し、各イベントの根拠ファイルを確認する。関連する根拠文書の `docs/*.md` パスを明記し、Node版の実行を確認できた場合にだけ `node_file_scout_executed` を使用する。
 
-実測比較は [計測ルール](../docs/measurement/MEASUREMENT.md) に従い `data/measurement-pairs.json` に追記。記録はソース本文・個人情報・秘密を含まない最小限の件数・時間に限る。
+実測比較は [計測ルール](../../evaluation/docs/MEASUREMENT.md) に従い `evaluation/data/measurement-pairs.json` に追記。記録はソース本文・個人情報・秘密を含まない最小限の件数・時間に限る。
 
 比較データだけを書き換えた場合など、利用イベントを追加せずに再生成したいときは次を使う：
 
 ```bash
-node tools/usage-monitor/refresh-dashboard.mjs
+node usage-monitor/refresh-dashboard.mjs
 node --test tools/usage-monitor/tests/refresh-dashboard.test.mjs
 ```
 
-この単独の再生成コマンドで更新するのは `dashboard/index.html` だけ。**ブラウザ表示だけではGitHubの記録やページは更新されない**。GitHubへ更新を反映するには通常のコミットが必要。
+この単独の再生成コマンドで更新するのは `usage-monitor/dashboard/index.html` だけ。**ブラウザ表示だけではGitHubの記録やページは更新されない**。GitHubへ更新を反映するには通常のコミットが必要。
 
 ## データ収集の制約
 

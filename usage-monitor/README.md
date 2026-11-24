@@ -1,21 +1,21 @@
-# 📈 利用記録・モニター
+# 📈 Usage Monitor｜実利用記録とダッシュボード
 
-devkitを実際に利用した事実・GitHub操作・処理時間等を、根拠に基づいて記録し静的HTMLに表示する。全チャットの自動監視やリアルタイム収集ではない。
+**実際に確認できた利用事実**を、Node本体の直接実行・GitHub連携の直接観測・別チャットの利用報告に区別して保存・表示する。全チャットの自動追跡ではない。
 
-## このフォルダ
-
-- [record-usage.mjs](record-usage.mjs)：利用イベントを登録、集計HTMLを更新
-- [usage-ledger.mjs](usage-ledger.mjs)：記録の重複・整合性の検証
-- [refresh-dashboard.mjs](refresh-dashboard.mjs)：保存済みデータで静的モニターを再生成
-- [dashboard-static-view.mjs](dashboard-static-view.mjs)：オフライン表示用HTML生成
-- [tests/](tests/)：記録・静的ビューのテスト
-- [ダッシュボードHTML](../../dashboard/index.html) ／ [使い方](../../dashboard/README.md)
-
-**互換性のため** HTML `dashboard/index.html` と計測JSON `data/*.json` はリポジトリルートのまま。変更対象はdevkit内のみ。
+| フォルダ・ファイル | 内容 |
+| --- | --- |
+| [usage-ledger.mjs](usage-ledger.mjs) | 実行区分・重複・安全性の検証 |
+| [record-usage.mjs](record-usage.mjs) | 記録と静的HTMLの更新 |
+| [refresh-dashboard.mjs](refresh-dashboard.mjs) | 保存データからHTMLを再生成 |
+| [dashboard-static-view.mjs](dashboard-static-view.mjs) | JavaScriptなしでも読める画面生成 |
+| [docs/](docs/README.md) | **このモニターに属する利用観測の根拠** |
+| [data/](data/README.md) | **利用イベントの実測データ** |
+| [dashboard/](dashboard/README.md) | **オフラインHTMLモニターと表示方法** |
+| [tests/](tests/) | 利用記録と画面再生成のテスト |
 
 ```bash
-node tools/usage-monitor/refresh-dashboard.mjs
-node --test tools/usage-monitor/tests/*.test.mjs
+node usage-monitor/refresh-dashboard.mjs
+node --test usage-monitor/tests/*.test.mjs
 ```
 
-利用が確認されていないNode実行を実績として記録しない。GitHubへの反映には別途コミットが必要。
+比較用の数値は [evaluation/data/](../evaluation/data/README.md) から読み込む。データの追加・HTML更新をしただけではGitHubへ自動公開されない。Komorebi本体のコード・CI・デプロイには依存を作らない。

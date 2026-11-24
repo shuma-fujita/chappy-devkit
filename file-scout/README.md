@@ -1,17 +1,20 @@
-# 🔎 Chappy File Scout
+# 🔎 File Scout
 
-GitHubリポジトリから関連ファイルを**同一コミットに固定して段階的に取得**する開発調査支援ツール。v0.2ではJSのimport、HTMLのscript/link、CSS参照などの静的追跡に対応。
+GitHubの関連ファイルを**同一コミットに固定して**見つけ、JSのimportやHTMLのscript/linkなどの参照関係を静的追跡する読み取り専用ツール。
 
-## このフォルダ
+| フォルダ・ファイル | 内容 |
+| --- | --- |
+| [file-scout.mjs](file-scout.mjs) | Node.js 20+ のFile Scout CLI（読み取り専用） |
+| [reference-tracker.mjs](reference-tracker.mjs) | 任意の参照追跡ロジック |
+| [docs/](docs/README.md) | 最短ガイド・詳細ガイド・v0.2設計 |
+| [validation/](validation/README.md) | **このツールの比較検証・Node接続試験** |
+| [tests/](tests/) | File Scout・参照追跡・フォルダ整合性のテスト |
 
-- [file-scout.mjs](file-scout.mjs)：Node.js 20+ の読み取り専用CLI。アクセスできるGitHub接続・権限が必要
-- [reference-tracker.mjs](reference-tracker.mjs)：参照追跡ロジック
-- [tests/](tests/)：File Scout・参照追跡・v0.2統合テスト。`repository-links.test.mjs` は移動後のCLI、相対import、ドキュメント内リンク、ツール目次も点検する
-- [使い方](../../docs/guides/USAGE.md) ／ [30秒ガイド](../../docs/guides/QUICKSTART.md) ／ [設計](../../docs/design/file-scout-v0.2-design.md)
+リポジトリルートで実行：
 
 ```bash
-node tools/file-scout/file-scout.mjs --repo owner/repo --query panel --trace --summary
-node --test tools/file-scout/tests/*.test.mjs
+node file-scout/file-scout.mjs --repo owner/repo --query "panel" --trace --summary
+node --test file-scout/tests/*.test.mjs
 ```
 
-**制約：** ChatGPTから自動起動されるとは限らず、Node版の実GitHub接続・普段の仕事全体の速度向上は未実証。パスが判明している数ファイルなら通常のGitHub直接読み取りを優先。
+**制約：** GitHubコネクタがNodeプログラムを自動起動するわけではない。Nodeからの実GitHub接続と日常開発全体の高速化は未実証。既知の少数ファイルは直接GitHub連携で読む方が手軽な場合がある。
