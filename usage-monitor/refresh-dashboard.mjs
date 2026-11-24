@@ -47,16 +47,16 @@ export function refreshDashboard(html, measurements, usage, measuredAt, efficien
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const root = new URL('../../', import.meta.url);
-    const index = fileURLToPath(new URL('dashboard/index.html', root));
-    const measurements = JSON.parse(readFileSync(fileURLToPath(new URL('data/measurement-pairs.json', root)), 'utf8'));
-    const usage = JSON.parse(readFileSync(fileURLToPath(new URL('data/usage-events.json', root)), 'utf8'));
-    const efficiencyCases = JSON.parse(readFileSync(fileURLToPath(new URL('data/efficiency-cases.json', root)), 'utf8'));
+    const root = new URL('../', import.meta.url);
+    const index = fileURLToPath(new URL('usage-monitor/dashboard/index.html', root));
+    const measurements = JSON.parse(readFileSync(fileURLToPath(new URL('evaluation/data/measurement-pairs.json', root)), 'utf8'));
+    const usage = JSON.parse(readFileSync(fileURLToPath(new URL('usage-monitor/data/usage-events.json', root)), 'utf8'));
+    const efficiencyCases = JSON.parse(readFileSync(fileURLToPath(new URL('evaluation/data/efficiency-cases.json', root)), 'utf8'));
     const date = new Date().toISOString().slice(0,10);
     const current = readFileSync(index, 'utf8');
     const next = refreshDashboard(current, measurements, usage, date, efficiencyCases);
     if (next !== current) writeFileSync(index, next, 'utf8');
-    process.stdout.write(JSON.stringify({result:'dashboard_refreshed', output:'dashboard/index.html', recorded_events:usage.events.length, comparison_cases:measurements.cases.length, net_efficiency_cases:efficiencyCases.cases.length})+'\n');
+    process.stdout.write(JSON.stringify({result:'dashboard_refreshed', output:'usage-monitor/dashboard/index.html', recorded_events:usage.events.length, comparison_cases:measurements.cases.length, net_efficiency_cases:efficiencyCases.cases.length})+'\n');
   } catch {
     // Never echo sensitive source content or raw dataset contents to stderr.
     process.stderr.write('Dashboard refresh failed: invalid evidence or files.\n');

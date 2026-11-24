@@ -246,9 +246,9 @@ export async function runDiagnostic(opts){
 function usage(){return [
  'Read-only diagnostic of real OSM facade logo/door choices (devkit only).',
  '',
- 'node tools/osm-facade-diagnostics/facade-diagnostics.mjs --tile tile.json --ref <40-character-Komor​​ebi-SHA> --name 星乃珈琲店',
- 'node tools/osm-facade-diagnostics/facade-diagnostics.mjs --tile https://shuma-fujita.github.io/komorebi/.../tile.json --ref <SHA> --name ローソン --name 鳥貴族',
- 'node tools/osm-facade-diagnostics/facade-diagnostics.mjs --tile tile.json --selector ../komorebi/komorebi3d/maps/entrance-wall-selection.js --building-id 123456',
+ 'node osm-facade-diagnostics/facade-diagnostics.mjs --tile tile.json --ref <40-character-Komor​​ebi-SHA> --name 星乃珈琲店',
+ 'node osm-facade-diagnostics/facade-diagnostics.mjs --tile https://shuma-fujita.github.io/komorebi/.../tile.json --ref <SHA> --name ローソン --name 鳥貴族',
+ 'node osm-facade-diagnostics/facade-diagnostics.mjs --tile tile.json --selector ../komorebi/komorebi3d/maps/entrance-wall-selection.js --building-id 123456',
  '',
  'Reads data and source only. Does not run inside Komorebi, edit code, or write files.',
  'Use a pinned SHA for reproducibility. --output json (default) or table.'

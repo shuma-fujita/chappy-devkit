@@ -43,17 +43,17 @@ export function prepareRecording({usage,measurements,efficiency,html,date,entry}
 }
 
 const info = [
-'Usage: node tools/usage-monitor/record-usage.mjs',
+'Usage: node usage-monitor/record-usage.mjs',
 '  --date YYYY-MM-DD',
 '  --kind connector_workflow_observed|connector_guidance_reported|node_file_scout_executed',
 '  --verification direct_tool_observation|user_report',
 '  --task "short non-sensitive label"',
-'  --evidence docs/evidence-file.md',
+'  --evidence usage-monitor/docs/evidence-file.md',
 '  [--event-id unique-key] [--api-requests N] [--elapsed-ms N]',
 '  [--files-read N] [--commit-sha 40-lowercase-hex]',
 '',
 'Only add events backed by genuine evidence. This is NOT automatic cross-chat telemetry.',
-'The command edits data/usage-events.json and dashboard/index.html in devkit only.',
+'The command edits usage-monitor/data/usage-events.json and usage-monitor/dashboard/index.html in devkit only.',
 '',
 ].join('\n');
 
@@ -61,12 +61,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const entry=parseRecordArgs(process.argv.slice(2));
     if(!entry){process.stdout.write(info);} else {
-      const root = new URL('../../', import.meta.url);
+      const root = new URL('../', import.meta.url);
       const path = p=>fileURLToPath(new URL(p,root));
-      const usagePath=path('data/usage-events.json'), dashboardPath=path('dashboard/index.html');
+      const usagePath=path('usage-monitor/data/usage-events.json'), dashboardPath=path('usage-monitor/dashboard/index.html');
       const usage=JSON.parse(readFileSync(usagePath,'utf8'));
-      const measurements=JSON.parse(readFileSync(path('data/measurement-pairs.json'),'utf8'));
-      const efficiency=JSON.parse(readFileSync(path('data/efficiency-cases.json'),'utf8'));
+      const measurements=JSON.parse(readFileSync(path('evaluation/data/measurement-pairs.json'),'utf8'));
+      const efficiency=JSON.parse(readFileSync(path('evaluation/data/efficiency-cases.json'),'utf8'));
       const html=readFileSync(dashboardPath,'utf8');
       const todayUTC=new Date().toISOString().slice(0,10);
       const output=prepareRecording({usage,measurements,efficiency,html,date:todayUTC,entry});
@@ -85,7 +85,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       process.stdout.write(JSON.stringify({
         result:output.added?'event_recorded':'already_recorded',
         documented_usage_events:output.usage.events.length,
-        updated_files:output.added?['data/usage-events.json','dashboard/index.html']:[],
+        updated_files:output.added?['usage-monitor/data/usage-events.json','usage-monitor/dashboard/index.html']:[],
         note:'Commit the changes to devkit explicitly; no remote update occurs.',
       })+'\n');
     }

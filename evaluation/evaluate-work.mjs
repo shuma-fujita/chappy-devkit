@@ -23,7 +23,7 @@ const percent = (before, after) => before === 0 ? null : Math.round(((before - a
 export function evaluateCase(record) {
   fields(record, ['task_kind', 'runner', 'source', 'same_commit', 'same_scope', 'quality_checked', 'baseline', 'candidate'], 'case');
   if (!KINDS.has(record.task_kind) || !RUNNERS.has(record.runner)) throw new Error('Unsupported task_kind or runner');
-  if (typeof record.source !== 'string' || !/^docs\/(?:[a-z][a-z0-9-]*\/)?[A-Za-z0-9._-]+\.md$/.test(record.source)) throw new Error('source must name a local docs/*.md evidence record');
+  if (typeof record.source !== 'string' || !/^(?:file-scout|evaluation|usage-monitor|osm-facade-diagnostics)\/(?:validation|docs)\/[A-Za-z0-9._-]+\.md$/.test(record.source)) throw new Error('source must name a local tool-owned docs/ or validation/ evidence record');
   for (const field of ['same_commit', 'same_scope', 'quality_checked']) if (typeof record[field] !== 'boolean') throw new Error(`${field} must be a boolean`);
   const runKeys = ['api_requests', 'elapsed_ms', 'relevant_found', 'relevant_total', 'errors'];
   for (const method of ['baseline', 'candidate']) {
@@ -86,7 +86,7 @@ export function evaluateWork(dataset) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     if (process.argv.length !== 3 || ['--help', '-h'].includes(process.argv[2])) {
-      process.stdout.write('Usage: node tools/evaluation/evaluate-work.mjs data/measurement-pairs.json\nReads local numeric evidence only; outputs JSON, never writes.\n');
+      process.stdout.write('Usage: node evaluation/evaluate-work.mjs evaluation/data/measurement-pairs.json\nReads local numeric evidence only; outputs JSON, never writes.\n');
       if (process.argv.length !== 3 || !['--help', '-h'].includes(process.argv[2])) process.exitCode = 1;
     } else {
       const input = readFileSync(process.argv[2], 'utf8');

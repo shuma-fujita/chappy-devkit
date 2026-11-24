@@ -27,7 +27,7 @@ export function compareMetrics(baseline, proposed) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const [baselineFile, proposedFile] = process.argv.slice(2);
-    if (!baselineFile || !proposedFile) throw new Error('Usage: node tools/evaluation/compare-metrics.mjs baseline.json scout.json');
+    if (!baselineFile || !proposedFile) throw new Error('Usage: node evaluation/compare-metrics.mjs baseline.json scout.json');
     const baseline = JSON.parse(readFileSync(baselineFile, 'utf8'));
     const proposed = JSON.parse(readFileSync(proposedFile, 'utf8'));
     process.stdout.write(JSON.stringify(compareMetrics(baseline, proposed), null, 2) + '\n');
