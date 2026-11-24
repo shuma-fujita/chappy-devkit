@@ -4,102 +4,94 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-const root = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
-const skip = new Set(['.git', 'node_modules']);
-function filesIn(dir) {
-  const result = [];
-  for (const name of readdirSync(dir)) {
-    if (skip.has(name)) continue;
-    const full = path.join(dir, name);
-    if (statSync(full).isDirectory()) result.push(...filesIn(full));
-    else result.push(full);
-  }
-  return result;
-}
-const files = filesIn(root);
-const relative = file => path.relative(root, file).replaceAll(path.sep, '/');
-const historical = file => relative(file).startsWith('docs/archive/');
+const root = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
+const groups=['file-scout','osm-facade-diagnostics','evaluation','usage-monitor'];
+const ignored=new Set(['.git','node_modules']);
+const allFiles=dir=>readdirSync(dir).flatMap(name=>{
+  if(ignored.has(name))return [];
+  const full=path.join(dir,name);
+  return statSync(full).isDirectory()?allFiles(full):[full];
+});
+const files=allFiles(root);
+const repoPath=file=>path.relative(root,file).replaceAll(path.sep,'/');
+const safeTarget=(from,href)=>{
+  const pathname=decodeURIComponent(href.split('#')[0].split('?')[0]);
+  if(!pathname)return null;
+  const resolved=path.resolve(path.dirname(from),pathname);
+  assert.ok(resolved.startsWith(root+path.sep),'Link escapes repo: '+repoPath(from)+' -> '+href);
+  return resolved;
+};
 
-test('all current Markdown links point to existing local files or directories', () => {
-  let checked = 0;
-  for (const file of files.filter(f => f.endsWith('.md') && !historical(f))) {
-    const text = readFileSync(file, 'utf8');
-    const links = text.matchAll(/\[[^\]]+\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g);
-    for (const match of links) {
-      const href = match[1];
-      if (/^(?:https?:|mailto:|data:|#)/i.test(href)) continue;
-      const pathname = decodeURIComponent(href.split('#')[0].split('?')[0]);
-      if (!pathname) continue;
-      const resolved = path.resolve(path.dirname(file), pathname);
-      assert.ok(resolved.startsWith(root + path.sep), 'Link escapes repository: ' + relative(file) + ' -> ' + href);
-      assert.ok(existsSync(resolved), 'Broken local link: ' + relative(file) + ' -> ' + href);
+test('root contains only four tool directories and README',()=>{
+  assert.deepEqual(readdirSync(root).sort(),['README.md',...groups].sort());
+  const intro=readFileSync(path.join(root,'README.md'),'utf8');
+  for(const name of groups){
+    assert.ok(intro.includes('('+name+'/README.md)'), 'Tool missing from root index: '+name);
+    assert.ok(existsSync(path.join(root,name,'README.md')));
+  }
+});
+test('every tool has self-owned help and verification data',()=>{
+  for(const name of groups){
+    assert.ok(existsSync(path.join(root,name,'tests')));
+    assert.ok(existsSync(path.join(root,name,'README.md')));
+  }
+  assert.ok(existsSync(path.join(root,'file-scout/validation/README.md')));
+  assert.ok(existsSync(path.join(root,'osm-facade-diagnostics/validation/README.md')));
+  assert.ok(existsSync(path.join(root,'evaluation/data/README.md')));
+  assert.ok(existsSync(path.join(root,'usage-monitor/dashboard/index.html')));
+});
+test('every active Markdown relative link exists after rearrangement',()=>{
+  let checked=0;
+  for(const file of files.filter(x=>x.endsWith('.md'))){
+    const text=readFileSync(file,'utf8');
+    for(const match of text.matchAll(/\[[^\]]+\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)){
+      const href=match[1];
+      if(/^(?:https?:|mailto:|data:|#)/i.test(href))continue;
+      const resolved=safeTarget(file,href);
+      if(!resolved)continue;
+      assert.ok(existsSync(resolved),'Broken link: '+repoPath(file)+' -> '+href);
       checked++;
     }
   }
-  assert.ok(checked > 20, 'Expected to inspect actual current-document links');
+  assert.ok(checked>35,'Expected real Markdown links to check');
 });
-
-test('moved tools have no broken relative JavaScript imports', () => {
-  let checked = 0;
-  for (const file of files.filter(f => f.endsWith('.mjs'))) {
-    const text = readFileSync(file, 'utf8');
-    for (const match of text.matchAll(/^(?:import\s+(?:[^'"\n]*?\s+from\s+)?|export\s+[^'"\n]*?\s+from\s+)['"](\.[^'"]+)['"]/gm)) {
-      const target = path.resolve(path.dirname(file), match[1].split('?')[0]);
-      assert.ok(existsSync(target), 'Broken import: ' + relative(file) + ' -> ' + match[1]);
+test('relative ESM imports resolve to an existing module',()=>{
+  let checked=0;
+  for(const file of files.filter(x=>x.endsWith('.mjs'))){
+    const text=readFileSync(file,'utf8');
+    for(const m of text.matchAll(/^(?:import\s+(?:[^'"\n]*?\s+from\s+)?|export\s+[^'"\n]*?\s+from\s+)['"](\.[^'"]+)['"]/gm)){
+      const resolved=path.resolve(path.dirname(file),m[1].split('?')[0]);
+      assert.ok(existsSync(resolved),'Broken import: '+repoPath(file)+' -> '+m[1]);
       checked++;
     }
   }
-  assert.ok(checked > 20, 'Expected to inspect tool and test imports');
+  assert.ok(checked>20,'Expected module imports to inspect');
 });
-
-test('CLI usage samples in source files use paths that exist after restructuring', () => {
-  let checked = 0;
-  for (const file of files.filter(f => f.endsWith('.mjs') && !relative(f).includes('/tests/'))) {
-    const text = readFileSync(file, 'utf8');
-    for (const match of text.matchAll(/node (tools\/[a-z0-9./-]+\.mjs)/gi)) {
-      assert.ok(existsSync(path.join(root, match[1])), 'Stale CLI path in ' + relative(file) + ': ' + match[1]);
+test('CLI examples inside actual modules do not reference moved executables',()=>{
+  let checked=0;
+  for(const file of files.filter(x=>x.endsWith('.mjs')&&!repoPath(x).includes('/tests/'))){
+    const source=readFileSync(file,'utf8');
+    for(const m of source.matchAll(/node ((?:file-scout|evaluation|usage-monitor|osm-facade-diagnostics)\/[a-z0-9./-]+\.mjs)/gi)){
+      assert.ok(existsSync(path.join(root,m[1])),'Stale CLI example in '+repoPath(file)+': '+m[1]);
       checked++;
     }
   }
-  assert.ok(checked >= 4, 'Expected CLI usage examples in source');
+  assert.ok(checked>=4,'Expected CLI examples');
 });
-
-test('the tool folder index links to all independent tool READMEs', () => {
-  const rootReadme = readFileSync(path.join(root, 'README.md'), 'utf8');
-  const names = ['file-scout', 'evaluation', 'usage-monitor', 'osm-facade-diagnostics'];
-  for (const name of names) {
-    const doc = 'tools/' + name + '/README.md';
-    assert.ok(rootReadme.includes(doc), 'Main index omits ' + doc);
-    assert.ok(existsSync(path.join(root, doc)), 'Missing tool README ' + doc);
+test('usage, measurements and embedded offline monitor share matching evidence paths',()=>{
+  const usage=JSON.parse(readFileSync(path.join(root,'usage-monitor/data/usage-events.json'),'utf8'));
+  const comparison=JSON.parse(readFileSync(path.join(root,'evaluation/data/measurement-pairs.json'),'utf8'));
+  const efficiency=JSON.parse(readFileSync(path.join(root,'evaluation/data/efficiency-cases.json'),'utf8'));
+  const evidence=[...usage.events.map(x=>x.evidence),...comparison.cases.map(x=>x.source),...efficiency.cases.map(x=>x.source)];
+  for(const p of evidence){
+    assert.match(p,/^(?:file-scout|usage-monitor|evaluation|osm-facade-diagnostics)\/(?:docs|validation)\/[A-Za-z0-9._-]+\.md$/);
+    assert.ok(existsSync(path.join(root,p)),'Missing original evidence: '+p);
   }
-  assert.ok(existsSync(path.join(root, 'docs/README.md')));
-  for (const group of ['guides','measurement','benchmarks','observations','design','archive']) {
-    assert.ok(existsSync(path.join(root,'docs',group,'README.md')), 'Missing docs group '+group);
-  }
-});
-
-test('recorded metrics and dashboard evidence resolve to current docs', () => {
-  const paths = [
-    path.join(root,'data/usage-events.json'),
-    path.join(root,'data/measurement-pairs.json'),
-    path.join(root,'data/efficiency-cases.json'),
-  ];
-  const [usage,measurements,efficiency] = paths.map(file => JSON.parse(readFileSync(file, 'utf8')));
-  const refs = [
-    ...usage.events.map(item => item.evidence),
-    ...measurements.cases.map(item => item.source),
-    ...efficiency.cases.map(item => item.source),
-  ];
-  for (const ref of refs) {
-    assert.match(ref, /^docs\/[a-z][a-z0-9-]*\/[A-Za-z0-9._-]+\.md$/, 'Non-categorized evidence path');
-    const resolved = path.resolve(root, ref);
-    assert.ok(existsSync(resolved), 'Missing evidence document: ' + ref);
-  }
-  const html = readFileSync(path.join(root,'dashboard/index.html'),'utf8');
-  const match = html.match(/<script type="application\/json" id="dashboard-data">\s*([\s\S]*?)\s*<\/script>/);
-  assert.ok(match,'Missing dashboard data');
-  const embedded = JSON.parse(match[1]);
-  assert.deepEqual(embedded.usage.events,usage.events);
-  assert.deepEqual(embedded.measurements.cases,measurements.cases);
-  assert.deepEqual(embedded.efficiency.cases,efficiency.cases);
+  const html=readFileSync(path.join(root,'usage-monitor/dashboard/index.html'),'utf8');
+  const match=html.match(/<script type="application\/json" id="dashboard-data">\s*([\s\S]*?)\s*<\/script>/);
+  assert.ok(match,'Offline monitor has no embedded data');
+  const embedded=JSON.parse(match[1]);
+  assert.deepEqual(embedded.usage,usage);
+  assert.deepEqual(embedded.measurements,comparison);
+  assert.deepEqual(embedded.efficiency,efficiency);
 });
