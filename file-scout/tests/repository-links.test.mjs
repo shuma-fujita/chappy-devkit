@@ -23,7 +23,7 @@ const safeTarget=(from,href)=>{
 };
 
 test('root contains only four tool directories and README',()=>{
-  assert.deepEqual(readdirSync(root).sort(),['README.md',...groups].sort());
+  assert.deepEqual(readdirSync(root).filter(name => name !== '.git').sort(),['README.md',...groups].sort());
   const intro=readFileSync(path.join(root,'README.md'),'utf8');
   for(const name of groups){
     assert.ok(intro.includes('('+name+'/README.md)'), 'Tool missing from root index: '+name);
