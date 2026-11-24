@@ -15,7 +15,7 @@
 3. **各方式**で、計測準備、根拠メモ作成、ログ追記、HTMLの再生成、GitHubへの保存など、測定・記録のために発生した**追加時間**を `overhead_elapsed_ms` に計上する。比較のために余計な作業を行ったなら、その負荷も含める。
 4. 同様に調査のAPI要求数を `work_api_requests`、計測・記録のための追加API要求数を `overhead_api_requests` に分離する。失敗した試行や書き込み操作も、実際に数えた範囲に含める。**0は実測で0だった場合だけ**使用する。
 5. `relevant_found` / `relevant_total` / `errors` により品質を確認する。関連ファイル取得漏れやエラーが増えた比較は「時間短縮の成果」としない。
-6. 根拠になる計測範囲・時計の始点と終点・操作計上ルールを `docs/*.md` に記録する。*秘密情報・ソース本文・個人情報は残さない。*
+6. 根拠になる計測範囲・時計の始点と終点・操作計上ルールを `file-scout/validation/*.md`・`usage-monitor/docs/*.md` など に記録する。*秘密情報・ソース本文・個人情報は残さない。*
 
 **比較式（両方式に適用）：**
 
@@ -36,7 +36,7 @@
 | `task_id` | 英数字・ハイフン等の一意な識別子 |
 | `task_kind` | `known_files` / `discovery` / `other` |
 | `runner` | `connector_procedure` / `node_file_scout`。Node版は本体起動を確認した場合のみ |
-| `source` | 根拠となる `docs/*.md` |
+| `source` | 根拠となる `file-scout/validation/*.md`・`usage-monitor/docs/*.md` など |
 | `same_commit` / `same_scope` / `quality_checked` | 同一条件で品質確認できた場合のみ `true` |
 | `baseline` / `candidate` | 各方式の実測値オブジェクト |
 
@@ -47,10 +47,10 @@
 ## 実行と見方
 
 ```bash
-node tools/evaluation/evaluate-efficiency.mjs evaluation/data/efficiency-cases.json
-node tools/usage-monitor/refresh-dashboard.mjs
-node --test tools/evaluation/tests/evaluate-efficiency.test.mjs
-node --test tools/*/tests/*.test.mjs
+node evaluation/evaluate-efficiency.mjs evaluation/data/efficiency-cases.json
+node usage-monitor/refresh-dashboard.mjs
+node --test evaluation/tests/evaluate-efficiency.test.mjs
+node --test file-scout/tests/*.test.mjs evaluation/tests/*.test.mjs osm-facade-diagnostics/tests/*.test.mjs usage-monitor/tests/*.test.mjs
 ```
 
 - `net_faster` / `net_slower` / `net_equal`：同条件、品質非悪化、両方式の追加コストを測定済み

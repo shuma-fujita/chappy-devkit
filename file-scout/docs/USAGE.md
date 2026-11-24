@@ -17,7 +17,7 @@
 
 **方式A（ChatGPTにGitHub連携がある場合）：** 既存のGitHub読み取り操作で、下記の手順を実行する。devkitのNodeプログラムを実行できているわけではない。
 
-**方式B（Node.js実行環境が利用できる場合）：** tools/file-scout/file-scout.mjs を使う。GitHub REST APIへの読み取り権限が必要で、プライベートリポジトリの場合は環境変数 GITHUB_TOKEN または GH_TOKEN を設定する。トークンをコミット、コマンド引数、ログに記載しない。
+**方式B（Node.js実行環境が利用できる場合）：** file-scout/file-scout.mjs を使う。GitHub REST APIへの読み取り権限が必要で、プライベートリポジトリの場合は環境変数 GITHUB_TOKEN または GH_TOKEN を設定する。トークンをコミット、コマンド引数、ログに記載しない。
 
 現在のGitHubコネクタには、GitHub上に保存した任意のNodeプログラムをそのまま実行する操作を確認できていない。したがって、**リポジトリにコードを置いたことと、別チャットから自動起動できることは別**。この制約を隠さない。
 
@@ -72,16 +72,16 @@ text({repository:repo, commit_sha:sha, files,
 
 ~~~bash
 # 候補のパスだけ表示
-node tools/file-scout/file-scout.mjs --repo owner/repo --list --query "panel"
+node file-scout/file-scout.mjs --repo owner/repo --list --query "panel"
 
 # 読み取り結果と件数・時間の計測値を表示（ソース本文は省略）
-node tools/file-scout/file-scout.mjs --repo owner/repo --summary --query "panel"
+node file-scout/file-scout.mjs --repo owner/repo --summary --query "panel"
 
 # 同じコミットを指定して、ファイルの内容を標準出力に取得
-node tools/file-scout/file-scout.mjs --repo owner/repo --ref aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --path src/a.js --path src/b.js
+node file-scout/file-scout.mjs --repo owner/repo --ref aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --path src/a.js --path src/b.js
 
 # テスト
-node --test tools/*/tests/*.test.mjs
+node --test file-scout/tests/*.test.mjs evaluation/tests/*.test.mjs osm-facade-diagnostics/tests/*.test.mjs usage-monitor/tests/*.test.mjs
 ~~~
 
 - --query は**ファイル名・パスの部分一致**。日本語で書かれた要望を意味理解するものではない。関連ファイルはチャッピーが選ぶ。
@@ -97,16 +97,16 @@ node --test tools/*/tests/*.test.mjs
 
 ~~~bash
 # まず候補を調べる（余計な読み取りはしない）
-node tools/file-scout/file-scout.mjs --repo owner/repo --list --query "mock game"
+node file-scout/file-scout.mjs --repo owner/repo --list --query "mock game"
 
 # 必要なときだけ参照追跡。本文を出さず候補・理由・件数を確認
-node tools/file-scout/file-scout.mjs --repo owner/repo --query "mock game" --trace --summary
+node file-scout/file-scout.mjs --repo owner/repo --query "mock game" --trace --summary
 
 # プロジェクト独自のfragment('name')が、panels/name.htmlを指す慣例がある場合だけ
-node tools/file-scout/file-scout.mjs --repo owner/repo --query "mock game" --trace --fragment-dir panels --summary
+node file-scout/file-scout.mjs --repo owner/repo --query "mock game" --trace --fragment-dir panels --summary
 
 # 同一コミットの明示パスを起点に調べる
-node tools/file-scout/file-scout.mjs --repo owner/repo --ref aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --path app/mock.html --trace --summary
+node file-scout/file-scout.mjs --repo owner/repo --ref aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --path app/mock.html --trace --summary
 ~~~
 
 **新しい結果：** `reference_trace` に `candidates`（参照候補と `reason` / `from_path` / `depth`）、`edges`（関係）、`additional_reads`、`skipped`、`unresolved_count` を表示する。`candidates` は同じコミットにパスが存在するという意味での**候補**であり、すべての本文を取得・解析済みとは限らない。
@@ -136,9 +136,9 @@ File Scoutの実行結果には metrics が含まれる。
 同じくらいの条件で従来方式と比較し、両方で実際に計測した数値があれば、次の比較機能が使える。
 
 ~~~bash
-node tools/evaluation/compare-metrics.mjs baseline.json scout.json
+node evaluation/compare-metrics.mjs baseline.json scout.json
 # 作業の種類・品質まで含む比較（過去の実測3件、読み取り専用）
-node tools/evaluation/evaluate-work.mjs evaluation/data/measurement-pairs.json
+node evaluation/evaluate-work.mjs evaluation/data/measurement-pairs.json
 ~~~
 
 比較ファイルにはソース本文・秘密情報を入れず、数値など最低限のメタデータだけを含める。改善の判断では品質・取得漏れ・手戻りも確認する。速いだけで間違った結果を出す仕組みは不採用。

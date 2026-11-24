@@ -27,8 +27,8 @@ Komorebiの実際のコードを使って、従来のGitHub直接読み取りと
 
 ## Node v0.1 本体の検証
 
-- GitHubに保存済みの `tools/file-scout/file-scout.mjs`、`tools/evaluation/compare-metrics.mjs`、`tools/file-scout/tests/file-scout.test.mjs` を検証環境に再現し、**Git blob SHAで本物のファイルと一致することを照合**。
-- Node.js v22.16.0で `node --test tools/*/tests/*.test.mjs` を実行し、**9件中9件成功**。
+- GitHubに保存済みの `file-scout/file-scout.mjs`、`evaluation/compare-metrics.mjs`、`file-scout/tests/file-scout.test.mjs` を検証環境に再現し、**Git blob SHAで本物のファイルと一致することを照合**。
+- Node.js v22.16.0で `node --test file-scout/tests/*.test.mjs evaluation/tests/*.test.mjs osm-facade-diagnostics/tests/*.test.mjs usage-monitor/tests/*.test.mjs` を実行し、**9件中9件成功**。
 - モック応答で、コミット固定、読み取り専用GET、ファイル一覧取得、サイズ制限、機密パス除外、リクエスト数カウント等を確認。
 - NodeのCLIヘルプ表示も成功。
 - ただし今回のNode環境から外部のGitHubへネットワーク接続できず、**Node CLI → 実際のGitHub REST API** の総合テストは未実施。

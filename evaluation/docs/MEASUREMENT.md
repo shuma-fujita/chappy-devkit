@@ -8,11 +8,11 @@
 
 ## 記録の仕方
 
-`evaluation/data/measurement-pairs.json` の `cases` に、**実測した比較ケースだけ**追加する。サンプル数を水増ししない。記録したケースは必ず `docs/` 内の根拠となる検証メモへリンクさせる。
+`evaluation/data/measurement-pairs.json` の `cases` に、**実測した比較ケースだけ**追加する。サンプル数を水増ししない。記録したケースは必ず 各ツールの `validation/` または `docs/` にある根拠メモへリンクさせる。
 
 - `task_kind`: `known_files`（パスが既知）か `discovery`（探索が必要）。違う種類のタスクを一緒に速度比較しない。
 - `runner`: `connector_procedure` または `node_file_scout`。利用モードの偽装禁止。
-- `source`: 記録の根拠となる `docs/*.md`（ソース本文やユーザー情報を記録しない）。
+- `source`: 記録の根拠となる `file-scout/validation/*.md` など実在するツール内の検証メモ（ソース本文やユーザー情報を記録しない）。
 - `same_commit`, `same_scope`: 両方式で固定したコミット・調査対象範囲が同じなら `true`。比較可能でないなら `false`。
 - `quality_checked`: 同じ関連ファイル集合を比較でき、参照先や取得結果を確認できた場合だけ `true`。
 - `baseline` / `candidate`: `api_requests`, `elapsed_ms`, `relevant_found`, `relevant_total`, `errors` の**実測数値**。整数のみ。未測定の値を0で埋めない。
@@ -23,13 +23,13 @@
 
 **[作業効率レポート](EFFICIENCY.md)** は従来のAPI操作比較とは別に、作業本体と計測・ログ保存の追加コストを**両方式で実測した場合だけ**正味の時間短縮を算出する。
 
-`evaluation/data/efficiency-cases.json` と `tools/evaluation/evaluate-efficiency.mjs` を使用。2026年11月22日時点で正味比較実測は0件。従来のベンチマーク3件は記録コストが未計測なので正味改善率として流用しない。
+`evaluation/data/efficiency-cases.json` と `evaluation/evaluate-efficiency.mjs` を使用。2026年11月22日時点で正味比較実測は0件。従来のベンチマーク3件は記録コストが未計測なので正味改善率として流用しない。
 
 ## 集計と判定
 
 ```
-node tools/evaluation/evaluate-work.mjs evaluation/data/measurement-pairs.json
-node --test tools/evaluation/tests/evaluate-work.test.mjs
+node evaluation/evaluate-work.mjs evaluation/data/measurement-pairs.json
+node --test evaluation/tests/evaluate-work.test.mjs
 ```
 
 評価ツールは**読み取り専用**で、JSONの入力内容を編集・永続保存・外部送信しない。未知のフィールドを拒否し、認証情報やソース本文をメトリクスに混ぜない。

@@ -51,7 +51,7 @@
 
 ## 記録を追加・ページを更新する
 
-**ローカルで最も簡単な方法：** devkitルートから次のコマンドを使う。関連する `docs/*.md` の検証記録を**先に用意する**（実測のあるものだけ）。以下は入力形式の例であり、未実施の利用を記録するものではない。実際に記録するときは、指定する根拠ファイルを先に作成し、存在するパスを指定する。
+**ローカルで最も簡単な方法：** devkitルートから次のコマンドを使う。関連する `file-scout/validation/*.md`・`usage-monitor/docs/*.md` など の検証記録を**先に用意する**（実測のあるものだけ）。以下は入力形式の例であり、未実施の利用を記録するものではない。実際に記録するときは、指定する根拠ファイルを先に作成し、存在するパスを指定する。
 
 ```bash
 node usage-monitor/record-usage.mjs \
@@ -73,7 +73,7 @@ node usage-monitor/record-usage.mjs \
 
 
 
-ログは**利用事実が確認できる場合だけ**追加する。移動後の根拠資料は `docs/benchmarks/`・`docs/observations/` などに分類し、各イベントの根拠ファイルを確認する。関連する根拠文書の `docs/*.md` パスを明記し、Node版の実行を確認できた場合にだけ `node_file_scout_executed` を使用する。
+ログは**利用事実が確認できる場合だけ**追加する。根拠資料は `file-scout/validation/`・`usage-monitor/docs/` など各ツール配下に保存し、各イベントの根拠ファイルを確認する。関連する根拠文書の `file-scout/validation/*.md`・`usage-monitor/docs/*.md` など パスを明記し、Node版の実行を確認できた場合にだけ `node_file_scout_executed` を使用する。
 
 実測比較は [計測ルール](../../evaluation/docs/MEASUREMENT.md) に従い `evaluation/data/measurement-pairs.json` に追記。記録はソース本文・個人情報・秘密を含まない最小限の件数・時間に限る。
 
@@ -81,7 +81,7 @@ node usage-monitor/record-usage.mjs \
 
 ```bash
 node usage-monitor/refresh-dashboard.mjs
-node --test tools/usage-monitor/tests/refresh-dashboard.test.mjs
+node --test usage-monitor/tests/refresh-dashboard.test.mjs
 ```
 
 この単独の再生成コマンドで更新するのは `usage-monitor/dashboard/index.html` だけ。**ブラウザ表示だけではGitHubの記録やページは更新されない**。GitHubへ更新を反映するには通常のコミットが必要。
