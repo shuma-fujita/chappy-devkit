@@ -2,7 +2,7 @@
 
 ## 調査目的・結果
 
-Komorebiの地図JSONとスケジュール／公開用ワークフローの関連を、**通常のGitHub連携で実際に読み取って調べた**。devkitの[最短ガイド](../guides/QUICKSTART.md)にある「コミットSHAを固定→Gitツリーで候補探索→少数の関連ファイルを読む」方法を選択した。
+Komorebiの地図JSONとスケジュール／公開用ワークフローの関連を、**通常のGitHub連携で実際に読み取って調べた**。devkitの[最短ガイド](../../file-scout/docs/QUICKSTART.md)にある「コミットSHAを固定→Gitツリーで候補探索→少数の関連ファイルを読む」方法を選択した。
 
 - 対象：`shuma-fujita/komorebi`、main
 - 基準コミット：`affbda0b30ec6ff62e7ae8d9ac8770fdae4d52a4`

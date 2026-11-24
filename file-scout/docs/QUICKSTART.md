@@ -24,21 +24,21 @@
 ## 実際の利用を記録したいとき
 
 - **File Scout本体の実行／GitHub連携で直接確認した調査／別チャットの利用報告**は別扱い。成果報告をNode版の実行実績へ水増ししない。
-- ローカル環境では [利用・生産性モニターの使い方](../../dashboard/README.md) に沿って `tools/usage-monitor/record-usage.mjs` を使うと、利用イベントの記録とHTML更新を一度にできる。
+- ローカル環境では [利用・生産性モニターの使い方](../../usage-monitor/dashboard/README.md) に沿って `tools/usage-monitor/record-usage.mjs` を使うと、利用イベントの記録とHTML更新を一度にできる。
 - チャッピーがGitHub連携で実利用を観測した場合は、そのタスクの**検証根拠が残っているときだけ**devkit側の利用ログに追加する。全ツール呼び出しを自動取得できるわけではない。
 - 記録・GitHub書き込みの負荷が実務の利益を上回る場合は、細かいログを作るために余計な操作を増やさない。工数・API削減の比較では計測や記録のオーバーヘッドを区別する。
 
 ## 正味の作業効率を測る場合
 
-通常のAPI比較は従来どおり。**調査時間だけでなく記録コストも含めた正味比較**が必要な案件だけ [作業効率の測定ルール](../measurement/EFFICIENCY.md) を参照し、`data/efficiency-cases.json` に実測を記入する。
+通常のAPI比較は従来どおり。**調査時間だけでなく記録コストも含めた正味比較**が必要な案件だけ [作業効率の測定ルール](../../evaluation/docs/EFFICIENCY.md) を参照し、`evaluation/data/efficiency-cases.json` に実測を記入する。
 
 両方式について `work_elapsed_ms` と `overhead_elapsed_ms` を分け、追加API操作・品質悪化も確認する。**どちらかの記録コストが未測定なら、正味改善率は算定しない。** 記録のために開発を遅くしないよう、測れる案件だけ対象にする。
 
 ## 効果測定の最短手順
 
-- **同じコミット・同じ作業範囲・関連ファイルの品質確認**ができたケースだけ、`data/measurement-pairs.json` の形式で数値を残す。実測3件を格納済み（既知ファイル1件、関連ファイル探索2件）。
-- 比較の実行環境があるときは `node tools/evaluation/evaluate-work.mjs data/measurement-pairs.json` で読み取り専用の集計を行う。作業の種類ごとに集計し、異なるケースを混ぜた「平均高速化率」は出さない。
-- 作業記録の付け方は [MEASUREMENT.md](../measurement/MEASUREMENT.md)。毎回の記録を必須にせず、**実際に比較できる検証だけ**を追加する。
+- **同じコミット・同じ作業範囲・関連ファイルの品質確認**ができたケースだけ、`evaluation/data/measurement-pairs.json` の形式で数値を残す。実測3件を格納済み（既知ファイル1件、関連ファイル探索2件）。
+- 比較の実行環境があるときは `node tools/evaluation/evaluate-work.mjs evaluation/data/measurement-pairs.json` で読み取り専用の集計を行う。作業の種類ごとに集計し、異なるケースを混ぜた「平均高速化率」は出さない。
+- 作業記録の付け方は [MEASUREMENT.md](../../evaluation/docs/MEASUREMENT.md)。毎回の記録を必須にせず、**実際に比較できる検証だけ**を追加する。
 
 ## 絶対に守ること
 

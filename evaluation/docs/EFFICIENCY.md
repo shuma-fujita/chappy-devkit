@@ -4,9 +4,9 @@
 
 **調査が速くなるだけでなく、その調査を測定・記録・モニターに反映する手間を含めて、本当に時間を節約できているか**を確認する。
 
-これまでの `data/measurement-pairs.json` の実測3件はAPI操作数と処理時間の単発比較。**計測・ログ保存の負担が未測定なので、正味の生産性向上率には転用しない。**
+これまでの `evaluation/data/measurement-pairs.json` の実測3件はAPI操作数と処理時間の単発比較。**計測・ログ保存の負担が未測定なので、正味の生産性向上率には転用しない。**
 
-新しい `data/efficiency-cases.json` には、**同一範囲・同一コミットで品質を確認できた比較**だけ記録する。2026-11-22現在、計測・記録コストを両方式で記録済みの比較は**0件**。したがってモニターの「正味の短縮」は**未算定**で正しい。
+新しい `evaluation/data/efficiency-cases.json` には、**同一範囲・同一コミットで品質を確認できた比較**だけ記録する。2026-11-22現在、計測・記録コストを両方式で記録済みの比較は**0件**。したがってモニターの「正味の短縮」は**未算定**で正しい。
 
 ## 実測の手順
 
@@ -29,7 +29,7 @@
 
 ## 記録形式
 
-`data/efficiency-cases.json` は `schema_version:1` と `cases` を持つ。各ケースには以下の値を指定する。
+`evaluation/data/efficiency-cases.json` は `schema_version:1` と `cases` を持つ。各ケースには以下の値を指定する。
 
 | 項目 | 説明 |
 | --- | --- |
@@ -47,7 +47,7 @@
 ## 実行と見方
 
 ```bash
-node tools/evaluation/evaluate-efficiency.mjs data/efficiency-cases.json
+node tools/evaluation/evaluate-efficiency.mjs evaluation/data/efficiency-cases.json
 node tools/usage-monitor/refresh-dashboard.mjs
 node --test tools/evaluation/tests/evaluate-efficiency.test.mjs
 node --test tools/*/tests/*.test.mjs

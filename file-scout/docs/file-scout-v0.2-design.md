@@ -3,7 +3,7 @@
 **状態：v0.2の主要機能を実装済み（当初の設計案を保存した履歴）**  
 作成日：2026-11-22
 
-**実装レポート：** [v0.2コード・21件の自動テスト・Komorebi静的参照検証](../benchmarks/benchmark-v02-2026-11-22.md)
+**実装レポート：** [v0.2コード・21件の自動テスト・Komorebi静的参照検証](../validation/benchmark-v02-2026-11-22.md)
 
 この設計書は実装前の検討記録として保持する。実装した範囲は、JS静的import/export、HTML script/link、CSS @import、固定文字列read/write、任意指定のfragment('name')慣例、同一フォルダのビルドスクリプトに限定した生成元逆引き。深さ最大2段階、追加読み取り最大8件、候補パスと理由の出力に対応した。
 
@@ -11,7 +11,7 @@
 
 ## 背景と観察
 
-前回の[探索比較](../benchmarks/benchmark-discovery-2026-11-22.md)では、`mock game` などのパス名検索で、正解候補6件のうち4件しか上位8候補に入らなかった。漏れた2件は `komorebi3d/build-ui.mjs` と `komorebi3d/page-shell.html`。ファイル名が依頼文と直接一致しないため、パス名ランキングだけでは見つけにくい。
+前回の[探索比較](../validation/benchmark-discovery-2026-11-22.md)では、`mock game` などのパス名検索で、正解候補6件のうち4件しか上位8候補に入らなかった。漏れた2件は `komorebi3d/build-ui.mjs` と `komorebi3d/page-shell.html`。ファイル名が依頼文と直接一致しないため、パス名ランキングだけでは見つけにくい。
 
 Komorebi のコミット `9b472e807baf83794a3446466b6feebabce7e241` で**読み取りだけ**実施した事前調査では、以下の関係を確認した。
 

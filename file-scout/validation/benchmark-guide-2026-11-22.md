@@ -31,6 +31,6 @@
 
 ## 記録方式への反映
 
-`data/measurement-pairs.json` に、`runner=connector_procedure`・`task_kind=discovery` の実測例として追加し、`tools/evaluation/evaluate-work.mjs` の品質優先チェックにかける。ソース本文・秘密情報・ユーザーの識別情報は計測記録に保存しない。
+`evaluation/data/measurement-pairs.json` に、`runner=connector_procedure`・`task_kind=discovery` の実測例として追加し、`tools/evaluation/evaluate-work.mjs` の品質優先チェックにかける。ソース本文・秘密情報・ユーザーの識別情報は計測記録に保存しない。
 
 **Komorebi本体の変更なし。** 検証文書・実測メタデータはchappy-devkit内だけに保管する。

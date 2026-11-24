@@ -2,7 +2,7 @@
 
 **ChatGPT（チャッピー）用の独自開発支援ツールです。GitHub公式サービスではありません。**
 
-**最初に短い手順だけ確認したい場合は [QUICKSTART.md](QUICKSTART.md) を参照。** 計測値の比較・判定は [MEASUREMENT.md](../measurement/MEASUREMENT.md) に記録する。
+**最初に短い手順だけ確認したい場合は [QUICKSTART.md](QUICKSTART.md) を参照。** 計測値の比較・判定は [MEASUREMENT.md](../../evaluation/docs/MEASUREMENT.md) に記録する。
 
 ## 最重要ルール
 
@@ -120,7 +120,7 @@ node tools/file-scout/file-scout.mjs --repo owner/repo --ref aaaaaaaaaaaaaaaaaaa
 - `--summary` でも追跡解析は本文を一時的に読み込むが、JSON出力にはソース本文を載せない。
 - GitHub連携だけのチャットでは**Node版の自動実行は未実装**。前述の方式Aによる通常の読み取りと、Node版の実行を混同しない。
 
-v0.2の設計資料： [関連ファイル追跡設計](../design/file-scout-v0.2-design.md)。
+v0.2の設計資料： [関連ファイル追跡設計](file-scout-v0.2-design.md)。
 
 ## 効果測定（初期版）
 
@@ -138,7 +138,7 @@ File Scoutの実行結果には metrics が含まれる。
 ~~~bash
 node tools/evaluation/compare-metrics.mjs baseline.json scout.json
 # 作業の種類・品質まで含む比較（過去の実測3件、読み取り専用）
-node tools/evaluation/evaluate-work.mjs data/measurement-pairs.json
+node tools/evaluation/evaluate-work.mjs evaluation/data/measurement-pairs.json
 ~~~
 
 比較ファイルにはソース本文・秘密情報を入れず、数値など最低限のメタデータだけを含める。改善の判断では品質・取得漏れ・手戻りも確認する。速いだけで間違った結果を出す仕組みは不採用。

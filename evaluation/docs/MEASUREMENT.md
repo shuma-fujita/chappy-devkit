@@ -8,7 +8,7 @@
 
 ## 記録の仕方
 
-`data/measurement-pairs.json` の `cases` に、**実測した比較ケースだけ**追加する。サンプル数を水増ししない。記録したケースは必ず `docs/` 内の根拠となる検証メモへリンクさせる。
+`evaluation/data/measurement-pairs.json` の `cases` に、**実測した比較ケースだけ**追加する。サンプル数を水増ししない。記録したケースは必ず `docs/` 内の根拠となる検証メモへリンクさせる。
 
 - `task_kind`: `known_files`（パスが既知）か `discovery`（探索が必要）。違う種類のタスクを一緒に速度比較しない。
 - `runner`: `connector_procedure` または `node_file_scout`。利用モードの偽装禁止。
@@ -23,12 +23,12 @@
 
 **[作業効率レポート](EFFICIENCY.md)** は従来のAPI操作比較とは別に、作業本体と計測・ログ保存の追加コストを**両方式で実測した場合だけ**正味の時間短縮を算出する。
 
-`data/efficiency-cases.json` と `tools/evaluation/evaluate-efficiency.mjs` を使用。2026年11月22日時点で正味比較実測は0件。従来のベンチマーク3件は記録コストが未計測なので正味改善率として流用しない。
+`evaluation/data/efficiency-cases.json` と `tools/evaluation/evaluate-efficiency.mjs` を使用。2026年11月22日時点で正味比較実測は0件。従来のベンチマーク3件は記録コストが未計測なので正味改善率として流用しない。
 
 ## 集計と判定
 
 ```
-node tools/evaluation/evaluate-work.mjs data/measurement-pairs.json
+node tools/evaluation/evaluate-work.mjs evaluation/data/measurement-pairs.json
 node --test tools/evaluation/tests/evaluate-work.test.mjs
 ```
 
@@ -36,7 +36,7 @@ node --test tools/evaluation/tests/evaluate-work.test.mjs
 
 判定は「同一コミット・同一範囲・品質確認済み」で、関連ファイルの取得漏れとエラーが悪化していない場合にだけ、API要求が減ったか増えたかを見る。品質が落ちれば、要求数が少なくても**改善扱いにしない**。時間は単発の参考値であって、統計的な速度向上の証拠にはしない。
 
-現在の実測データは読み取り専用ベンチマーク3件で、いずれも `connector_procedure`。既知パスは6→7回（悪化）、探索タスクは9→7回（22.2%削減）および7→4回（42.9%削減）。最後の事例は[建物エディターの探索検証](../benchmarks/benchmark-guide-2026-11-22.md)。**これをFile ScoutのNode版の利用実績と混同しない。** 3件とも各1回の実測であり、将来も高速化できることを保証しない。この先の記録は比較条件が揃ったときだけ追加する。
+現在の実測データは読み取り専用ベンチマーク3件で、いずれも `connector_procedure`。既知パスは6→7回（悪化）、探索タスクは9→7回（22.2%削減）および7→4回（42.9%削減）。最後の事例は[建物エディターの探索検証](../../file-scout/validation/benchmark-guide-2026-11-22.md)。**これをFile ScoutのNode版の利用実績と混同しない。** 3件とも各1回の実測であり、将来も高速化できることを保証しない。この先の記録は比較条件が揃ったときだけ追加する。
 
 ## 保管と独立性
 
