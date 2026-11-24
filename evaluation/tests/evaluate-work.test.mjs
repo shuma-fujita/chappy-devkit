@@ -5,7 +5,7 @@ import { evaluateCase, evaluateWork } from '../evaluate-work.mjs';
 const build = ({kind = 'discovery', runner = 'connector_procedure', changes = {}} = {}) => ({
   task_kind: kind,
   runner,
-  source: 'docs/benchmarks/benchmark-discovery-2026-11-22.md',
+  source: 'file-scout/validation/benchmark-discovery-2026-11-22.md',
   same_commit: true,
   same_scope: true,
   quality_checked: true,

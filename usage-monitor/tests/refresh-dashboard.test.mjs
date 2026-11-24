@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { refreshDashboard, validateEvents } from '../refresh-dashboard.mjs';
 
-const fixture = name => readFileSync(fileURLToPath(new URL('../../../' + name, import.meta.url)), 'utf8');
-const index = fixture('dashboard/index.html');
-const measurements = JSON.parse(fixture('data/measurement-pairs.json'));
-const usage = JSON.parse(fixture('data/usage-events.json'));
-const efficiency = JSON.parse(fixture('data/efficiency-cases.json'));
+const fixture = name => readFileSync(fileURLToPath(new URL('../../' + name, import.meta.url)), 'utf8');
+const index = fixture('usage-monitor/dashboard/index.html');
+const measurements = JSON.parse(fixture('evaluation/data/measurement-pairs.json'));
+const usage = JSON.parse(fixture('usage-monitor/data/usage-events.json'));
+const efficiency = JSON.parse(fixture('evaluation/data/efficiency-cases.json'));
 
 test('standalone dashboard includes exactly three real comparisons and the reported guidance use', () => {
   const report = refreshDashboard(index, measurements, usage, '2026-11-22',efficiency);
@@ -63,7 +63,7 @@ test('new observations are rendered statically without a preview refresh script'
   next.events.push({
     date:'2026-11-22',kind:'connector_workflow_observed',
     task:'another directly witnessed GitHub investigation',
-    evidence:'docs/observations/usage-observation-2026-11-22.md',
+    evidence:'usage-monitor/docs/usage-observation-2026-11-22.md',
     verification:'direct_tool_observation',event_id:'example-observation-001',
     api_requests:2,files_read:1,
   });
@@ -83,7 +83,7 @@ test('net efficiency shows missing measured recording costs rather than claiming
 test('net efficiency section is rebuilt in static HTML when a fully measured case is added',()=>{
  const extra={schema_version:1,cases:[{
    task_id:'case-20261122-001',task_kind:'discovery',runner:'connector_procedure',
-   source:'docs/observations/usage-observation-2026-11-22.md',
+   source:'usage-monitor/docs/usage-observation-2026-11-22.md',
    same_commit:true,same_scope:true,quality_checked:true,
    baseline:{work_elapsed_ms:2000,overhead_elapsed_ms:100,work_api_requests:10,
      overhead_api_requests:1,relevant_found:4,relevant_total:4,errors:0},

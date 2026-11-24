@@ -5,15 +5,15 @@ import { prepareRecording, parseRecordArgs } from '../record-usage.mjs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const fixture = name => readFileSync(fileURLToPath(new URL('../../../'+name,import.meta.url)),'utf8');
-const actualUsage=JSON.parse(fixture('data/usage-events.json'));
+const fixture = name => readFileSync(fileURLToPath(new URL('../../'+name,import.meta.url)),'utf8');
+const actualUsage=JSON.parse(fixture('usage-monitor/data/usage-events.json'));
 const usage={schema_version:1,events:actualUsage.events.filter(e=>e.kind==='connector_guidance_reported')}; // stable isolated test fixture
-const measurements=JSON.parse(fixture('data/measurement-pairs.json'));
-const efficiency=JSON.parse(fixture('data/efficiency-cases.json'));
-const html=fixture('dashboard/index.html');
+const measurements=JSON.parse(fixture('evaluation/data/measurement-pairs.json'));
+const efficiency=JSON.parse(fixture('evaluation/data/efficiency-cases.json'));
+const html=fixture('usage-monitor/dashboard/index.html');
 const observed={
  date:'2026-11-22',kind:'connector_workflow_observed',task:'mock panel file reference lookup',
- evidence:'docs/observations/cross-chat-test-2026-11-22.md',verification:'direct_tool_observation',
+ evidence:'usage-monitor/docs/cross-chat-test-2026-11-22.md',verification:'direct_tool_observation',
  event_id:'connector-test-20261122',api_requests:4,elapsed_ms:1234,files_read:2,
  commit_sha:'a'.repeat(40),
 };

@@ -4,7 +4,7 @@
     {
       "task_kind": "known_files",
       "runner": "connector_procedure",
-      "source": "docs/benchmarks/benchmark-2026-11-22.md",
+      "source": "file-scout/validation/benchmark-2026-11-22.md",
       "same_commit": true,
       "same_scope": true,
       "quality_checked": true,
@@ -26,7 +26,7 @@
     {
       "task_kind": "discovery",
       "runner": "connector_procedure",
-      "source": "docs/benchmarks/benchmark-discovery-2026-11-22.md",
+      "source": "file-scout/validation/benchmark-discovery-2026-11-22.md",
       "same_commit": true,
       "same_scope": true,
       "quality_checked": true,
@@ -48,7 +48,7 @@
     {
       "task_kind": "discovery",
       "runner": "connector_procedure",
-      "source": "docs/benchmarks/benchmark-guide-2026-11-22.md",
+      "source": "file-scout/validation/benchmark-guide-2026-11-22.md",
       "same_commit": true,
       "same_scope": true,
       "quality_checked": true,
