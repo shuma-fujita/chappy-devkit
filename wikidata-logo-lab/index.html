@@ -68,16 +68,27 @@ function reverseCommonsColors(image){
  // transparent (white) field; secondary accent colors remain unchanged.
  // Opaque logos: exchange their dominant foreground with the corner field.
  const targetBackground=primary,targetLetter=background;
+ // Classify the whole dominant color family, not only pixels close to its
+ // average RGB. This handles antialiased and shaded glyphs without converting
+ // a differently hued accent (for example, a red swoosh) into white.
+ const chroma=p=>{const mean=(p[0]+p[1]+p[2])/3;return p.map(v=>v-mean);};
+ const dominantChroma=chroma(primary);
+ const dominantLength=Math.hypot(...dominantChroma);
+ const sameColorFamily=p=>{
+  if(distance(p,primary)<85)return true;
+  const v=chroma(p),length=Math.hypot(...v);
+  if(length<12||dominantLength<12)return false;
+  const similarity=v.reduce((sum,c,i)=>sum+c*dominantChroma[i],0)/(length*dominantLength);
+  return similarity>0.88;
+ };
  for(let i=0;i<data.length;i+=4){
   const p=[data[i],data[i+1],data[i+2]],alpha=data[i+3]/255;
-  const isLetter=distance(p,primary)<85;
+  const isLetter=alpha>0&&sameColorFamily(p);
   const isBackground=!transparent&&distance(p,background)<55;
   for(let c=0;c<3;c++){
    const color=isLetter?targetLetter[c]:isBackground?targetBackground[c]:p[c];
-   // Canvas pixels are already unpremultiplied. Once identified as
-   // lettering, use the swapped color at full strength; applying alpha
-   // again darkens semi-transparent glyphs against the new background.
-   const coverage=isLetter?1:alpha;
+   // Preserve soft alpha only at the boundary of the detected color family.
+   const coverage=isLetter?Math.min(1,alpha*8):alpha;
    data[i+c]=Math.round(color*coverage+targetBackground[c]*(1-coverage));
   }
   data[i+3]=255;
