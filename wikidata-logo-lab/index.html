@@ -109,7 +109,11 @@ function reverseAlphaLayers(image){
  const at=(x,y)=>{const i=(y*w+x)*4;return [data[i],data[i+1],data[i+2],data[i+3]];};
  const corners=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y])=>at(x,y));
  const transparent=corners.every(p=>p[3]<32);
- if(!transparent)return reverseCommonsColors(image); // opaque-image fallback
+ if(!transparent){
+  const fallback=reverseCommonsColors(image);
+  if(fallback)fallback.diagnostic={mode:'不透明画像：従来方式へフォールバック',note:'Alpha実験の画素別診断は透明背景のみ対象'};
+  return fallback;
+ }
  const bins=new Map();
  const step=Math.max(1,Math.floor(Math.max(w,h)/512));
  for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){
@@ -131,14 +135,45 @@ function reverseAlphaLayers(image){
   const c=chroma(p),len=Math.hypot(...c);
   return len>12&&mainLength>12&&c.reduce((sum,v,i)=>sum+v*main[i],0)/(len*mainLength)>.88;
  };
+ const mask=document.createElement('canvas');mask.width=w;mask.height=h;
+ const maskCtx=mask.getContext('2d');const maskPixels=maskCtx.createImageData(w,h);
+ const counts={total:w*h,transparent:0,visible:0,matched:0,kept:0,matchedOpaque:0,matchedPartial:0,matchedLowAlpha:0,whiteOpaque:0,whiteDark:0};
+ const alphaRanges=[0,0,0,0]; // 1–63, 64–127, 128–223, 224–255
+ const sampleColors=new Map();
  for(let i=0;i<data.length;i+=4){
-  const alpha=data[i+3]/255,p=[data[i],data[i+1],data[i+2]];
-  const ink=sameInk(p)?[255,255,255]:p;
+  const alphaByte=data[i+3],alpha=alphaByte/255,p=[data[i],data[i+1],data[i+2]];
+  const matched=alphaByte>0&&sameInk(p);
+  if(alphaByte===0)counts.transparent++;
+  else{
+   counts.visible++;
+   if(matched){
+    counts.matched++;
+    if(alphaByte===255)counts.matchedOpaque++;
+    else if(alphaByte>=224)counts.matchedPartial++;
+    else counts.matchedLowAlpha++;
+    const band=alphaByte<64?0:alphaByte<128?1:alphaByte<224?2:3;
+    alphaRanges[band]++;
+    const key=p.map(v=>v.toString(16).padStart(2,'0')).join('');
+    sampleColors.set(key,(sampleColors.get(key)||0)+1);
+   }else counts.kept++;
+  }
+  const ink=matched?[255,255,255]:p;
   for(let c=0;c<3;c++)data[i+c]=Math.round(ink[c]*alpha+primary[c]*(1-alpha));
   data[i+3]=255;
+  const m=i;const intensity=matched?255:0;
+  maskPixels.data[m]=intensity;maskPixels.data[m+1]=intensity;maskPixels.data[m+2]=intensity;maskPixels.data[m+3]=255;
+  if(matched&&alphaByte===255){
+   if(data[i]===255&&data[i+1]===255&&data[i+2]===255)counts.whiteOpaque++;
+   else counts.whiteDark++;
+  }
  }
+ maskCtx.putImageData(maskPixels,0,0);
  ctx.putImageData(pixels,0,0);
- return {image:canvas,background:(primary[0]<<16)|(primary[1]<<8)|primary[2]};
+ const dominantSamples=[...sampleColors].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([color,count])=>('#'+color)+': '+count);
+ return {image:canvas,background:(primary[0]<<16)|(primary[1]<<8)|primary[2],
+  diagnostic:{mode:'透明背景・Alpha実験',primary:'#'+primary.map(v=>v.toString(16).padStart(2,'0')).join(''),
+   counts,alphaRanges,dominantSamples,maskUrl:mask.toDataURL('image/png')}};
+
 }
 
 const REVERSE_QIDS=new Set(['Q4674469','Q244457','Q2882956','Q1065819','Q524757','Q307110']);
@@ -176,8 +211,35 @@ async function resolve(row){
  const page=Object.values(info.query?.pages||{}).find(x=>x.imageinfo?.length);const url=page?.imageinfo?.[0]?.thumburl||page?.imageinfo?.[0]?.url;
  if(!url)throw Error('Commons画像URLなし');
  const parsed=new URL(url);if(parsed.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(parsed.hostname))throw Error('画像ホスト不正');
- row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;}}row.state='ok';
+ row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
  }catch(e){row.state='error';row.error=e.message}
+}
+function diagnosticText(d,qid){
+ const c=d.counts;
+ if(!c)return [qid,d.mode,d.note||''].join('\n');
+ return [
+  'QID: '+qid,'方式: '+d.mode,'主要色: '+d.primary,
+  '総画素: '+c.total+' / 透明: '+c.transparent+' / 可視: '+c.visible,
+  '白変換対象: '+c.matched+' / 元色維持: '+c.kept,
+  '変換対象Alpha: 255='+c.matchedOpaque+' / 224-254='+c.matchedPartial+' / 1-223='+c.matchedLowAlpha,
+  'Alpha分布: 1-63='+d.alphaRanges[0]+' / 64-127='+d.alphaRanges[1]+' / 128-223='+d.alphaRanges[2]+' / 224-255='+d.alphaRanges[3],
+  'Alpha=255の変換後: 純白='+c.whiteOpaque+' / 純白以外='+c.whiteDark,
+  '変換対象の元RGB上位: '+d.dominantSamples.join(', ')
+ ].join('\n');
+}
+function renderReverseDiagnostic(d,qid){
+ if(!d.counts)return `<details class="metrics"><summary>Reverse診断</summary><p>${escape(d.mode)}：${escape(d.note)}</p></details>`;
+ const c=d.counts;
+ return `<details class="metrics" style="margin-top:10px;border-top:1px solid #d6e0d7;padding-top:8px">
+ <summary>🔬 Reverse診断（画素数・判定マスク）</summary>
+ <div class="compare"><div><div class="sample" style="background:#000"><img src="${d.maskUrl}" alt="白に変換する対象のマスク"></div><div class="caption">白＝変換対象 / 黒＝対象外</div></div>
+ <div><div class="sample" style="background:${d.primary}"><img src="${d.maskUrl}" alt="判定対象を背景色上に表示"></div><div class="caption">判定マスク（背景色上）</div></div></div>
+ <div>主要色：${escape(d.primary)} / 可視：${c.visible}画素</div>
+ <div>白変換対象：${c.matched} / 元色維持：${c.kept} / 透明：${c.transparent}</div>
+ <div>変換対象のAlpha：255=${c.matchedOpaque} / 224–254=${c.matchedPartial} / 1–223=${c.matchedLowAlpha}</div>
+ <div>Alpha=255で変換後に純白：${c.whiteOpaque} / 純白以外：${c.whiteDark}</div>
+ <button type="button" class="copy-reverse" data-qid="${escape(qid)}" style="margin-top:8px">診断ログをコピー</button>
+ </details>`;
 }
 function render(){
  const q=$('filter').value.trim().toLowerCase(),sort=$('sort').value;
@@ -188,7 +250,8 @@ function render(){
  <div class="preview">${r.url?`<img src="${escape(r.url)}" alt="${escape(r.name)} ロゴ">`:'<span class="small">画像未取得</span>'}</div>
  <div class="meta"><div class="small">${escape(r.file||'ファイル未確定')} ${r.width?`(${r.width}×${r.height})`:''}</div>
  ${m?`<div class="compare"><div><div class="sample" style="background:${hex(m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(m.current)}${hex(m.current)}</div></div><div><div class="sample" style="background:${hex(r.reverseUrl?r.reverseBackground:(m.proposal??0xffffff))}"><img src="${r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.reverseUrl?'Reverse α実験 '+swatch(r.reverseBackground)+hex(r.reverseBackground):swatch(m.proposal)+hex(m.proposal)+(m.proposal==null?'（既定白）':'')}</div></div></div>
- <div class="metrics">不透明率 ${(m.opaque*100).toFixed(1)}% / 可視率 ${(m.visible*100).toFixed(1)}%<br>外周候補色率 ${(m.edgeShare*100).toFixed(1)}% / 内部 ${(m.insideShare*100).toFixed(1)}%<br><span class="${m.proposal==null?'warning':'good'}">${escape(m.reason)}</span></div>`:`<p class="${r.state==='error'?'error':'small'}">${escape(r.error||'解析待ち')}</p>`}
+ <div class="metrics">不透明率 ${(m.opaque*100).toFixed(1)}% / 可視率 ${(m.visible*100).toFixed(1)}%<br>外周候補色率 ${(m.edgeShare*100).toFixed(1)}% / 内部 ${(m.insideShare*100).toFixed(1)}%<br><span class="${m.proposal==null?'warning':'good'}">${escape(m.reason)}</span></div>
+ ${r.reverseDiagnostic?renderReverseDiagnostic(r.reverseDiagnostic,r.qid):''}`:`<p class="${r.state==='error'?'error':'small'}">${escape(r.error||'解析待ち')}</p>`}
  ${r.file?`<div class="small"><a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(r.file.replaceAll(' ','_'))}">Commons画像の出典</a></div>`:''}
  </div></article>`}).join('');
 }
@@ -213,5 +276,12 @@ async function start(){
  }catch(e){status.textContent='取得失敗：'+e.message+'。ブラウザのネットワーク/CORSと地図URLを確認してください。'}
  finally{$('load').disabled=false}
 }
+grid.addEventListener('click',async e=>{
+ const button=e.target.closest('button.copy-reverse');if(!button)return;
+ const row=rows.find(r=>r.qid===button.dataset.qid);
+ if(!row?.reverseDiagnostic)return;
+ try{await navigator.clipboard.writeText(diagnosticText(row.reverseDiagnostic,row.qid));button.textContent='コピーしました';}
+ catch(err){button.textContent='コピー失敗（ブラウザ権限を確認）';console.warn('Logo Lab diagnostic copy failed',err);}
+});
 $('load').addEventListener('click',start);$('filter').addEventListener('input',render);$('sort').addEventListener('change',render);
 </script></body></html>
