@@ -350,7 +350,7 @@ grid.addEventListener('click',async e=>{
   'オレンジ系Alpha分布: '+d.orangeBands.join(' / '),
   '代表RGBA: '+d.samples.join('; ')
  ];
- try{await navigator.clipboard.writeText(lines.join('\\n'));button.textContent='コピーしました';}
+ try{await navigator.clipboard.writeText(lines.join('\n'));button.textContent='コピーしました';}
  catch(err){button.textContent='コピー失敗';console.warn('Komeda diagnostic copy failed',err);}
 });
 grid.addEventListener('click',async e=>{
