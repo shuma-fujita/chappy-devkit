@@ -97,6 +97,50 @@ function reverseCommonsColors(image){
  return {image:canvas,background:(primary[0]<<16)|(primary[1]<<8)|primary[2]};
 }
 
+// Experimental alpha-layer reverse: sample the dominant opaque ink color,
+// then composite white replacement ink over that color using source alpha.
+// Other ink hues keep their original RGB and alpha (no brand-specific rules).
+function reverseAlphaLayers(image){
+ const w=image.naturalWidth,h=image.naturalHeight;
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
+ ctx.drawImage(image,0,0);
+ const pixels=ctx.getImageData(0,0,w,h),data=pixels.data;
+ const at=(x,y)=>{const i=(y*w+x)*4;return [data[i],data[i+1],data[i+2],data[i+3]];};
+ const corners=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y])=>at(x,y));
+ const transparent=corners.every(p=>p[3]<32);
+ if(!transparent)return reverseCommonsColors(image); // opaque-image fallback
+ const bins=new Map();
+ const step=Math.max(1,Math.floor(Math.max(w,h)/512));
+ for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){
+  const p=at(x,y);
+  if(p[3]<224)continue;
+  const key=((p[0]>>5)<<6)|((p[1]>>5)<<3)|(p[2]>>5);
+  const bin=bins.get(key)||{count:0,sum:[0,0,0]};
+  bin.count++;for(let c=0;c<3;c++)bin.sum[c]+=p[c];
+  bins.set(key,bin);
+ }
+ const dominant=[...bins.values()].sort((a,b)=>b.count-a.count)[0];
+ if(!dominant)return null;
+ const primary=dominant.sum.map(v=>Math.round(v/dominant.count));
+ const chroma=p=>{const avg=(p[0]+p[1]+p[2])/3;return p.map(v=>v-avg);};
+ const main=chroma(primary),mainLength=Math.hypot(...main);
+ const sameInk=p=>{
+  const delta=Math.hypot(p[0]-primary[0],p[1]-primary[1],p[2]-primary[2]);
+  if(delta<85)return true;
+  const c=chroma(p),len=Math.hypot(...c);
+  return len>12&&mainLength>12&&c.reduce((sum,v,i)=>sum+v*main[i],0)/(len*mainLength)>.88;
+ };
+ for(let i=0;i<data.length;i+=4){
+  const alpha=data[i+3]/255,p=[data[i],data[i+1],data[i+2]];
+  const ink=sameInk(p)?[255,255,255]:p;
+  for(let c=0;c<3;c++)data[i+c]=Math.round(ink[c]*alpha+primary[c]*(1-alpha));
+  data[i+3]=255;
+ }
+ ctx.putImageData(pixels,0,0);
+ return {image:canvas,background:(primary[0]<<16)|(primary[1]<<8)|primary[2]};
+}
+
 const REVERSE_QIDS=new Set(['Q4674469','Q244457','Q2882956','Q1065819','Q524757']);
 const STORAGE_PREFIX='komorebi3d:osm-tag-changes:v2:';
 function savedOverlays(){
@@ -132,7 +176,7 @@ async function resolve(row){
  const page=Object.values(info.query?.pages||{}).find(x=>x.imageinfo?.length);const url=page?.imageinfo?.[0]?.thumburl||page?.imageinfo?.[0]?.url;
  if(!url)throw Error('Commons画像URLなし');
  const parsed=new URL(url);if(parsed.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(parsed.hostname))throw Error('画像ホスト不正');
- row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);if(REVERSE_QIDS.has(row.qid)){const reversed=reverseCommonsColors(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;}}row.state='ok';
+ row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;}}row.state='ok';
  }catch(e){row.state='error';row.error=e.message}
 }
 function render(){
@@ -143,7 +187,7 @@ function render(){
  const m=r.metrics;return`<article class="card"><h2>${escape(r.name)}</h2><div class="meta small"><a href="https://www.wikidata.org/wiki/${escape(r.qid)}" target="_blank" rel="noopener">${escape(r.qid)}</a> · ${r.count}件${r.local?' · localStorage反映':''} · ${escape(r.mode||'取得待ち')}</div>
  <div class="preview">${r.url?`<img src="${escape(r.url)}" alt="${escape(r.name)} ロゴ">`:'<span class="small">画像未取得</span>'}</div>
  <div class="meta"><div class="small">${escape(r.file||'ファイル未確定')} ${r.width?`(${r.width}×${r.height})`:''}</div>
- ${m?`<div class="compare"><div><div class="sample" style="background:${hex(m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(m.current)}${hex(m.current)}</div></div><div><div class="sample" style="background:${hex(r.reverseUrl?r.reverseBackground:(m.proposal??0xffffff))}"><img src="${r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.reverseUrl?'Reverse '+swatch(r.reverseBackground)+hex(r.reverseBackground):swatch(m.proposal)+hex(m.proposal)+(m.proposal==null?'（既定白）':'')}</div></div></div>
+ ${m?`<div class="compare"><div><div class="sample" style="background:${hex(m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(m.current)}${hex(m.current)}</div></div><div><div class="sample" style="background:${hex(r.reverseUrl?r.reverseBackground:(m.proposal??0xffffff))}"><img src="${r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.reverseUrl?'Reverse α実験 '+swatch(r.reverseBackground)+hex(r.reverseBackground):swatch(m.proposal)+hex(m.proposal)+(m.proposal==null?'（既定白）':'')}</div></div></div>
  <div class="metrics">不透明率 ${(m.opaque*100).toFixed(1)}% / 可視率 ${(m.visible*100).toFixed(1)}%<br>外周候補色率 ${(m.edgeShare*100).toFixed(1)}% / 内部 ${(m.insideShare*100).toFixed(1)}%<br><span class="${m.proposal==null?'warning':'good'}">${escape(m.reason)}</span></div>`:`<p class="${r.state==='error'?'error':'small'}">${escape(r.error||'解析待ち')}</p>`}
  ${r.file?`<div class="small"><a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(r.file.replaceAll(' ','_'))}">Commons画像の出典</a></div>`:''}
  </div></article>`}).join('');
