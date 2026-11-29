@@ -197,6 +197,40 @@ function cleanupLogoEdges(image){
  ctx.putImageData(frame,0,0);
  return {url:canvas.toDataURL('image/png'),removed,kept};
 }
+// Diagnostics only: compare source and corrected pixels, including compositing over the sign brown.
+function inspectEdgeCleanupComparison(image,correctedUrl,background){
+ const w=image.naturalWidth,h=image.naturalHeight;
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
+ ctx.drawImage(image,0,0);
+ const source=ctx.getImageData(0,0,w,h).data;
+ // Apply the exact same cleanup predicate as the experiment, without altering the source.
+ const before={visible:0,partial:0,whitePartial:0,orangePartial:0,bands:[0,0,0,0],compositePale:0};
+ const after={visible:0,partial:0,whitePartial:0,orangePartial:0,bands:[0,0,0,0],compositePale:0};
+ const bg=[(background>>16)&255,(background>>8)&255,background&255];
+ let changed=0;
+ for(let i=0;i<source.length;i+=4){
+  const r=source[i],g=source[i+1],b=source[i+2],a=source[i+3];
+  const neutral=Math.max(r,g,b)-Math.min(r,g,b)<=20;
+  const remove=a>0&&a<255&&a<=63&&r>=220&&g>=220&&b>=220&&neutral;
+  const orange=Math.max(r,g,b)-Math.min(r,g,b)>=40&&r===Math.max(r,g,b)&&g>b&&g<r&&g>=r*.15;
+  const white=r>=245&&g>=245&&b>=245;
+  if(remove)changed++;
+  for(const [stats,alpha] of [[before,a],[after,remove?0:a]]){
+   if(alpha>0)stats.visible++;
+   if(alpha>0&&alpha<255){
+    stats.partial++;
+    stats.bands[alpha<64?0:alpha<128?1:alpha<224?2:3]++;
+    if(white)stats.whitePartial++;
+    if(orange)stats.orangePartial++;
+   }
+   const mixed=[r,g,b].map((c,j)=>Math.round((c*alpha+bg[j]*(255-alpha))/255));
+   // Diagnostic definition: light neutral pixel after compositing on the actual brown.
+   if(mixed.every(v=>v>=180)&&Math.max(...mixed)-Math.min(...mixed)<=35)stats.compositePale++;
+  }
+ }
+ return {before,after,changed,background:hex(background),note:'合成後の白系：RGB各180以上・色差35以下（茶色背景上）'};
+}
 function inspectWhitePixels(image){
  const w=image.naturalWidth,h=image.naturalHeight;
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
@@ -287,7 +321,7 @@ async function resolve(row){
  const page=Object.values(info.query?.pages||{}).find(x=>x.imageinfo?.length);const url=page?.imageinfo?.[0]?.thumburl||page?.imageinfo?.[0]?.url;
  if(!url)throw Error('Commons画像URLなし');
  const parsed=new URL(url);if(parsed.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(parsed.hostname))throw Error('画像ホスト不正');
- row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signStyle?.background??null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
+ row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signStyle?.background??null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;row.edgeComparison=row.edgeCleanup?inspectEdgeCleanupComparison(img,row.edgeCleanup.url,row.fixedBackground??0xffffff):null;if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
  }catch(e){row.state='error';row.error=e.message}
 }
 function diagnosticText(d,qid){
@@ -328,6 +362,16 @@ function render(){
  ${m?`<div class="compare"><div><div class="sample" style="background:${hex(r.fixedBackground??m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(r.fixedBackground??m.current)}${hex(r.fixedBackground??m.current)}${r.fixedBackground!=null?'（Komorebi指定）':''}</div></div><div><div class="sample" style="background:${hex(r.fixedBackground??(r.reverseUrl?r.reverseBackground:(m.proposal??0xffffff)))}"><img src="${r.edgeCleanup?.url||r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.edgeCleanup?'Edge Cleanup実験 ':''}${r.reverseUrl?'Reverse α実験 '+swatch(r.reverseBackground)+hex(r.reverseBackground):swatch(r.fixedBackground??m.proposal)+hex(r.fixedBackground??m.proposal)+(r.fixedBackground!=null?'（Komorebi指定）':m.proposal==null?'（既定白）':'')}</div></div></div>
  <div class="metrics">不透明率 ${(m.opaque*100).toFixed(1)}% / 可視率 ${(m.visible*100).toFixed(1)}%<br>外周候補色率 ${(m.edgeShare*100).toFixed(1)}% / 内部 ${(m.insideShare*100).toFixed(1)}%<br><span class="${m.proposal==null?'warning':'good'}">${escape(m.reason)}</span></div>
  ${r.reverseDiagnostic?renderReverseDiagnostic(r.reverseDiagnostic,r.qid):''}
+ ${r.edgeComparison?`<details class="white-diagnostic" open><summary>Edge Cleanup 補正前後の診断ログ</summary>
+ <div class="small">背景色 ${r.edgeComparison.background}／${escape(r.edgeComparison.note)}</div>
+ <table style="width:100%;font-size:.76rem;text-align:right"><thead><tr><th style="text-align:left">項目</th><th>補正前</th><th>補正後</th></tr></thead><tbody>
+ ${[['可視画素','visible'],['半透明合計','partial'],['半透明白','whitePartial'],['半透明オレンジ系','orangePartial'],['背景合成後の白系','compositePale']].map(([label,key])=>`<tr><td style="text-align:left">${label}</td><td>${r.edgeComparison.before[key]}</td><td>${r.edgeComparison.after[key]}</td></tr>`).join('')}
+ </tbody></table>
+ <div class="small">Alpha 1–63 / 64–127 / 128–223 / 224–254</div>
+ <div class="small">補正前：${r.edgeComparison.before.bands.join(' / ')}</div>
+ <div class="small">補正後：${r.edgeComparison.after.bands.join(' / ')}</div>
+ <div class="small">透明化画素：${r.edgeComparison.changed}px</div>
+ <button type="button" class="copy-edge-comparison" data-qid="${escape(r.qid)}" style="margin-top:8px">Edge Cleanup診断ログをコピー</button></details>`:''}
  ${r.edgeCleanup?`<div class="metrics">Edge Cleanup実験：低Alpha白画素 ${r.edgeCleanup.removed}pxを透明化／他の半透明 ${r.edgeCleanup.kept}pxは維持。左は元画像、右のみ補正。</div>`:''}
  ${r.whiteDiagnostic?`<details class="white-diagnostic" open><summary>元画像の白画素診断（表示のみ・加工なし）</summary><div class="small">マゼンタ：白 RGB各245以上／黄：近白 RGB各220以上・色差20以下。色付き画素は元のまま。透明度も維持。</div><img src="${r.whiteDiagnostic.url}" alt="白画素をマゼンタ、近白を黄色で強調した元画像"><div class="small">完全不透明の白 ${r.whiteDiagnostic.stats.opaqueWhite}px／半透明の白 ${r.whiteDiagnostic.stats.partialWhite}px／近白 ${r.whiteDiagnostic.stats.nearWhite}px／可視 ${r.whiteDiagnostic.stats.visible}px</div>
  <div class="small" style="margin-top:10px"><strong>半透明画素の診断</strong>（シアン＝半透明オレンジ系、マゼンタ＝半透明白、黄＝その他の半透明。黒＝対象外。色は分類用で元画像は加工しない）</div>
@@ -362,6 +406,17 @@ async function start(){
  }catch(e){status.textContent='取得失敗：'+e.message+'。ブラウザのネットワーク/CORSと地図URLを確認してください。'}
  finally{$('load').disabled=false}
 }
+grid.addEventListener('click',async e=>{
+ const button=e.target.closest('button.copy-edge-comparison');if(!button)return;
+ const row=rows.find(r=>r.qid===button.dataset.qid),d=row?.edgeComparison;if(!d)return;
+ const lines=['QID: '+row.qid,'元画像: '+row.file+' ('+row.width+'x'+row.height+')','背景: '+d.background,'判定: '+d.note];
+ for(const [label,key] of [['可視','visible'],['半透明','partial'],['半透明白','whitePartial'],['半透明オレンジ','orangePartial'],['背景合成後の白系','compositePale']])
+  lines.push(label+': 補正前='+d.before[key]+' / 補正後='+d.after[key]);
+ lines.push('Alpha 1-63 / 64-127 / 128-223 / 224-254: 補正前='+d.before.bands.join(' / ')+' / 補正後='+d.after.bands.join(' / '));
+ lines.push('透明化='+d.changed);
+ try{await navigator.clipboard.writeText(lines.join('\n'));button.textContent='コピーしました';}
+ catch(err){button.textContent='コピー失敗';console.warn('Edge cleanup log copy failed',err);}
+});
 grid.addEventListener('click',async e=>{
  const button=e.target.closest('button.copy-komeda');if(!button)return;
  const row=rows.find(r=>r.qid===button.dataset.qid),d=row?.whiteDiagnostic;
