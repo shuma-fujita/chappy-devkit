@@ -176,6 +176,7 @@ function reverseAlphaLayers(image){
 
 }
 
+const SIGN_BACKGROUND_OVERRIDES=Object.freeze({Q11302679:0x422212}); // Komeda: sampled brown
 const REVERSE_QIDS=new Set(['Q4674469','Q244457','Q2882956','Q1065819','Q524757','Q307110']);
 const STORAGE_PREFIX='komorebi3d:osm-tag-changes:v2:';
 function savedOverlays(){
@@ -211,7 +212,7 @@ async function resolve(row){
  const page=Object.values(info.query?.pages||{}).find(x=>x.imageinfo?.length);const url=page?.imageinfo?.[0]?.thumburl||page?.imageinfo?.[0]?.url;
  if(!url)throw Error('Commons画像URLなし');
  const parsed=new URL(url);if(parsed.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(parsed.hostname))throw Error('画像ホスト不正');
- row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
+ row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);row.fixedBackground=SIGN_BACKGROUND_OVERRIDES[row.qid]??null;if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
  }catch(e){row.state='error';row.error=e.message}
 }
 function diagnosticText(d,qid){
@@ -249,7 +250,7 @@ function render(){
  const m=r.metrics;return`<article class="card"><h2>${escape(r.name)}</h2><div class="meta small"><a href="https://www.wikidata.org/wiki/${escape(r.qid)}" target="_blank" rel="noopener">${escape(r.qid)}</a> · ${r.count}件${r.local?' · localStorage反映':''} · ${escape(r.mode||'取得待ち')}</div>
  <div class="preview">${r.url?`<img src="${escape(r.url)}" alt="${escape(r.name)} ロゴ">`:'<span class="small">画像未取得</span>'}</div>
  <div class="meta"><div class="small">${escape(r.file||'ファイル未確定')} ${r.width?`(${r.width}×${r.height})`:''}</div>
- ${m?`<div class="compare"><div><div class="sample" style="background:${hex(m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(m.current)}${hex(m.current)}</div></div><div><div class="sample" style="background:${hex(r.reverseUrl?r.reverseBackground:(m.proposal??0xffffff))}"><img src="${r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.reverseUrl?'Reverse α実験 '+swatch(r.reverseBackground)+hex(r.reverseBackground):swatch(m.proposal)+hex(m.proposal)+(m.proposal==null?'（既定白）':'')}</div></div></div>
+ ${m?`<div class="compare"><div><div class="sample" style="background:${hex(r.fixedBackground??m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(r.fixedBackground??m.current)}${hex(r.fixedBackground??m.current)}${r.fixedBackground!=null?'（Komorebi指定）':''}</div></div><div><div class="sample" style="background:${hex(r.fixedBackground??(r.reverseUrl?r.reverseBackground:(m.proposal??0xffffff)))}"><img src="${r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.reverseUrl?'Reverse α実験 '+swatch(r.reverseBackground)+hex(r.reverseBackground):swatch(r.fixedBackground??m.proposal)+hex(r.fixedBackground??m.proposal)+(r.fixedBackground!=null?'（Komorebi指定）':m.proposal==null?'（既定白）':'')}</div></div></div>
  <div class="metrics">不透明率 ${(m.opaque*100).toFixed(1)}% / 可視率 ${(m.visible*100).toFixed(1)}%<br>外周候補色率 ${(m.edgeShare*100).toFixed(1)}% / 内部 ${(m.insideShare*100).toFixed(1)}%<br><span class="${m.proposal==null?'warning':'good'}">${escape(m.reason)}</span></div>
  ${r.reverseDiagnostic?renderReverseDiagnostic(r.reverseDiagnostic,r.qid):''}`:`<p class="${r.state==='error'?'error':'small'}">${escape(r.error||'解析待ち')}</p>`}
  ${r.file?`<div class="small"><a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(r.file.replaceAll(' ','_'))}">Commons画像の出典</a></div>`:''}
