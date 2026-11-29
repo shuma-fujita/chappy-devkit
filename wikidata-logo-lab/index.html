@@ -180,6 +180,13 @@ function reverseAlphaLayers(image){
 // This does not change the normal or experimental logo rendering.
 // Optional experiment: discard only low-alpha neutral/white edge artifacts.
 // Keep orange antialiasing and opaque pixels untouched; original image is never modified.
+// Shared predicate for the experiment and its diagnostics.
+function shouldCleanupEdgePixel(r,g,b,a){
+ if(a===0||a>63)return false;
+ const neutral=Math.max(r,g,b)-Math.min(r,g,b)<=20;
+ const palePink=r>=220&&g>=175&&b>=175&&Math.abs(g-b)<=20&&r-g>=20;
+ return (r>=220&&g>=220&&b>=220&&neutral)||palePink;
+}
 function cleanupLogoEdges(image){
  const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
@@ -190,8 +197,7 @@ function cleanupLogoEdges(image){
   const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
   if(a===0||a===255)continue;
   // Restrict cleanup to nearly transparent pale pixels; never alter orange lettering.
-  const neutral=Math.max(r,g,b)-Math.min(r,g,b)<=20;
-  if(a<=63&&r>=220&&g>=220&&b>=220&&neutral){data[i+3]=0;removed++;}
+  if(shouldCleanupEdgePixel(r,g,b,a)){data[i+3]=0;removed++;}
   else kept++;
  }
  ctx.putImageData(frame,0,0);
@@ -211,8 +217,7 @@ function inspectEdgeCleanupComparison(image,correctedUrl,background){
  let changed=0;
  for(let i=0;i<source.length;i+=4){
   const r=source[i],g=source[i+1],b=source[i+2],a=source[i+3];
-  const neutral=Math.max(r,g,b)-Math.min(r,g,b)<=20;
-  const remove=a>0&&a<255&&a<=63&&r>=220&&g>=220&&b>=220&&neutral;
+  const remove=shouldCleanupEdgePixel(r,g,b,a);
   const orange=Math.max(r,g,b)-Math.min(r,g,b)>=40&&r===Math.max(r,g,b)&&g>b&&g<r&&g>=r*.15;
   const white=r>=245&&g>=245&&b>=245;
   if(remove)changed++;
@@ -261,7 +266,7 @@ function inspectEdgeArtifacts(image,background){
    const data=new Uint8ClampedArray(p);
    for(let i=0;i<data.length;i+=4){
     const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
-    if(a>0&&a<=63&&r>=220&&g>=220&&b>=220&&Math.max(r,g,b)-Math.min(r,g,b)<=20)data[i+3]=0;
+    if(shouldCleanupEdgePixel(r,g,b,a))data[i+3]=0;
    }
    const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;
    const tc=tmp.getContext('2d');tc.putImageData(new ImageData(data,w,h),0,0);
@@ -334,7 +339,7 @@ function inspectWhitePixels(image){
 const SIGN_STYLE_OVERRIDES=Object.freeze({
  Q11302679:{
   background:0x422212,
-  edgeCleanup:true // 半透明の輪郭に残る白っぽい色を除去する実験フラグ（Logo Labのみ）
+  edgeCleanup:true // 低Alphaの白・薄ピンクの輪郭ノイズを除去する実験フラグ（Logo Labのみ）
  }
 });
 const REVERSE_QIDS=new Set(['Q4674469','Q244457','Q2882956','Q1065819','Q524757','Q307110']);
@@ -431,7 +436,7 @@ function render(){
  <div class="small">補正後：${r.edgeComparison.after.bands.join(' / ')}</div>
  <div class="small">透明化画素：${r.edgeComparison.changed}px</div>
  <button type="button" class="copy-edge-comparison" data-qid="${escape(r.qid)}" style="margin-top:8px">Edge Cleanup診断ログをコピー</button></details>`:''}
- ${r.edgeCleanup?`<div class="metrics">Edge Cleanup実験：低Alpha白画素 ${r.edgeCleanup.removed}pxを透明化／他の半透明 ${r.edgeCleanup.kept}pxは維持。左は元画像、右のみ補正。</div>`:''}
+ ${r.edgeCleanup?`<div class="metrics">Edge Cleanup実験：低Alphaの白・薄ピンク画素 ${r.edgeCleanup.removed}pxを透明化／他の半透明 ${r.edgeCleanup.kept}pxは維持。左は元画像、右のみ補正。</div>`:''}
  ${r.whiteDiagnostic?`<details class="white-diagnostic" open><summary>元画像の白画素診断（表示のみ・加工なし）</summary><div class="small">マゼンタ：白 RGB各245以上／黄：近白 RGB各220以上・色差20以下。色付き画素は元のまま。透明度も維持。</div><img src="${r.whiteDiagnostic.url}" alt="白画素をマゼンタ、近白を黄色で強調した元画像"><div class="small">完全不透明の白 ${r.whiteDiagnostic.stats.opaqueWhite}px／半透明の白 ${r.whiteDiagnostic.stats.partialWhite}px／近白 ${r.whiteDiagnostic.stats.nearWhite}px／可視 ${r.whiteDiagnostic.stats.visible}px</div>
  <div class="small" style="margin-top:10px"><strong>半透明画素の診断</strong>（シアン＝半透明オレンジ系、マゼンタ＝半透明白、黄＝その他の半透明。黒＝対象外。色は分類用で元画像は加工しない）</div>
  <img src="${r.whiteDiagnostic.alphaUrl}" alt="半透明画素の分類マスク" style="background:#111">
