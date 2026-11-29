@@ -183,8 +183,9 @@ function reverseAlphaLayers(image){
 // Shared predicate for the experiment and its diagnostics.
 function shouldCleanupEdgePixel(r,g,b,a){
  // Komeda-only experiment: color threshold, independent of alpha.
- // Remove pale pink through white, but preserve the saturated orange lettering.
- return a>0&&r>=220&&g>=180&&b>=150;
+ // Broaden the pale-pink boundary; require green and blue to remain close enough
+ // to avoid the saturated orange lettering (approximately RGB 249,74,34).
+ return a>0&&r>=220&&g>=145&&b>=105&&g>b&&g-b<=90;
 }
 function cleanupLogoEdges(image){
  const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
@@ -243,12 +244,17 @@ function inspectEdgeArtifacts(image,background){
  ctx.drawImage(image,0,0);const frame=ctx.getImageData(0,0,w,h),p=frame.data;
  const mask=ctx.createImageData(w,h),out=mask.data;
  const cleanupMask=ctx.createImageData(w,h),cleanupOut=cleanupMask.data;
- let cleanupCandidates=0;
+ let cleanupCandidates=0,previousCandidates=0,addedCandidates=0;
+ const addedSamples=[];
  const samples=[],points=[];let other=0,white=0,orange=0;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=(y*w+x)*4,r=p[i],g=p[i+1],b=p[i+2],a=p[i+3];
+  const previous=a>0&&r>=220&&g>=180&&b>=150;
+  if(previous)previousCandidates++;
   if(shouldCleanupEdgePixel(r,g,b,a)){
-   cleanupCandidates++;cleanupOut[i]=0;cleanupOut[i+1]=255;cleanupOut[i+2]=100;cleanupOut[i+3]=255;
+   cleanupCandidates++;
+   if(!previous){addedCandidates++;if(addedSamples.length<12)addedSamples.push('('+x+','+y+') rgba('+[r,g,b,a].join(',')+')');}
+   cleanupOut[i]=0;cleanupOut[i+1]=255;cleanupOut[i+2]=100;cleanupOut[i+3]=255;
   }
   if(!(a>0&&a<255))continue;
   const delta=Math.max(r,g,b)-Math.min(r,g,b);
@@ -290,7 +296,7 @@ function inspectEdgeArtifacts(image,background){
   const x=Math.round(v.x/v.count),y=Math.round(v.y/v.count);
   return {x,y,count:v.count,before:crop(x,y,false),after:crop(x,y,true)};
  });
- return {maskUrl,cleanupMaskUrl,cleanupCandidates,other,white,orange,samples,regions};
+ return {maskUrl,cleanupMaskUrl,cleanupCandidates,previousCandidates,addedCandidates,addedSamples,other,white,orange,samples,regions};
 }
 function inspectWhitePixels(image){
  const w=image.naturalWidth,h=image.naturalHeight;
@@ -344,7 +350,7 @@ function inspectWhitePixels(image){
 const SIGN_STYLE_OVERRIDES=Object.freeze({
  Q11302679:{
   background:0x422212,
-  edgeCleanup:true // 薄ピンク〜白の画素をAlphaに関係なく透明化する実験フラグ（Logo Labのみ）
+  edgeCleanup:true // 薄ピンク〜白の画素を色しきい値で透明化する実験フラグ（Logo Labのみ）
  }
 });
 const REVERSE_QIDS=new Set(['Q4674469','Q244457','Q2882956','Q1065819','Q524757','Q307110']);
@@ -426,7 +432,7 @@ function render(){
  ${r.edgeArtifacts?`<details class="white-diagnostic" open><summary>🔬 残存欠片の位置・RGBA診断（画像は8倍拡大）</summary>
  <div class="small">非オレンジ半透明：${r.edgeArtifacts.other}px（うち白 ${r.edgeArtifacts.white}px）／オレンジ半透明：${r.edgeArtifacts.orange}px。マゼンタ＝白、黄色＝その他。色分類は診断専用。</div>
  <img src="${r.edgeArtifacts.maskUrl}" alt="非オレンジ半透明画素の位置マスク" style="background:#111;image-rendering:pixelated">
- <div class="small">今回の透明化対象：${r.edgeArtifacts.cleanupCandidates}px（緑＝透明化対象、Alpha制限なし）</div>
+ <div class="small">今回の透明化対象：${r.edgeArtifacts.cleanupCandidates}px（前の条件：${r.edgeArtifacts.previousCandidates}px／新規追加：${r.edgeArtifacts.addedCandidates}px、緑＝対象）</div><div class="small">新規追加画素のRGBA例：${escape(r.edgeArtifacts.addedSamples.join('; '))}</div>
  <img src="${r.edgeArtifacts.cleanupMaskUrl}" alt="色しきい値による透明化対象マスク" style="background:#111;image-rendering:pixelated">
  ${r.edgeArtifacts.regions.map((v,i)=>`<div class="small">領域${i+1}：中心 (${v.x}, ${v.y})／周辺候補 ${v.count}px</div>
  <div class="compare"><div><img src="${v.before}" style="width:100%;height:auto;image-rendering:pixelated;background:none" alt="元画像の8倍拡大"><div class="caption">元画像</div></div>
@@ -480,7 +486,7 @@ async function start(){
 grid.addEventListener('click',async e=>{
  const button=e.target.closest('button.copy-edge-artifacts');if(!button)return;
  const row=rows.find(r=>r.qid===button.dataset.qid),d=row?.edgeArtifacts;if(!d)return;
- const lines=['QID: '+row.qid,'非オレンジ半透明='+d.other+' / 白='+d.white+' / オレンジ半透明='+d.orange,'色しきい値による透明化候補='+d.cleanupCandidates,
+ const lines=['QID: '+row.qid,'非オレンジ半透明='+d.other+' / 白='+d.white+' / オレンジ半透明='+d.orange,'色しきい値による透明化候補='+d.cleanupCandidates+' / 旧条件='+d.previousCandidates+' / 新規追加='+d.addedCandidates,'追加RGBA: '+d.addedSamples.join('; '),
  ...d.regions.map((v,i)=>'領域'+(i+1)+': ('+v.x+','+v.y+') / 候補='+v.count),
  '座標付きRGBAサンプル: '+d.samples.join('; ')];
  try{await navigator.clipboard.writeText(lines.join('\n'));button.textContent='コピーしました';}
