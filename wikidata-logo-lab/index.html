@@ -184,23 +184,48 @@ function inspectWhitePixels(image){
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
  if(!ctx)return null;
  ctx.drawImage(image,0,0);
- const source=ctx.getImageData(0,0,w,h),pixels=source.data;
+ const pixels=ctx.getImageData(0,0,w,h).data;
  const mask=ctx.createImageData(w,h),out=mask.data;
- let opaque=0,partial=0,nearWhite=0,visible=0;
+ const alphaMask=ctx.createImageData(w,h),alphaOut=alphaMask.data;
+ const stats={opaqueWhite:0,partialWhite:0,nearWhite:0,visible:0,partial:0,orangePartial:0,otherPartial:0,transparent:0};
+ const bands=[0,0,0,0],whiteBands=[0,0,0,0],orangeBands=[0,0,0,0];
+ const examples=new Map();
  for(let i=0;i<pixels.length;i+=4){
   const r=pixels[i],g=pixels[i+1],b=pixels[i+2],a=pixels[i+3];
-  if(a>0)visible++;
+  if(a===0)stats.transparent++;else stats.visible++;
   const white=r>=245&&g>=245&&b>=245;
   const near=r>=220&&g>=220&&b>=220&&Math.max(r,g,b)-Math.min(r,g,b)<=20;
-  if(white&&a===255)opaque++;
-  else if(white&&a>0)partial++;
-  else if(near&&a>0)nearWhite++;
-  if(white&&a>0){out[i]=255;out[i+1]=0;out[i+2]=255;out[i+3]=a;}
-  else if(near&&a>0){out[i]=255;out[i+1]=220;out[i+2]=0;out[i+3]=a;}
+  // Orange/red lettering: hue-based classification, diagnostic only.
+  const max=Math.max(r,g,b),min=Math.min(r,g,b),delta=max-min;
+  const orange=a>0&&delta>=40&&r===max&&g>b&&g<r&&g>=r*.15;
+  const band=a<64?0:a<128?1:a<224?2:3;
+  if(a>0&&a<255){
+   stats.partial++;bands[band]++;
+   if(orange){stats.orangePartial++;orangeBands[band]++;}
+   else stats.otherPartial++;
+   if(white)whiteBands[band]++;
+   const key=[r,g,b,a].join(',');
+   if(examples.size<1000)examples.set(key,(examples.get(key)||0)+1);
+  }
+  if(white&&a===255)stats.opaqueWhite++;
+  else if(white&&a>0)stats.partialWhite++;
+  else if(near&&a>0)stats.nearWhite++;
+  if(white&&a>0){out[i]=255;out[i+1]=0;out[i+2]=255;out[i+3]=Math.max(a,160);}
+  else if(near&&a>0){out[i]=255;out[i+1]=220;out[i+2]=0;out[i+3]=Math.max(a,160);}
   else {out[i]=r;out[i+1]=g;out[i+2]=b;out[i+3]=a;}
+  // Diagnostic visualization: transparent black; partial orange=cyan,
+  // partial white=magenta, other partial=yellow; opaque pixels left transparent.
+  if(a>0&&a<255){
+   const c=white?[255,0,255]:orange?[0,255,255]:[255,220,0];
+   alphaOut[i]=c[0];alphaOut[i+1]=c[1];alphaOut[i+2]=c[2];alphaOut[i+3]=255;
+  }else{alphaOut[i]=0;alphaOut[i+1]=0;alphaOut[i+2]=0;alphaOut[i+3]=255;}
  }
  ctx.putImageData(mask,0,0);
- return {url:canvas.toDataURL('image/png'),opaque,partial,nearWhite,visible};
+ const whiteUrl=canvas.toDataURL('image/png');
+ ctx.putImageData(alphaMask,0,0);
+ const alphaUrl=canvas.toDataURL('image/png');
+ const samples=[...examples].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([rgba,count])=>'rgba('+rgba+') ×'+count);
+ return {url:whiteUrl,alphaUrl,stats,bands,whiteBands,orangeBands,samples};
 }
 const SIGN_BACKGROUND_OVERRIDES=Object.freeze({Q11302679:0x422212}); // Komeda: sampled brown
 const REVERSE_QIDS=new Set(['Q4674469','Q244457','Q2882956','Q1065819','Q524757','Q307110']);
@@ -279,7 +304,15 @@ function render(){
  ${m?`<div class="compare"><div><div class="sample" style="background:${hex(r.fixedBackground??m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(r.fixedBackground??m.current)}${hex(r.fixedBackground??m.current)}${r.fixedBackground!=null?'（Komorebi指定）':''}</div></div><div><div class="sample" style="background:${hex(r.fixedBackground??(r.reverseUrl?r.reverseBackground:(m.proposal??0xffffff)))}"><img src="${r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.reverseUrl?'Reverse α実験 '+swatch(r.reverseBackground)+hex(r.reverseBackground):swatch(r.fixedBackground??m.proposal)+hex(r.fixedBackground??m.proposal)+(r.fixedBackground!=null?'（Komorebi指定）':m.proposal==null?'（既定白）':'')}</div></div></div>
  <div class="metrics">不透明率 ${(m.opaque*100).toFixed(1)}% / 可視率 ${(m.visible*100).toFixed(1)}%<br>外周候補色率 ${(m.edgeShare*100).toFixed(1)}% / 内部 ${(m.insideShare*100).toFixed(1)}%<br><span class="${m.proposal==null?'warning':'good'}">${escape(m.reason)}</span></div>
  ${r.reverseDiagnostic?renderReverseDiagnostic(r.reverseDiagnostic,r.qid):''}
- ${r.whiteDiagnostic?`<details class="white-diagnostic" open><summary>元画像の白画素診断（表示のみ・加工なし）</summary><div class="small">マゼンタ：白 RGB各245以上／黄：近白 RGB各220以上・色差20以下。色付き画素は元のまま。透明度も維持。</div><img src="${r.whiteDiagnostic.url}" alt="白画素をマゼンタ、近白を黄色で強調した元画像"><div class="small">完全不透明の白 ${r.whiteDiagnostic.opaque}px／半透明の白 ${r.whiteDiagnostic.partial}px／近白 ${r.whiteDiagnostic.nearWhite}px／可視 ${r.whiteDiagnostic.visible}px</div></details>`:''}`:`<p class="${r.state==='error'?'error':'small'}">${escape(r.error||'解析待ち')}</p>`}
+ ${r.whiteDiagnostic?`<details class="white-diagnostic" open><summary>元画像の白画素診断（表示のみ・加工なし）</summary><div class="small">マゼンタ：白 RGB各245以上／黄：近白 RGB各220以上・色差20以下。色付き画素は元のまま。透明度も維持。</div><img src="${r.whiteDiagnostic.url}" alt="白画素をマゼンタ、近白を黄色で強調した元画像"><div class="small">完全不透明の白 ${r.whiteDiagnostic.stats.opaqueWhite}px／半透明の白 ${r.whiteDiagnostic.stats.partialWhite}px／近白 ${r.whiteDiagnostic.stats.nearWhite}px／可視 ${r.whiteDiagnostic.stats.visible}px</div>
+ <div class="small" style="margin-top:10px"><strong>半透明画素の診断</strong>（シアン＝半透明オレンジ系、マゼンタ＝半透明白、黄＝その他の半透明。黒＝対象外。色は分類用で元画像は加工しない）</div>
+ <img src="${r.whiteDiagnostic.alphaUrl}" alt="半透明画素の分類マスク" style="background:#111">
+ <div class="small">半透明合計 ${r.whiteDiagnostic.stats.partial}px／オレンジ系 ${r.whiteDiagnostic.stats.orangePartial}px／その他 ${r.whiteDiagnostic.stats.otherPartial}px</div>
+ <div class="small">Alpha分布（1–63 / 64–127 / 128–223 / 224–254）：${r.whiteDiagnostic.bands.join(' / ')}</div>
+ <div class="small">半透明白のAlpha分布：${r.whiteDiagnostic.whiteBands.join(' / ')}</div>
+ <div class="small">半透明オレンジ系のAlpha分布：${r.whiteDiagnostic.orangeBands.join(' / ')}</div>
+ <div class="small">半透明画素の代表RGBA：${escape(r.whiteDiagnostic.samples.join('、')||'なし')}</div>
+ <button type="button" class="copy-komeda" data-qid="${escape(r.qid)}" style="margin-top:8px">半透明診断ログをコピー</button></details>`:''}`:`<p class="${r.state==='error'?'error':'small'}">${escape(r.error||'解析待ち')}</p>`}
  ${r.file?`<div class="small"><a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(r.file.replaceAll(' ','_'))}">Commons画像の出典</a></div>`:''}
  </div></article>`}).join('');
 }
@@ -304,6 +337,22 @@ async function start(){
  }catch(e){status.textContent='取得失敗：'+e.message+'。ブラウザのネットワーク/CORSと地図URLを確認してください。'}
  finally{$('load').disabled=false}
 }
+grid.addEventListener('click',async e=>{
+ const button=e.target.closest('button.copy-komeda');if(!button)return;
+ const row=rows.find(r=>r.qid===button.dataset.qid),d=row?.whiteDiagnostic;
+ if(!d)return;
+ const lines=[
+  'QID: '+row.qid,'元画像: '+row.file+' ('+row.width+'x'+row.height+')',
+  '白: 不透明='+d.stats.opaqueWhite+' 半透明='+d.stats.partialWhite+' 近白='+d.stats.nearWhite,
+  '可視='+d.stats.visible+' 半透明='+d.stats.partial+' オレンジ系='+d.stats.orangePartial+' その他='+d.stats.otherPartial,
+  'Alpha 1-63 / 64-127 / 128-223 / 224-254: '+d.bands.join(' / '),
+  '白Alpha分布: '+d.whiteBands.join(' / '),
+  'オレンジ系Alpha分布: '+d.orangeBands.join(' / '),
+  '代表RGBA: '+d.samples.join('; ')
+ ];
+ try{await navigator.clipboard.writeText(lines.join('\\n'));button.textContent='コピーしました';}
+ catch(err){button.textContent='コピー失敗';console.warn('Komeda diagnostic copy failed',err);}
+});
 grid.addEventListener('click',async e=>{
  const button=e.target.closest('button.copy-reverse');if(!button)return;
  const row=rows.find(r=>r.qid===button.dataset.qid);
