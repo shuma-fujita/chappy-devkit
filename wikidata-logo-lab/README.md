@@ -6,7 +6,7 @@
 
 `index.html` をブラウザで開き、「松戸のロゴを取得・分析」を押す。ローカルでの直接起動が制限されるブラウザでは、`python3 -m http.server 8000` をリポジトリルートで実行して `http://localhost:8000/wikidata-logo-lab/` を開く。
 
-松戸の最新 `tiles-2km-geofabrik/index.json` を読み、そこに記載されたタイルを取得。QIDごとに重複をまとめ、Wikidata P154とCommons imageinfoを参照する。**Q38076のファイル指定だけはKomorebi本体の現行 `wikidata-logo.js` に合わせている**。この参照ルールは今後Komorebi側の変更に追従が必要。
+松戸の最新 `tiles-2km-geofabrik/index.json` を読み、そこに記載されたタイルを取得。同じブラウザ・同じオリジン（`shuma-fujita.github.io`）のKomorebi `localStorage` にある `komorebi3d:osm-tag-changes:v2:` 記録を読み取り専用で重ね合わせる。地図JSONにまだない店舗でも、保存記録に `brand:wikidata` があれば一覧に加える。地図のOSM versionが確定記録のversion以上なら重ね合わせない。**OSMへ登録しただけでKomorebi側に保存記録がない場合は検出できない。** 異なるブラウザ・プロファイルや `localhost` では共有されない。QIDごとに重複をまとめ、Wikidata P154とCommons imageinfoを参照する。**Q38076のファイル指定だけはKomorebi本体の現行 `wikidata-logo.js` に合わせている**。この参照ルールは今後Komorebi側の変更に追従が必要。
 
 ## カードの見方
 
