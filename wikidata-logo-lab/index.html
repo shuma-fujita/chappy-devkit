@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wikidata Logo Lab｜Chappy Devkit</title>
+<style>
+:root{font-family:system-ui,-apple-system,sans-serif;color:#23352b;background:#f3f6f1}*{box-sizing:border-box}body{margin:0}header{background:#173c30;color:white;padding:25px max(18px,calc((100vw - 1150px)/2))}h1{margin:0 0 6px;font-size:1.7rem}header p{margin:0;color:#d3e9dc}main{max-width:1150px;margin:20px auto;padding:0 15px}.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}button,select,input{font:inherit;padding:9px 12px;border-radius:9px;border:1px solid #a9bbae;background:white}button{cursor:pointer;background:#286447;color:white;border:0}button:disabled{opacity:.55;cursor:wait}input{flex:1;min-width:150px}#status{margin:12px 0;color:#475a4e}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:15px}.card{background:white;border:1px solid #d6e0d7;border-radius:14px;overflow:hidden;box-shadow:0 2px 9px #173c3010}.card h2{font-size:1.06rem;margin:13px 13px 5px}.small{color:#647569;font-size:.8rem;overflow-wrap:anywhere}.card .meta{padding:0 13px 13px}.preview{height:145px;background:repeating-conic-gradient(#e5e8e5 0 25%,white 0 50%) 0 0/18px 18px;display:grid;place-items:center;padding:12px}.preview img{max-width:100%;max-height:100%;object-fit:contain}.compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.sample{height:77px;display:grid;place-items:center;border:1px solid #d7ddd7;border-radius:7px;overflow:hidden}.sample img{max-width:88%;max-height:65px;object-fit:contain}.caption{font-size:.72rem;margin-top:4px}.swatch{display:inline-block;width:13px;height:13px;border:1px solid #bbb;vertical-align:-2px;margin-right:4px}.metrics{font-size:.82rem;line-height:1.65}.error{color:#a62b2b}.good{color:#216a46}.warning{color:#985b08}a{color:#24654b}footer{padding:24px 0;font-size:.8rem;color:#617164}
+</style></head><body><header><h1>🧪 Wikidata Logo Lab</h1><p>松戸の実OSM × KomorebiのCommonsロゴを視覚的に一括比較する、読み取り専用の実験室</p></header>
+<main><div class="toolbar"><button id="load">松戸のロゴを取得・分析</button><input id="filter" placeholder="店舗名・QIDで絞り込み"><select id="sort"><option value="name">店舗名順</option><option value="coverage">不透明率順</option><option value="difference">判定差がある順</option></select></div><div id="status" role="status">「松戸のロゴを取得・分析」を押すと、最新の地図データを読み込みます。</div><div id="grid" class="grid"></div><footer>データはブラウザで直接取得します。Komorebi本体・OSM・Wikidataへ書き込みません。Commons画像の取得やCanvas画素読取が失敗した場合は失敗と表示します。色は推定値であり、看板の正解色を保証しません。</footer></main>
+<script>
+'use strict';
+const BASE='https://raw.githubusercontent.com/shuma-fujita/komorebi/main/komorebi3d/maps/data/tiles-2km-geofabrik/';
+const WIKIDATA='https://www.wikidata.org/w/api.php?origin=*&format=json&action=wbgetentities&props=claims&ids=';
+const COMMONS='https://commons.wikimedia.org/w/api.php?origin=*&format=json&action=query&prop=imageinfo&iiprop=url&iiurlwidth=512&titles=';
+const $=id=>document.getElementById(id),grid=$('grid'),status=$('status');let rows=[];
+const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+const rgb=p=>(p[0]<<16)|(p[1]<<8)|p[2],hex=n=>n==null?'判定不可':'#'+n.toString(16).padStart(6,'0');
+const swatch=n=>n==null?'':`<span class="swatch" style="background:${hex(n)}"></span>`;
+async function json(url){const r=await fetch(url,{credentials:'omit'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+function pickLogo(entity){const now=Date.now();const score=s=>{if(s.rank==='deprecated'||s.mainsnak?.snaktype!=='value')return -1;const q=s.qualifiers||{},dates=k=>(q[k]||[]).map(x=>Date.parse(x.datavalue?.value?.time?.replace(/^\+/,''))).filter(Number.isFinite);const starts=dates('P580'),ends=dates('P582');if(starts.length&&Math.min(...starts)>now||ends.length&&Math.max(...ends)<now)return -1;return(s.rank==='preferred'?100:0)+(starts.length?10:0)+(starts.length?Math.max(...starts)/1e14:0)};return(entity?.claims?.P154||[]).map((s,i)=>({s,i,n:score(s)})).filter(x=>x.n>=0&&typeof x.s.mainsnak?.datavalue?.value==='string').sort((a,b)=>b.n-a.n||a.i-b.i)[0]?.s.mainsnak.datavalue.value||null}
+function bucket(p){return(p[0]>>4)*256+(p[1]>>4)*16+(p[2]>>4)}
+function most(pixels){const m=new Map();for(const p of pixels){if(p[3]!==255)continue;const k=bucket(p);if(!m.has(k))m.set(k,[]);m.get(k).push(p)}const g=[...m.values()].sort((a,b)=>b.length-a.length)[0];if(!g)return null;const avg=[0,1,2].map(i=>g.reduce((s,p)=>s+p[i],0)/g.length);const distance=p=>p.slice(0,3).reduce((s,x,i)=>s+(x-avg[i])**2,0);return rgb(g.reduce((a,p)=>distance(p)<distance(a)?p:a))}
+function analyze(img){
+ const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+ const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);const {data}=ctx.getImageData(0,0,c.width,c.height),w=c.width,h=c.height;
+ const at=(x,y)=>{const i=(y*w+x)*4;return[data[i],data[i+1],data[i+2],data[i+3]]};
+ let minX=w,minY=h,maxX=-1,maxY=-1,opaque=0,visible=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const a=data[(y*w+x)*4+3];if(a>0){visible++;minX=Math.min(x,minX);minY=Math.min(y,minY);maxX=Math.max(x,maxX);maxY=Math.max(y,maxY)}if(a===255)opaque++}
+ const corners=[at(0,0),at(w-1,0),at(0,h-1),at(w-1,h-1)],transparent=corners.every(p=>p[3]===0);
+ const outer=[];for(let i=0;i<12;i++){const x=Math.round((w-1)*i/11),y=Math.round((h-1)*i/11);outer.push(at(x,0),at(x,h-1),at(0,y),at(w-1,y))}
+ const current=transparent?0xffffff:most(outer);
+ if(maxX<0)return{current,proposal:null,opaque:0,visible:0,reason:'全透明'};
+ // Candidate from the nontransparent bounding rectangle; verify broad area occupancy.
+ const edge=[],inside=[];const bw=maxX-minX+1,bh=maxY-minY+1;
+ for(let i=0;i<64;i++){const x=Math.round(minX+(bw-1)*i/63),y=Math.round(minY+(bh-1)*i/63);edge.push(at(x,minY),at(x,maxY),at(minX,y),at(maxX,y))}
+ for(let yi=0;yi<20;yi++)for(let xi=0;xi<20;xi++){const x=Math.round(minX+(bw-1)*(xi+.5)/20),y=Math.round(minY+(bh-1)*(yi+.5)/20);inside.push(at(x,y))}
+ const candidate=most(edge),key=candidate==null?null:bucket([(candidate>>16)&255,(candidate>>8)&255,candidate&255]);
+ const count=p=>p.filter(v=>v[3]===255&&bucket(v)===key).length;
+ const edgeShare=candidate==null?0:count(edge)/edge.length,insideShare=candidate==null?0:count(inside)/inside.length;
+ // Conservative experiment: substantial opaque field both at perimeter and interior.
+ const proposal=edgeShare>=.45&&insideShare>=.35?candidate:null;
+ return{current,proposal,opaque:opaque/(w*h),visible:visible/(w*h),edgeShare,insideShare,reason:proposal==null?'面の確証不足':'面の候補あり'};
+}
+function loadImage(url){return new Promise((resolve,reject)=>{const img=new Image();img.crossOrigin='anonymous';img.onload=()=>resolve(img);img.onerror=()=>reject(Error('画像読込/CORS失敗'));img.src=url})}
+async function resolve(row){
+ try{
+ const e=(await json(WIKIDATA+encodeURIComponent(row.qid))).entities?.[row.qid];
+ const auto=pickLogo(e);row.file=row.qid==='Q38076'?"McDonald's square 2020.svg":auto;row.mode=row.qid==='Q38076'?'Komorebi指定':'P154';
+ if(!row.file)throw Error('P154なし');
+ const info=await json(COMMONS+encodeURIComponent('File:'+row.file));
+ const page=Object.values(info.query?.pages||{}).find(x=>x.imageinfo?.length);const url=page?.imageinfo?.[0]?.thumburl||page?.imageinfo?.[0]?.url;
+ if(!url)throw Error('Commons画像URLなし');
+ const parsed=new URL(url);if(parsed.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(parsed.hostname))throw Error('画像ホスト不正');
+ row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);row.state='ok';
+ }catch(e){row.state='error';row.error=e.message}
+}
+function render(){
+ const q=$('filter').value.trim().toLowerCase(),sort=$('sort').value;
+ const list=rows.filter(r=>(r.name+' '+r.qid).toLowerCase().includes(q));
+ list.sort((a,b)=>sort==='coverage'?(b.metrics?.opaque??-1)-(a.metrics?.opaque??-1):sort==='difference'?Number(b.metrics?.current!==b.metrics?.proposal)-Number(a.metrics?.current!==a.metrics?.proposal):a.name.localeCompare(b.name,'ja'));
+ grid.innerHTML=list.map(r=>{
+ const m=r.metrics;return`<article class="card"><h2>${escape(r.name)}</h2><div class="meta small"><a href="https://www.wikidata.org/wiki/${escape(r.qid)}" target="_blank" rel="noopener">${escape(r.qid)}</a> · ${r.count}件 · ${escape(r.mode||'取得待ち')}</div>
+ <div class="preview">${r.url?`<img src="${escape(r.url)}" alt="${escape(r.name)} ロゴ">`:'<span class="small">画像未取得</span>'}</div>
+ <div class="meta"><div class="small">${escape(r.file||'ファイル未確定')} ${r.width?`(${r.width}×${r.height})`:''}</div>
+ ${m?`<div class="compare"><div><div class="sample" style="background:${hex(m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(m.current)}${hex(m.current)}</div></div><div><div class="sample" style="background:${hex(m.proposal??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">実験：${swatch(m.proposal)}${hex(m.proposal)}${m.proposal==null?'（既定白）':''}</div></div></div>
+ <div class="metrics">不透明率 ${(m.opaque*100).toFixed(1)}% / 可視率 ${(m.visible*100).toFixed(1)}%<br>外周候補色率 ${(m.edgeShare*100).toFixed(1)}% / 内部 ${(m.insideShare*100).toFixed(1)}%<br><span class="${m.proposal==null?'warning':'good'}">${escape(m.reason)}</span></div>`:`<p class="${r.state==='error'?'error':'small'}">${escape(r.error||'解析待ち')}</p>`}
+ ${r.file?`<div class="small"><a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(r.file.replaceAll(' ','_'))}">Commons画像の出典</a></div>`:''}
+ </div></article>`}).join('');
+}
+async function start(){
+ $('load').disabled=true;rows=[];grid.innerHTML='';status.textContent='松戸の地図データを取得中…';
+ try{
+ const idx=await json(BASE+'index.json'),file=idx.tiles?.['0_0'];if(!file||!/^[a-zA-Z0-9_.-]+\.json$/.test(file))throw Error('地図indexの形式が不正');
+ const tile=await json(BASE+file),map=new Map();
+ for(const el of tile.elements||[]){const id=String(el.tags?.['brand:wikidata']||'').trim();if(!/^Q[1-9]\d*$/.test(id))continue;let r=map.get(id);if(!r){r={qid:id,name:el.tags['brand:ja']||el.tags.brand||el.tags.name||id,count:0,state:'loading'};map.set(id,r)}r.count++}
+ rows=[...map.values()];render();status.textContent=`地図 ${escape(file)} / ${rows.length}ブランドを検出。Commons画像を取得中…`;
+ let next=0,done=0;await Promise.all(Array.from({length:Math.min(4,rows.length)},async()=>{while(next<rows.length){const r=rows[next++];await resolve(r);done++;status.textContent=`${done}/${rows.length}ブランドを分析済み（成功 ${rows.filter(x=>x.state==='ok').length} / 失敗 ${rows.filter(x=>x.state==='error').length}）`;render()}}));
+ status.textContent+=`。地図更新日時：${idx.generatedAt||'不明'}。実験判定はKomorebi本体には反映されません。`;
+ }catch(e){status.textContent='取得失敗：'+e.message+'。ブラウザのネットワーク/CORSと地図URLを確認してください。'}
+ finally{$('load').disabled=false}
+}
+$('load').addEventListener('click',start);$('filter').addEventListener('input',render);$('sort').addEventListener('change',render);
+</script></body></html>
