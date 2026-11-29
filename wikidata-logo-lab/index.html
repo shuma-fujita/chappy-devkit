@@ -4,7 +4,7 @@
 <style>
 :root{font-family:system-ui,-apple-system,sans-serif;color:#23352b;background:#f3f6f1}*{box-sizing:border-box}body{margin:0}header{background:#173c30;color:white;padding:25px max(18px,calc((100vw - 1150px)/2))}h1{margin:0 0 6px;font-size:1.7rem}header p{margin:0;color:#d3e9dc}main{max-width:1150px;margin:20px auto;padding:0 15px}.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}button,select,input{font:inherit;padding:9px 12px;border-radius:9px;border:1px solid #a9bbae;background:white}button{cursor:pointer;background:#286447;color:white;border:0}button:disabled{opacity:.55;cursor:wait}input{flex:1;min-width:150px}#status{margin:12px 0;color:#475a4e}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:15px}.card{background:white;border:1px solid #d6e0d7;border-radius:14px;overflow:hidden;box-shadow:0 2px 9px #173c3010}.card h2{font-size:1.06rem;margin:13px 13px 5px}.small{color:#647569;font-size:.8rem;overflow-wrap:anywhere}.card .meta{padding:0 13px 13px}.preview{height:145px;background:repeating-conic-gradient(#e5e8e5 0 25%,white 0 50%) 0 0/18px 18px;display:grid;place-items:center;padding:12px}.preview img{max-width:100%;max-height:100%;object-fit:contain}.compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.sample{height:77px;display:grid;place-items:center;border:1px solid #d7ddd7;border-radius:7px;overflow:hidden}.sample img{max-width:88%;max-height:65px;object-fit:contain}.caption{font-size:.72rem;margin-top:4px}.swatch{display:inline-block;width:13px;height:13px;border:1px solid #bbb;vertical-align:-2px;margin-right:4px}.metrics{font-size:.82rem;line-height:1.65}.error{color:#a62b2b}.good{color:#216a46}.warning{color:#985b08}a{color:#24654b}footer{padding:24px 0;font-size:.8rem;color:#617164}
 </style></head><body><header><h1>🧪 Wikidata Logo Lab</h1><p>松戸の実OSM × KomorebiのCommonsロゴを視覚的に一括比較する、読み取り専用の実験室</p></header>
-<main><div class="toolbar"><button id="load">松戸のロゴを取得・分析</button><input id="filter" placeholder="店舗名・QIDで調査対象を指定（空欄で全件）"><select id="sort"><option value="name">店舗名順</option><option value="coverage">不透明率順</option><option value="difference">判定差がある順</option></select></div><div id="status" role="status">「松戸のロゴを取得・分析」を押すと、最新の地図データを読み込みます。</div><div id="grid" class="grid"></div><footer>データはブラウザで直接取得します。Komorebi本体・OSM・Wikidataへ書き込みません。Commons画像の取得やCanvas画素読取が失敗した場合は失敗と表示します。色は推定値であり、看板の正解色を保証しません。</footer></main>
+<main><div class="toolbar"><button id="load">松戸のロゴを取得・分析</button><input id="filter" placeholder="店舗名・QIDで調査対象を指定（空欄で全件）"><select id="sort"><option value="name">店舗名順</option><option value="coverage">不透明率順</option><option value="difference">判定差がある順</option></select></div><div id="diagnostics" role="status" style="font-size:.84rem;line-height:1.6;white-space:pre-wrap;margin:8px 0;color:#475a4e"></div><div id="status" role="status">「松戸のロゴを取得・分析」を押すと、最新の地図データを読み込みます。</div><div id="grid" class="grid"></div><footer>データはブラウザで直接取得します。Komorebi本体・OSM・Wikidataへ書き込みません。Commons画像の取得やCanvas画素読取が失敗した場合は失敗と表示します。色は推定値であり、看板の正解色を保証しません。</footer></main>
 <script>
 'use strict';
 const BASE='https://raw.githubusercontent.com/shuma-fujita/komorebi/main/komorebi3d/maps/data/tiles-2km-geofabrik/';
@@ -41,16 +41,18 @@ function analyze(img){
 }
 const STORAGE_PREFIX='komorebi3d:osm-tag-changes:v2:';
 function savedOverlays(){
- const records=new Map();
+ const records=new Map(),stats={access:'成功',keys:0,valid:0,invalid:0,qidChanges:0,error:''};
  try{for(let i=0;i<localStorage.length;i++){
   const key=localStorage.key(i);if(!key?.startsWith(STORAGE_PREFIX))continue;
+  stats.keys++;
   try{const e=JSON.parse(localStorage.getItem(key));
-   if(!e||!['node','way','relation'].includes(e.type)||!/^[1-9]\\d*$/.test(String(e.id))||key!==STORAGE_PREFIX+e.type+'/'+e.id||!e.changes||typeof e.changes!=='object'||Array.isArray(e.changes))continue;
-   if(e.osmVersion!==null&&(!Number.isSafeInteger(e.osmVersion)||e.osmVersion<1))continue;
+   if(!e||!['node','way','relation'].includes(e.type)||!/^[1-9]\d*$/.test(String(e.id))||key!==STORAGE_PREFIX+e.type+'/'+e.id||!e.changes||typeof e.changes!=='object'||Array.isArray(e.changes)){stats.invalid++;continue;}
+   if(e.osmVersion!==null&&(!Number.isSafeInteger(e.osmVersion)||e.osmVersion<1)){stats.invalid++;continue;}
+   stats.valid++;if(Object.hasOwn(e.changes,'brand:wikidata')||Object.hasOwn(e.tags||{},'brand:wikidata'))stats.qidChanges++;
    records.set(e.type+'/'+e.id,e);
-  }catch(err){console.warn('Logo Lab: invalid saved entry',key,err)}
- }}catch(err){console.warn('Logo Lab: localStorage unavailable',err)}
- return records;
+  }catch(err){stats.invalid++;console.warn('Logo Lab: invalid saved entry',key,err)}
+ }}catch(err){stats.access='失敗';stats.error=String(err.message||err);console.warn('Logo Lab: localStorage unavailable',err)}
+ return {records,stats};
 }
 function overlayTags(el,entry){
  const tags={...(el?.tags||{})};
@@ -88,14 +90,16 @@ function render(){
  </div></article>`}).join('');
 }
 async function start(){
- $('load').disabled=true;rows=[];grid.innerHTML='';status.textContent='松戸の地図データを取得中…';
+ $('load').disabled=true;rows=[];grid.innerHTML='';status.textContent='松戸の地図データを取得中…';$('diagnostics').textContent='';
  try{
  const idx=await json(BASE+'index.json'),file=idx.tiles?.['0_0'];if(!file||!/^[a-zA-Z0-9_.-]+\.json$/.test(file))throw Error('地図indexの形式が不正');
- const tile=await json(BASE+file),map=new Map(),overlays=savedOverlays(),seen=new Set();
- const add=(tags,local)=>{const qid=String(tags?.['brand:wikidata']||'').trim();if(!/^Q[1-9]\\d*$/.test(qid))return;let r=map.get(qid);if(!r){r={qid,name:tags['brand:ja']||tags.brand||tags.name||qid,count:0,local:0,state:'loading'};map.set(qid,r)}r.count++;if(local)r.local++};
- for(const el of tile.elements||[]){const key=el.type+'/'+el.id,entry=overlays.get(key);seen.add(key);const active=!!entry&&(entry.osmVersion===null||!Number.isSafeInteger(Number(el.version))||Number(el.version)<entry.osmVersion);add(overlayTags(el,entry),active)}
- for(const [key,entry] of overlays)if(!seen.has(key))add(overlayTags(null,entry),true);
+ const tile=await json(BASE+file),map=new Map(),saved=savedOverlays(),overlays=saved.records,seen=new Set();
+ const counts={elements:(tile.elements||[]).length,geofabrik:0,localOnly:0};
+ const add=(tags,local)=>{const qid=String(tags?.['brand:wikidata']||'').trim();if(!/^Q[1-9]\d*$/.test(qid))return;let r=map.get(qid);if(!r){r={qid,name:tags['brand:ja']||tags.brand||tags.name||qid,count:0,local:0,state:'loading'};map.set(qid,r)}r.count++;if(local)r.local++};
+ for(const el of tile.elements||[]){const key=el.type+'/'+el.id,entry=overlays.get(key);seen.add(key);const active=!!entry&&(entry.osmVersion===null||!Number.isSafeInteger(Number(el.version))||Number(el.version)<entry.osmVersion);add(overlayTags(el,entry),active);counts.geofabrik++}
+ for(const [key,entry] of overlays)if(!seen.has(key)){add(overlayTags(null,entry),true);counts.localOnly++}
  const localCount=[...map.values()].filter(r=>r.local).length;
+ $('diagnostics').textContent=`localStorageアクセス：${saved.stats.access}${saved.stats.error?'（'+saved.stats.error+'）':''}\nOSM保存キー：${saved.stats.keys}件 / 有効：${saved.stats.valid}件 / 無効：${saved.stats.invalid}件\n保存記録のbrand:wikidata変更・タグ：${saved.stats.qidChanges}件\nGeofabrik要素：${counts.elements}件 / 保存記録の地図外補完：${counts.localOnly}件\nブランド候補：${map.size}件（localStorage由来：${localCount}件）`;
  const query=$('filter').value.trim().toLocaleLowerCase();
  rows=[...map.values()].filter(r=>!query||(r.name+' '+r.qid).toLocaleLowerCase().includes(query));
  render();
