@@ -43,7 +43,8 @@ function loadImage(url){return new Promise((resolve,reject)=>{const img=new Imag
 async function resolve(row){
  try{
  const e=(await json(WIKIDATA+encodeURIComponent(row.qid))).entities?.[row.qid];
- const auto=pickLogo(e);row.file=row.qid==='Q38076'?"McDonald's square 2020.svg":auto;row.mode=row.qid==='Q38076'?'Komorebi指定':'P154';
+ const auto=pickLogo(e);const overrides={Q38076:"McDonald's square 2020.svg",Q244457:"Subway 2016 logo.svg"};
+ row.file=overrides[row.qid]||auto;row.mode=overrides[row.qid]?'Komorebi指定':'P154';
  if(!row.file)throw Error('P154なし');
  const info=await json(COMMONS+encodeURIComponent('File:'+row.file));
  const page=Object.values(info.query?.pages||{}).find(x=>x.imageinfo?.length);const url=page?.imageinfo?.[0]?.thumburl||page?.imageinfo?.[0]?.url;
