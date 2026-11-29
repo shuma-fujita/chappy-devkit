@@ -46,59 +46,40 @@ function reverseCommonsColors(image){
  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
  ctx.drawImage(image,0,0);
  const pixels=ctx.getImageData(0,0,w,h),data=pixels.data;
- const corners=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]];
  const read=(x,y)=>{const i=(y*w+x)*4;return [data[i],data[i+1],data[i+2],data[i+3]];};
- const opaque=corners.map(([x,y])=>read(x,y)).filter(p=>p[3]>240);
- const background=opaque.length>=3
-  ?[0,1,2].map(c=>Math.round(opaque.reduce((sum,p)=>sum+p[c],0)/opaque.length))
-  :[255,255,255];
+ const corners=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y])=>read(x,y));
+ const transparent=corners.every(p=>p[3]<32);
+ const background=transparent?[255,255,255]:
+  [0,1,2].map(c=>Math.round(corners.reduce((sum,p)=>sum+p[c],0)/4));
  const distance=(p,q)=>Math.sqrt([0,1,2].reduce((sum,c)=>sum+(p[c]-q[c])**2,0));
- const step=Math.max(1,Math.floor(Math.max(w,h)/512));
- const bins=new Map();let foreground=0;
- const key=p=>((p[0]>>5)<<6)|((p[1]>>5)<<3)|(p[2]>>5);
+ const bins=new Map(),step=Math.max(1,Math.floor(Math.max(w,h)/512));
  for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){
   const p=read(x,y);
-  if(p[3]<224||distance(p,background)<55)continue;
-  const k=key(p),bin=bins.get(k)||{count:0,sum:[0,0,0]};
+  if(p[3]<224||(!transparent&&distance(p,background)<55))continue;
+  const key=((p[0]>>5)<<6)|((p[1]>>5)<<3)|(p[2]>>5);
+  const bin=bins.get(key)||{count:0,sum:[0,0,0]};
   bin.count++;for(let c=0;c<3;c++)bin.sum[c]+=p[c];
-  bins.set(k,bin);foreground++;
+  bins.set(key,bin);
  }
- if(!foreground)return null;
- const ranked=[...bins.values()].sort((a,b)=>b.count-a.count);
- const eligible=ranked.filter(bin=>bin.count>=foreground*.08).slice(0,4);
- if(!eligible.length)eligible.push(ranked[0]);
- const colors=eligible.map(bin=>bin.sum.map(sum=>Math.round(sum/bin.count)));
- const columns=new Array(w).fill(null);
- for(let x=0;x<w;x++){
-  const votes=new Array(colors.length).fill(0);
-  for(let y=0;y<h;y+=Math.max(1,Math.floor(h/256))){
-   const p=read(x,y);
-   if(p[3]<160||distance(p,background)<55)continue;
-   let nearest=0;
-   for(let k=1;k<colors.length;k++)if(distance(p,colors[k])<distance(p,colors[nearest]))nearest=k;
-   if(distance(p,colors[nearest])<75)votes[nearest]++;
+ const dominant=[...bins.values()].sort((a,b)=>b.count-a.count)[0];
+ if(!dominant)return null;
+ const primary=dominant.sum.map(sum=>Math.round(sum/dominant.count));
+ // Transparent Commons logos: swap their dominant lettering with the
+ // transparent (white) field; secondary accent colors remain unchanged.
+ // Opaque logos: exchange their dominant foreground with the corner field.
+ const targetBackground=primary,targetLetter=background;
+ for(let i=0;i<data.length;i+=4){
+  const p=[data[i],data[i+1],data[i+2]],alpha=data[i+3]/255;
+  const isLetter=distance(p,primary)<85;
+  const isBackground=!transparent&&distance(p,background)<55;
+  for(let c=0;c<3;c++){
+   const color=isLetter?targetLetter[c]:isBackground?targetBackground[c]:p[c];
+   data[i+c]=Math.round(color*alpha+targetBackground[c]*(1-alpha));
   }
-  const count=Math.max(...votes);
-  if(count)columns[x]=colors[votes.indexOf(count)];
- }
- const populated=columns.map((v,i)=>v===null?-1:i).filter(i=>i>=0);
- if(!populated.length)return null;
- for(let x=0;x<w;x++)if(columns[x]===null){
-  let nearest=populated[0];
-  for(const i of populated)if(Math.abs(i-x)<Math.abs(nearest-x))nearest=i;
-  columns[x]=columns[nearest];
- }
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const i=(y*w+x)*4,letter=columns[x],alpha=data[i+3]/255;
-  const original=[0,1,2].map(c=>data[i+c]*alpha+background[c]*(1-alpha));
-  // Pixels outside both swapped color families are accent details.
-  if(distance(original,background)>55&&distance(original,letter)>75)continue;
-  for(let c=0;c<3;c++)data[i+c]=Math.max(0,Math.min(255,Math.round(background[c]+letter[c]-original[c])));
   data[i+3]=255;
  }
  ctx.putImageData(pixels,0,0);
- const first=columns[Math.floor(w/2)];
- return {image:canvas,background:(first[0]<<16)|(first[1]<<8)|first[2]};
+ return {image:canvas,background:(primary[0]<<16)|(primary[1]<<8)|primary[2]};
 }
 
 const REVERSE_QIDS=new Set(['Q4674469','Q244457','Q2882956']);
