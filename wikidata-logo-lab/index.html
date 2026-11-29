@@ -231,6 +231,57 @@ function inspectEdgeCleanupComparison(image,correctedUrl,background){
  }
  return {before,after,changed,background:hex(background),note:'合成後の白系：RGB各180以上・色差35以下（茶色背景上）'};
 }
+// Diagnostic only: locate non-orange translucent pixels and changed pixels.
+// Render enlarged crops from the source image; never modify the production logo.
+function inspectEdgeArtifacts(image,background){
+ const w=image.naturalWidth,h=image.naturalHeight,c=document.createElement('canvas');
+ c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
+ ctx.drawImage(image,0,0);const frame=ctx.getImageData(0,0,w,h),p=frame.data;
+ const mask=ctx.createImageData(w,h),out=mask.data;
+ const samples=[],points=[];let other=0,white=0,orange=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4,r=p[i],g=p[i+1],b=p[i+2],a=p[i+3];
+  if(!(a>0&&a<255))continue;
+  const delta=Math.max(r,g,b)-Math.min(r,g,b);
+  const isOrange=delta>=40&&r===Math.max(r,g,b)&&g>b&&g<r&&g>=r*.15;
+  if(isOrange){orange++;continue;}
+  other++;
+  const isWhite=r>=245&&g>=245&&b>=245;if(isWhite)white++;
+  points.push({x,y,r,g,b,a});
+  if(samples.length<16)samples.push('('+x+','+y+') rgba('+[r,g,b,a].join(',')+')');
+  out[i]=isWhite?255:255;out[i+1]=isWhite?0:220;out[i+2]=isWhite?255:0;out[i+3]=255;
+ }
+ ctx.putImageData(mask,0,0);const maskUrl=c.toDataURL('image/png');
+ const crop=(x,y,corrected)=>{
+  const size=48,left=Math.max(0,Math.min(w-size,x-size/2)),top=Math.max(0,Math.min(h-size,y-size/2));
+  const cropped=document.createElement('canvas');cropped.width=384;cropped.height=384;
+  const cc=cropped.getContext('2d');cc.imageSmoothingEnabled=false;
+  cc.fillStyle=hex(background);cc.fillRect(0,0,384,384);
+  if(corrected){
+   const data=new Uint8ClampedArray(p);
+   for(let i=0;i<data.length;i+=4){
+    const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
+    if(a>0&&a<=63&&r>=220&&g>=220&&b>=220&&Math.max(r,g,b)-Math.min(r,g,b)<=20)data[i+3]=0;
+   }
+   const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;
+   const tc=tmp.getContext('2d');tc.putImageData(new ImageData(data,w,h),0,0);
+   cc.drawImage(tmp,left,top,size,size,0,0,384,384);
+  }else cc.drawImage(image,left,top,size,size,0,0,384,384);
+  return cropped.toDataURL('image/png');
+ };
+ // Pick up to three geographically separated regions with the most non-orange pixels.
+ const buckets=new Map();
+ for(const pt of points){
+  const bx=Math.floor(pt.x/48),by=Math.floor(pt.y/48),key=bx+','+by;
+  const v=buckets.get(key)||{count:0,x:0,y:0};
+  v.count++;v.x+=pt.x;v.y+=pt.y;buckets.set(key,v);
+ }
+ const regions=[...buckets.values()].sort((a,b)=>b.count-a.count).slice(0,3).map(v=>{
+  const x=Math.round(v.x/v.count),y=Math.round(v.y/v.count);
+  return {x,y,count:v.count,before:crop(x,y,false),after:crop(x,y,true)};
+ });
+ return {maskUrl,other,white,orange,samples,regions};
+}
 function inspectWhitePixels(image){
  const w=image.naturalWidth,h=image.naturalHeight;
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
@@ -321,7 +372,7 @@ async function resolve(row){
  const page=Object.values(info.query?.pages||{}).find(x=>x.imageinfo?.length);const url=page?.imageinfo?.[0]?.thumburl||page?.imageinfo?.[0]?.url;
  if(!url)throw Error('Commons画像URLなし');
  const parsed=new URL(url);if(parsed.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(parsed.hostname))throw Error('画像ホスト不正');
- row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signStyle?.background??null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;row.edgeComparison=row.edgeCleanup?inspectEdgeCleanupComparison(img,row.edgeCleanup.url,row.fixedBackground??0xffffff):null;if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
+ row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signStyle?.background??null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;row.edgeComparison=row.edgeCleanup?inspectEdgeCleanupComparison(img,row.edgeCleanup.url,row.fixedBackground??0xffffff):null;row.edgeArtifacts=row.edgeCleanup?inspectEdgeArtifacts(img,row.fixedBackground??0xffffff):null;if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
  }catch(e){row.state='error';row.error=e.message}
 }
 function diagnosticText(d,qid){
@@ -362,6 +413,14 @@ function render(){
  ${m?`<div class="compare"><div><div class="sample" style="background:${hex(r.fixedBackground??m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(r.fixedBackground??m.current)}${hex(r.fixedBackground??m.current)}${r.fixedBackground!=null?'（Komorebi指定）':''}</div></div><div><div class="sample" style="background:${hex(r.fixedBackground??(r.reverseUrl?r.reverseBackground:(m.proposal??0xffffff)))}"><img src="${r.edgeCleanup?.url||r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.edgeCleanup?'Edge Cleanup実験 ':''}${r.reverseUrl?'Reverse α実験 '+swatch(r.reverseBackground)+hex(r.reverseBackground):swatch(r.fixedBackground??m.proposal)+hex(r.fixedBackground??m.proposal)+(r.fixedBackground!=null?'（Komorebi指定）':m.proposal==null?'（既定白）':'')}</div></div></div>
  <div class="metrics">不透明率 ${(m.opaque*100).toFixed(1)}% / 可視率 ${(m.visible*100).toFixed(1)}%<br>外周候補色率 ${(m.edgeShare*100).toFixed(1)}% / 内部 ${(m.insideShare*100).toFixed(1)}%<br><span class="${m.proposal==null?'warning':'good'}">${escape(m.reason)}</span></div>
  ${r.reverseDiagnostic?renderReverseDiagnostic(r.reverseDiagnostic,r.qid):''}
+ ${r.edgeArtifacts?`<details class="white-diagnostic" open><summary>🔬 残存欠片の位置・RGBA診断（画像は8倍拡大）</summary>
+ <div class="small">非オレンジ半透明：${r.edgeArtifacts.other}px（うち白 ${r.edgeArtifacts.white}px）／オレンジ半透明：${r.edgeArtifacts.orange}px。マゼンタ＝白、黄色＝その他。色分類は診断専用。</div>
+ <img src="${r.edgeArtifacts.maskUrl}" alt="非オレンジ半透明画素の位置マスク" style="background:#111;image-rendering:pixelated">
+ ${r.edgeArtifacts.regions.map((v,i)=>`<div class="small">領域${i+1}：中心 (${v.x}, ${v.y})／周辺候補 ${v.count}px</div>
+ <div class="compare"><div><img src="${v.before}" style="width:100%;height:auto;image-rendering:pixelated;background:none" alt="元画像の8倍拡大"><div class="caption">元画像</div></div>
+ <div><img src="${v.after}" style="width:100%;height:auto;image-rendering:pixelated;background:none" alt="補正後の8倍拡大"><div class="caption">Edge Cleanup後</div></div></div>`).join('')}
+ <div class="small">先頭RGBA座標サンプル：${escape(r.edgeArtifacts.samples.join('; '))}</div>
+ <button type="button" class="copy-edge-artifacts" data-qid="${escape(r.qid)}">欠片位置・RGBAログをコピー</button></details>`:''}
  ${r.edgeComparison?`<details class="white-diagnostic" open><summary>Edge Cleanup 補正前後の診断ログ</summary>
  <div class="small">背景色 ${r.edgeComparison.background}／${escape(r.edgeComparison.note)}</div>
  <table style="width:100%;font-size:.76rem;text-align:right"><thead><tr><th style="text-align:left">項目</th><th>補正前</th><th>補正後</th></tr></thead><tbody>
@@ -406,6 +465,15 @@ async function start(){
  }catch(e){status.textContent='取得失敗：'+e.message+'。ブラウザのネットワーク/CORSと地図URLを確認してください。'}
  finally{$('load').disabled=false}
 }
+grid.addEventListener('click',async e=>{
+ const button=e.target.closest('button.copy-edge-artifacts');if(!button)return;
+ const row=rows.find(r=>r.qid===button.dataset.qid),d=row?.edgeArtifacts;if(!d)return;
+ const lines=['QID: '+row.qid,'非オレンジ半透明='+d.other+' / 白='+d.white+' / オレンジ半透明='+d.orange,
+ ...d.regions.map((v,i)=>'領域'+(i+1)+': ('+v.x+','+v.y+') / 候補='+v.count),
+ '座標付きRGBAサンプル: '+d.samples.join('; ')];
+ try{await navigator.clipboard.writeText(lines.join('\n'));button.textContent='コピーしました';}
+ catch(err){button.textContent='コピー失敗';console.warn('Edge artifacts log copy failed',err);}
+});
 grid.addEventListener('click',async e=>{
  const button=e.target.closest('button.copy-edge-comparison');if(!button)return;
  const row=rows.find(r=>r.qid===button.dataset.qid),d=row?.edgeComparison;if(!d)return;
