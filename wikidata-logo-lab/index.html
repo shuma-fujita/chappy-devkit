@@ -178,6 +178,25 @@ function reverseAlphaLayers(image){
 
 // Diagnostic only: mark white/near-white source pixels in magenta, preserving source alpha.
 // This does not change the normal or experimental logo rendering.
+// Optional experiment: discard only low-alpha neutral/white edge artifacts.
+// Keep orange antialiasing and opaque pixels untouched; original image is never modified.
+function cleanupLogoEdges(image){
+ const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
+ ctx.drawImage(image,0,0);
+ const frame=ctx.getImageData(0,0,canvas.width,canvas.height),data=frame.data;
+ let removed=0,kept=0;
+ for(let i=0;i<data.length;i+=4){
+  const r=data[i],g=data[i+1],b=data[i+2],a=data[i+3];
+  if(a===0||a===255)continue;
+  // Restrict cleanup to nearly transparent pale pixels; never alter orange lettering.
+  const neutral=Math.max(r,g,b)-Math.min(r,g,b)<=20;
+  if(a<=63&&r>=220&&g>=220&&b>=220&&neutral){data[i+3]=0;removed++;}
+  else kept++;
+ }
+ ctx.putImageData(frame,0,0);
+ return {url:canvas.toDataURL('image/png'),removed,kept};
+}
 function inspectWhitePixels(image){
  const w=image.naturalWidth,h=image.naturalHeight;
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
@@ -227,7 +246,12 @@ function inspectWhitePixels(image){
  const samples=[...examples].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([rgba,count])=>'rgba('+rgba+') ×'+count);
  return {url:whiteUrl,alphaUrl,stats,bands,whiteBands,orangeBands,samples};
 }
-const SIGN_BACKGROUND_OVERRIDES=Object.freeze({Q11302679:0x422212}); // Komeda: sampled brown
+const SIGN_STYLE_OVERRIDES=Object.freeze({
+ Q11302679:{
+  background:0x422212,
+  edgeCleanup:true // 半透明の輪郭に残る白っぽい色を除去する実験フラグ（Logo Labのみ）
+ }
+});
 const REVERSE_QIDS=new Set(['Q4674469','Q244457','Q2882956','Q1065819','Q524757','Q307110']);
 const STORAGE_PREFIX='komorebi3d:osm-tag-changes:v2:';
 function savedOverlays(){
@@ -263,7 +287,7 @@ async function resolve(row){
  const page=Object.values(info.query?.pages||{}).find(x=>x.imageinfo?.length);const url=page?.imageinfo?.[0]?.thumburl||page?.imageinfo?.[0]?.url;
  if(!url)throw Error('Commons画像URLなし');
  const parsed=new URL(url);if(parsed.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(parsed.hostname))throw Error('画像ホスト不正');
- row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;row.fixedBackground=SIGN_BACKGROUND_OVERRIDES[row.qid]??null;if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
+ row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signStyle?.background??null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
  }catch(e){row.state='error';row.error=e.message}
 }
 function diagnosticText(d,qid){
@@ -301,9 +325,10 @@ function render(){
  const m=r.metrics;return`<article class="card"><h2>${escape(r.name)}</h2><div class="meta small"><a href="https://www.wikidata.org/wiki/${escape(r.qid)}" target="_blank" rel="noopener">${escape(r.qid)}</a> · ${r.count}件${r.local?' · localStorage反映':''} · ${escape(r.mode||'取得待ち')}</div>
  <div class="preview">${r.url?`<img src="${escape(r.url)}" alt="${escape(r.name)} ロゴ">`:'<span class="small">画像未取得</span>'}</div>
  <div class="meta"><div class="small">${escape(r.file||'ファイル未確定')} ${r.width?`(${r.width}×${r.height})`:''}</div>
- ${m?`<div class="compare"><div><div class="sample" style="background:${hex(r.fixedBackground??m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(r.fixedBackground??m.current)}${hex(r.fixedBackground??m.current)}${r.fixedBackground!=null?'（Komorebi指定）':''}</div></div><div><div class="sample" style="background:${hex(r.fixedBackground??(r.reverseUrl?r.reverseBackground:(m.proposal??0xffffff)))}"><img src="${r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.reverseUrl?'Reverse α実験 '+swatch(r.reverseBackground)+hex(r.reverseBackground):swatch(r.fixedBackground??m.proposal)+hex(r.fixedBackground??m.proposal)+(r.fixedBackground!=null?'（Komorebi指定）':m.proposal==null?'（既定白）':'')}</div></div></div>
+ ${m?`<div class="compare"><div><div class="sample" style="background:${hex(r.fixedBackground??m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(r.fixedBackground??m.current)}${hex(r.fixedBackground??m.current)}${r.fixedBackground!=null?'（Komorebi指定）':''}</div></div><div><div class="sample" style="background:${hex(r.fixedBackground??(r.reverseUrl?r.reverseBackground:(m.proposal??0xffffff)))}"><img src="${r.edgeCleanup?.url||r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.edgeCleanup?'Edge Cleanup実験 ':''}${r.reverseUrl?'Reverse α実験 '+swatch(r.reverseBackground)+hex(r.reverseBackground):swatch(r.fixedBackground??m.proposal)+hex(r.fixedBackground??m.proposal)+(r.fixedBackground!=null?'（Komorebi指定）':m.proposal==null?'（既定白）':'')}</div></div></div>
  <div class="metrics">不透明率 ${(m.opaque*100).toFixed(1)}% / 可視率 ${(m.visible*100).toFixed(1)}%<br>外周候補色率 ${(m.edgeShare*100).toFixed(1)}% / 内部 ${(m.insideShare*100).toFixed(1)}%<br><span class="${m.proposal==null?'warning':'good'}">${escape(m.reason)}</span></div>
  ${r.reverseDiagnostic?renderReverseDiagnostic(r.reverseDiagnostic,r.qid):''}
+ ${r.edgeCleanup?`<div class="metrics">Edge Cleanup実験：低Alpha白画素 ${r.edgeCleanup.removed}pxを透明化／他の半透明 ${r.edgeCleanup.kept}pxは維持。左は元画像、右のみ補正。</div>`:''}
  ${r.whiteDiagnostic?`<details class="white-diagnostic" open><summary>元画像の白画素診断（表示のみ・加工なし）</summary><div class="small">マゼンタ：白 RGB各245以上／黄：近白 RGB各220以上・色差20以下。色付き画素は元のまま。透明度も維持。</div><img src="${r.whiteDiagnostic.url}" alt="白画素をマゼンタ、近白を黄色で強調した元画像"><div class="small">完全不透明の白 ${r.whiteDiagnostic.stats.opaqueWhite}px／半透明の白 ${r.whiteDiagnostic.stats.partialWhite}px／近白 ${r.whiteDiagnostic.stats.nearWhite}px／可視 ${r.whiteDiagnostic.stats.visible}px</div>
  <div class="small" style="margin-top:10px"><strong>半透明画素の診断</strong>（シアン＝半透明オレンジ系、マゼンタ＝半透明白、黄＝その他の半透明。黒＝対象外。色は分類用で元画像は加工しない）</div>
  <img src="${r.whiteDiagnostic.alphaUrl}" alt="半透明画素の分類マスク" style="background:#111">
