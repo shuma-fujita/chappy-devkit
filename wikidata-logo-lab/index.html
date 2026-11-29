@@ -74,7 +74,9 @@ function reverseCommonsColors(image){
   const isBackground=!transparent&&distance(p,background)<55;
   for(let c=0;c<3;c++){
    const color=isLetter?targetLetter[c]:isBackground?targetBackground[c]:p[c];
-   data[i+c]=Math.round(color*alpha+targetBackground[c]*(1-alpha));
+   // Fully recolor lettering interiors; retain alpha only at thin edges.
+   const coverage=isLetter?Math.min(1,alpha*4):alpha;
+   data[i+c]=Math.round(color*coverage+targetBackground[c]*(1-coverage));
   }
   data[i+3]=255;
  }
