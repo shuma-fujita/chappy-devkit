@@ -35,36 +35,42 @@ function sampleUpperPanelColor(img){
  return top&&top.n>=20?rgb([Math.round(top.r/top.n),Math.round(top.g/top.n),Math.round(top.b/top.n)]):null;
 }
 // autoFill-a: preserve the lower lettering on a white plaque while extending the upper panel color into transparent margins.
+// autoFill-a: keep the upper logo unchanged; turn only the separated lower lettering white on the sampled green wall.
 function autoFillA(img){
  const w=img.naturalWidth,h=img.naturalHeight,color=sampleUpperPanelColor(img);
  if(!color)return null;
  const source=document.createElement('canvas');source.width=w;source.height=h;
  const sc=source.getContext('2d',{willReadFrequently:true});if(!sc)return null;
- sc.drawImage(img,0,0);const data=sc.getImageData(0,0,w,h).data;
- // Find the separate lower lettering using visible-pixel row density, not a brand-specific rectangle.
+ sc.drawImage(img,0,0);const pixels=sc.getImageData(0,0,w,h).data;
  const rowCounts=new Array(h).fill(0);
- for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(data[(y*w+x)*4+3]>80)rowCounts[y]++;
- const active=rowCounts.map((n,y)=>n>Math.max(2,w*.015)?y:-1).filter(y=>y>=0);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(pixels[(y*w+x)*4+3]>80)rowCounts[y]++;
+ const threshold=Math.max(2,w*.015);
+ const active=rowCounts.map((n,y)=>n>threshold?y:-1).filter(y=>y>=0);
  if(!active.length)return null;
  let split=-1,longest=0,run=0,start=0;
  for(let y=active[0];y<=active[active.length-1];y++){
-  if(rowCounts[y]<=Math.max(2,w*.015)){if(!run)start=y;run++;}
+  if(rowCounts[y]<=threshold){if(!run)start=y;run++;}
   else{if(run>longest){longest=run;split=start+Math.floor(run/2);}run=0;}
  }
  if(longest<Math.max(3,h*.015)||split<0||split>h*.85)return null;
- let minX=w,minY=h,maxX=-1,maxY=-1;
- for(let y=split+1;y<h;y++)for(let x=0;x<w;x++){
-  if(data[(y*w+x)*4+3]<=80)continue;
-  minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
- }
- if(maxX<0)return null;
- const padX=Math.max(2,Math.round(w*.035)),padY=Math.max(2,Math.round(h*.035));
  const result=document.createElement('canvas');result.width=w;result.height=h;
  const ctx=result.getContext('2d');if(!ctx)return null;
  ctx.fillStyle=color;ctx.fillRect(0,0,w,h);
- ctx.fillStyle='#fff';ctx.fillRect(Math.max(0,minX-padX),Math.max(0,minY-padY),Math.min(w,maxX+padX+1)-Math.max(0,minX-padX),Math.min(h,maxY+padY+1)-Math.max(0,minY-padY));
+ // Preserve the original upper-panel pixels and alpha; do not reverse the SMBC mark.
  ctx.drawImage(img,0,0);
- return {url:result.toDataURL('image/png'),color,plaque:[minX,minY,maxX,maxY]};
+ // Convert only visible pixels below the transparent separator to white, retaining their alpha edges.
+ const lower=sc.getImageData(0,0,w,h);
+ for(let y=split+1;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4;if(lower.data[i+3]===0)continue;
+  lower.data[i]=255;lower.data[i+1]=255;lower.data[i+2]=255;
+ }
+ const lettering=document.createElement('canvas');lettering.width=w;lettering.height=h;
+ const lc=lettering.getContext('2d');if(!lc)return null;
+ lc.putImageData(lower,0,0);
+ // Erase the old green lettering from the composite before adding the white version.
+ ctx.fillStyle=color;ctx.fillRect(0,split+1,w,h-split-1);
+ ctx.drawImage(lettering,0,0);
+ return {url:result.toDataURL('image/png'),color,split};
 }
 function analyze(img){
  const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
@@ -396,7 +402,7 @@ function inspectWhitePixels(image){
  return {url:whiteUrl,alphaUrl,stats,bands,whiteBands,orangeBands,samples};
 }
 const SIGN_STYLE_OVERRIDES=Object.freeze({
- Q2660418:{'autoFill-a':true}, // SMBC: Devkit-only experimental surrounding-wall fill
+ Q2660418:{'autoFill-a':true}, // SMBC: Devkit-only lower-lettering white-on-green experiment
  Q11294597:{experimentalBackground:0x8e1439}, // ベローチェ40周年画像の背景色。Logo Lab実験列のみ
  Q11302679:{
   background:0x422212,
@@ -476,7 +482,7 @@ function render(){
  const m=r.metrics;return`<article class="card"><h2>${escape(r.name)}</h2><div class="meta small"><a href="https://www.wikidata.org/wiki/${escape(r.qid)}" target="_blank" rel="noopener">${escape(r.qid)}</a> · ${r.count}件${r.local?' · localStorage反映':''} · ${escape(r.mode||'取得待ち')}</div>
  <div class="preview">${r.url?`<img src="${escape(r.url)}" alt="${escape(r.name)} ロゴ">`:'<span class="small">画像未取得</span>'}</div>
  <div class="meta"><div class="small">${escape(r.file||'ファイル未確定')} ${r.width?`(${r.width}×${r.height})`:''}</div>
- ${m?`<div class="compare"><div><div class="sample" style="background:${hex(r.fixedBackground??m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(r.fixedBackground??m.current)}${hex(r.fixedBackground??m.current)}</div></div><div><div class="sample" style="background:${hex(r.autoFillA?0xffffff:(r.experimentalBackground??r.fixedBackground??m.proposal??0xffffff))}"><img src="${r.autoFillA?.url||r.edgeCleanup?.url||r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.autoFillA?'autoFill-a：文字の白背景を保護し、周囲を緑で補完':r.reverseUrl?'Reverse α実験':r.edgeCleanup?'Edge Cleanup実験':'背景色実験'}</div></div></div>
+ ${m?`<div class="compare"><div><div class="sample" style="background:${hex(r.fixedBackground??m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(r.fixedBackground??m.current)}${hex(r.fixedBackground??m.current)}</div></div><div><div class="sample" style="background:${hex(r.autoFillA?0xffffff:(r.experimentalBackground??r.fixedBackground??m.proposal??0xffffff))}"><img src="${r.autoFillA?.url||r.edgeCleanup?.url||r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.autoFillA?'autoFill-a：上部は維持・下部文字だけ白／背景は緑':r.reverseUrl?'Reverse α実験':r.edgeCleanup?'Edge Cleanup実験':'背景色実験'}</div></div></div>
  <div class="metrics">不透明率 ${(m.opaque*100).toFixed(1)}% / 可視率 ${(m.visible*100).toFixed(1)}%<br>外周候補色率 ${(m.edgeShare*100).toFixed(1)}% / 内部 ${(m.insideShare*100).toFixed(1)}%<br><span class="${m.proposal==null?'warning':'good'}">${escape(m.reason)}</span></div>
 ${r.reverseDiagnostic?renderReverseDiagnostic(r.reverseDiagnostic,r.qid):''}
  ${r.edgeArtifacts?`<details class="white-diagnostic" open><summary>🔬 残存欠片の位置・RGBA診断（画像は8倍拡大）</summary>
