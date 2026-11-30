@@ -34,8 +34,8 @@ function sampleUpperPanelColor(img){
  const top=[...counts.values()].sort((a,b)=>b.n-a.n)[0];
  return top&&top.n>=20?rgb([Math.round(top.r/top.n),Math.round(top.g/top.n),Math.round(top.b/top.n)]):null;
 }
-// halfReverse: keep the upper logo unchanged; turn only the separated lower lettering white on the sampled green wall.
-function halfReverse(img){
+// reverseBottom: keep the upper logo unchanged; turn only the separated lower lettering white on the sampled green wall.
+function reverseBottom(img){
  const w=img.naturalWidth,h=img.naturalHeight,color=sampleUpperPanelColor(img);
  if(!color)return null;
  const source=document.createElement('canvas');source.width=w;source.height=h;
@@ -401,7 +401,7 @@ function inspectWhitePixels(image){
  return {url:whiteUrl,alphaUrl,stats,bands,whiteBands,orangeBands,samples};
 }
 const SIGN_STYLE_OVERRIDES=Object.freeze({
- Q2660418:{'halfReverse':true}, // SMBC: Devkit-only lower-lettering white-on-green experiment
+ Q2660418:{'reverse-bottom':true}, // SMBC: Devkit-only lower-lettering white-on-green experiment
  Q11294597:{experimentalBackground:0x8e1439}, // ベローチェ40周年画像の背景色。Logo Lab実験列のみ
  Q11302679:{
   background:0x422212,
@@ -443,7 +443,7 @@ async function resolve(row){
  const page=Object.values(info.query?.pages||{}).find(x=>x.imageinfo?.length);const url=page?.imageinfo?.[0]?.thumburl||page?.imageinfo?.[0]?.url;
  if(!url)throw Error('Commons画像URLなし');
  const parsed=new URL(url);if(parsed.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(parsed.hostname))throw Error('画像ホスト不正');
- row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);row.halfReverse=SIGN_STYLE_OVERRIDES[row.qid]?.['halfReverse']?halfReverse(img):null;row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signStyle?.background??null;row.experimentalBackground=signStyle?.experimentalBackground??null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;row.edgeComparison=row.edgeCleanup?inspectEdgeCleanupComparison(img,row.edgeCleanup.url,row.fixedBackground??0xffffff):null;row.edgeArtifacts=row.edgeCleanup?inspectEdgeArtifacts(img,row.fixedBackground??0xffffff):null;if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
+ row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);row.reverseBottom=SIGN_STYLE_OVERRIDES[row.qid]?.['reverse-bottom']?reverseBottom(img):null;row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signStyle?.background??null;row.experimentalBackground=signStyle?.experimentalBackground??null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;row.edgeComparison=row.edgeCleanup?inspectEdgeCleanupComparison(img,row.edgeCleanup.url,row.fixedBackground??0xffffff):null;row.edgeArtifacts=row.edgeCleanup?inspectEdgeArtifacts(img,row.fixedBackground??0xffffff):null;if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
  }catch(e){row.state='error';row.error=e.message}
 }
 function diagnosticText(d,qid){
@@ -481,7 +481,7 @@ function render(){
  const m=r.metrics;return`<article class="card"><h2>${escape(r.name)}</h2><div class="meta small"><a href="https://www.wikidata.org/wiki/${escape(r.qid)}" target="_blank" rel="noopener">${escape(r.qid)}</a> · ${r.count}件${r.local?' · localStorage反映':''} · ${escape(r.mode||'取得待ち')}</div>
  <div class="preview">${r.url?`<img src="${escape(r.url)}" alt="${escape(r.name)} ロゴ">`:'<span class="small">画像未取得</span>'}</div>
  <div class="meta"><div class="small">${escape(r.file||'ファイル未確定')} ${r.width?`(${r.width}×${r.height})`:''}</div>
- ${m?`<div class="compare"><div><div class="sample" style="background:${hex(r.fixedBackground??m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(r.fixedBackground??m.current)}${hex(r.fixedBackground??m.current)}</div></div><div><div class="sample" style="background:${hex(r.halfReverse?.color??r.experimentalBackground??r.fixedBackground??m.proposal??0xffffff)}"><img src="${r.halfReverse?.url||r.edgeCleanup?.url||r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.halfReverse?'halfReverse：上部は維持・下部文字だけ白／背景は緑':r.reverseUrl?'Reverse α実験':r.edgeCleanup?'Edge Cleanup実験':'背景色実験'}</div></div></div>
+ ${m?`<div class="compare"><div><div class="sample" style="background:${hex(r.fixedBackground??m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(r.fixedBackground??m.current)}${hex(r.fixedBackground??m.current)}</div></div><div><div class="sample" style="background:${hex(r.reverseBottom?.color??r.experimentalBackground??r.fixedBackground??m.proposal??0xffffff)}"><img src="${r.reverseBottom?.url||r.edgeCleanup?.url||r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.reverseBottom?'reverseBottom：上部は維持・下部文字だけ白／背景は緑':r.reverseUrl?'Reverse α実験':r.edgeCleanup?'Edge Cleanup実験':'背景色実験'}</div></div></div>
  <div class="metrics">不透明率 ${(m.opaque*100).toFixed(1)}% / 可視率 ${(m.visible*100).toFixed(1)}%<br>外周候補色率 ${(m.edgeShare*100).toFixed(1)}% / 内部 ${(m.insideShare*100).toFixed(1)}%<br><span class="${m.proposal==null?'warning':'good'}">${escape(m.reason)}</span></div>
 ${r.reverseDiagnostic?renderReverseDiagnostic(r.reverseDiagnostic,r.qid):''}
  ${r.edgeArtifacts?`<details class="white-diagnostic" open><summary>🔬 残存欠片の位置・RGBA診断（画像は8倍拡大）</summary>
