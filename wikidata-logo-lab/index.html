@@ -34,7 +34,6 @@ function sampleUpperPanelColor(img){
  const top=[...counts.values()].sort((a,b)=>b.n-a.n)[0];
  return top&&top.n>=20?rgb([Math.round(top.r/top.n),Math.round(top.g/top.n),Math.round(top.b/top.n)]):null;
 }
-// autoFill-a: preserve the lower lettering on a white plaque while extending the upper panel color into transparent margins.
 // autoFill-a: keep the upper logo unchanged; turn only the separated lower lettering white on the sampled green wall.
 function autoFillA(img){
  const w=img.naturalWidth,h=img.naturalHeight,color=sampleUpperPanelColor(img);
@@ -55,7 +54,7 @@ function autoFillA(img){
  if(longest<Math.max(3,h*.015)||split<0||split>h*.85)return null;
  const result=document.createElement('canvas');result.width=w;result.height=h;
  const ctx=result.getContext('2d');if(!ctx)return null;
- ctx.fillStyle=color;ctx.fillRect(0,0,w,h);
+ ctx.fillStyle=hex(color);ctx.fillRect(0,0,w,h);
  // Preserve the original upper-panel pixels and alpha; do not reverse the SMBC mark.
  ctx.drawImage(img,0,0);
  // Convert only visible pixels below the transparent separator to white, retaining their alpha edges.
@@ -68,7 +67,7 @@ function autoFillA(img){
  const lc=lettering.getContext('2d');if(!lc)return null;
  lc.putImageData(lower,0,0);
  // Erase the old green lettering from the composite before adding the white version.
- ctx.fillStyle=color;ctx.fillRect(0,split+1,w,h-split-1);
+ ctx.fillStyle=hex(color);ctx.fillRect(0,split+1,w,h-split-1);
  ctx.drawImage(lettering,0,0);
  return {url:result.toDataURL('image/png'),color,split};
 }
