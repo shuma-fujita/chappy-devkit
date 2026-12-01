@@ -446,20 +446,12 @@ async function loadSignConfigs(){
   return module.WIKIDATA_SIGN_OVERRIDES;
  }finally{clearTimeout(timeout);for(const blob of blobs)URL.revokeObjectURL(blob);}
 }
-function fasciaBackground(style,fallback){
- if(!style?.sideBands?.length)return hex(style?.backgroundColor??fallback);
- const bands=[...style.sideBands].sort((a,b)=>a.from-b.from);
- const stops=[],background=style.backgroundColor??fallback;
- const colorAt=y=>bands.find(b=>y>=b.from&&y<b.to)?.color??background;
- const borders=[0,1,...bands.flatMap(b=>[b.from,b.to])].sort((a,b)=>a-b).filter((v,i,a)=>i===0||v!==a[i-1]);
- for(let i=0;i<borders.length-1;i++){const color=hex(colorAt((borders[i]+borders[i+1])/2));stops.push(color+' '+(borders[i]*100)+'%',color+' '+(borders[i+1]*100)+'%');}
- return 'linear-gradient(to top,'+stops.join(',')+')';
-}
 function renderSignPreview(row,metric){
  const style=signConfigs?.[row.qid],custom=style?.customFacade?.();
  const experimental=row.reverseBottom||row.reverseUrl||row.edgeCleanup||row.experimentalBackground!=null;
- const label=custom?'Komorebi個社設定（簡易再現）':style?'Komorebi個社設定（簡易再現）':experimental?'実験':signConfigs?'汎用処理の実験':'実験（個社設定取得不可）';
- const background=custom?fasciaBackground(custom,0xffffff):style?.background!=null?hex(style.background):hex(row.reverseBottom?.color??row.experimentalBackground??metric.proposal??0xffffff);
+ // Logo-only preview: the 3D fascia bands and spacing belong to Komorebi.
+ const label=custom?'Komorebi個社設定（ロゴのみ）':style?'Komorebi個社設定（ロゴのみ）':experimental?'実験':signConfigs?'汎用処理の実験':'実験（個社設定取得不可）';
+ const background=hex(custom?.backgroundColor??style?.background??row.reverseBottom?.color??row.experimentalBackground??metric.proposal??0xffffff);
  const source=style?.['reverse-bottom']?row.reverseBottom?.url:style?.reverse?row.reverseUrl:row.edgeCleanup?.url||row.url;
  const img='<img src="'+escape(source||row.url)+'" alt="">';
  return '<div><div class="sample" style="background:'+escape(background)+'">'+img+'</div><div class="caption">'+escape(label)+'</div></div>';
