@@ -458,7 +458,7 @@ function fasciaBackground(style,fallback){
 function renderSignPreview(row,metric){
  const style=signConfigs?.[row.qid],custom=style?.customFacade?.();
  const experimental=row.reverseBottom||row.reverseUrl||row.edgeCleanup||row.experimentalBackground!=null;
- const label=custom?'個社設定（簡易プレビュー）':style?'Komorebi個社設定':experimental?'実験':signConfigs?'汎用処理の実験':'実験（個社設定取得不可）';
+ const label=custom?'Komorebi個社設定（簡易再現）':style?'Komorebi個社設定（簡易再現）':experimental?'実験':signConfigs?'汎用処理の実験':'実験（個社設定取得不可）';
  const background=custom?fasciaBackground(custom,0xffffff):style?.background!=null?hex(style.background):hex(row.reverseBottom?.color??row.experimentalBackground??metric.proposal??0xffffff);
  const source=style?.['reverse-bottom']?row.reverseBottom?.url:style?.reverse?row.reverseUrl:row.edgeCleanup?.url||row.url;
  const img='<img src="'+escape(source||row.url)+'" alt="">';
