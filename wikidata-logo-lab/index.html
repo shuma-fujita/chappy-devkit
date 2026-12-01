@@ -3,6 +3,7 @@
 <title>Wikidata Logo Lab｜Chappy Devkit</title>
 <style>
 :root{font-family:system-ui,-apple-system,sans-serif;color:#23352b;background:#f3f6f1}*{box-sizing:border-box}body{margin:0}header{background:#173c30;color:white;padding:25px max(18px,calc((100vw - 1150px)/2))}h1{margin:0 0 6px;font-size:1.7rem}header p{margin:0;color:#d3e9dc}main{max-width:1150px;margin:20px auto;padding:0 15px}.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}button,select,input{font:inherit;padding:9px 12px;border-radius:9px;border:1px solid #a9bbae;background:white}button{cursor:pointer;background:#286447;color:white;border:0}button:disabled{opacity:.55;cursor:wait}input{flex:1;min-width:150px}#status{margin:12px 0;color:#475a4e}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:15px}.card{background:white;border:1px solid #d6e0d7;border-radius:14px;overflow:hidden;box-shadow:0 2px 9px #173c3010}.card h2{font-size:1.06rem;margin:13px 13px 5px}.small{color:#647569;font-size:.8rem;overflow-wrap:anywhere}.card .meta{padding:0 13px 13px}.preview{height:145px;background:repeating-conic-gradient(#e5e8e5 0 25%,white 0 50%) 0 0/18px 18px;display:grid;place-items:center;padding:12px}.preview img{max-width:100%;max-height:100%;object-fit:contain}.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.sample{height:77px;display:grid;place-items:center;border:1px solid #d7ddd7;border-radius:7px;overflow:hidden}.sample img{max-width:88%;max-height:65px;object-fit:contain}.caption{font-size:.72rem;margin-top:4px}.swatch{display:inline-block;width:13px;height:13px;border:1px solid #bbb;vertical-align:-2px;margin-right:4px}.metrics{font-size:.82rem;line-height:1.65}.white-diagnostic{margin:10px 0;padding:9px;border:1px solid #d6e0d7;border-radius:8px}.white-diagnostic img{width:100%;height:100px;object-fit:contain;background:#422212}.white-diagnostic summary{cursor:pointer;font-size:.8rem}.white-diagnostic .small{margin:5px 0}.error{color:#a62b2b}.good{color:#216a46}.warning{color:#985b08}a{color:#24654b}footer{padding:24px 0;font-size:.8rem;color:#617164}
+.palette{margin:10px 0;padding:9px;border:1px solid #d6e0d7;border-radius:8px;font-size:.85rem}.palette-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:6px;margin-top:8px}.palette-item{text-align:center;font-size:.75rem;font-variant-numeric:tabular-nums}.palette-item b,.palette-item span{display:block}.palette-color{height:30px;border:1px solid #a9bbae;border-radius:5px;margin-bottom:3px}
 </style></head><body><header><h1>🧪 Wikidata Logo Lab</h1><p>松戸の実OSM × KomorebiのCommonsロゴを視覚的に一括比較する、読み取り専用の実験室</p></header>
 <main><div class="toolbar"><button id="load">松戸のロゴを取得・分析</button><input id="filter" placeholder="店舗名・QIDで調査対象を指定（空欄で全件）"><select id="sort"><option value="name">店舗名順</option><option value="coverage">不透明率順</option><option value="difference">判定差がある順</option></select></div><div id="diagnostics" role="status" style="font-size:.84rem;line-height:1.6;white-space:pre-wrap;margin:8px 0;color:#475a4e"></div><div id="status" role="status">「松戸のロゴを取得・分析」を押すと、最新の地図データを読み込みます。</div><div id="grid" class="grid"></div><footer>データはブラウザで直接取得します。Komorebi本体・OSM・Wikidataへ書き込みません。Commons画像の取得やCanvas画素読取が失敗した場合は失敗と表示します。色は推定値であり、看板の正解色を保証しません。</footer></main>
 <script>
@@ -70,6 +71,25 @@ function reverseBottom(img){
  ctx.fillStyle=hex(color);ctx.fillRect(0,split+1,w,h-split-1);
  ctx.drawImage(lettering,0,0);
  return {url:result.toDataURL('image/png'),color,split};
+}
+function extractPalette(img){
+ const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);
+ const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+ const bins=new Map();let total=0;
+ for(let i=0;i<data.length;i+=4){
+  if(data[i+3]<220)continue;
+  const r=data[i],g=data[i+1],b=data[i+2],key=((r>>3)<<10)|((g>>3)<<5)|(b>>3),color=(r<<16)|(g<<8)|b;
+  const bin=bins.get(key)??{count:0,colors:new Map()};
+  bin.count++;total++;bin.colors.set(color,(bin.colors.get(color)??0)+1);bins.set(key,bin);
+ }
+ return [...bins.values()].sort((a,b)=>b.count-a.count).slice(0,12).map(bin=>({
+  color:[...bin.colors].sort((a,b)=>b[1]-a[1])[0][0],share:bin.count/total
+ }));
+}
+function renderPalette(row){
+ if(!row.palette?.length)return '<div class="small">主要色：'+escape(row.paletteError||'対象画素なし')+'</div>';
+ return '<section class="palette"><strong>元ロゴの主要色</strong><div class="small">Alpha ≥ 220 ／ 類似RGBグループの出現割合</div><div class="palette-grid">'+row.palette.map(p=>'<div class="palette-item"><div class="palette-color" style="background:'+hex(p.color)+'"></div><b>'+hex(p.color).toUpperCase()+'</b><span>'+ (p.share*100).toFixed(1)+'%</span></div>').join('')+'</div></section>';
 }
 function analyze(img){
  const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
@@ -443,7 +463,7 @@ async function resolve(row){
  const page=Object.values(info.query?.pages||{}).find(x=>x.imageinfo?.length);const url=page?.imageinfo?.[0]?.thumburl||page?.imageinfo?.[0]?.url;
  if(!url)throw Error('Commons画像URLなし');
  const parsed=new URL(url);if(parsed.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(parsed.hostname))throw Error('画像ホスト不正');
- row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);row.reverseBottom=SIGN_STYLE_OVERRIDES[row.qid]?.['reverse-bottom']?reverseBottom(img):null;row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signStyle?.background??null;row.experimentalBackground=signStyle?.experimentalBackground??null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;row.edgeComparison=row.edgeCleanup?inspectEdgeCleanupComparison(img,row.edgeCleanup.url,row.fixedBackground??0xffffff):null;row.edgeArtifacts=row.edgeCleanup?inspectEdgeArtifacts(img,row.fixedBackground??0xffffff):null;if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
+ row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);try{row.palette=extractPalette(img)}catch(error){row.paletteError=error.message;}row.reverseBottom=SIGN_STYLE_OVERRIDES[row.qid]?.['reverse-bottom']?reverseBottom(img):null;row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signStyle?.background??null;row.experimentalBackground=signStyle?.experimentalBackground??null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;row.edgeComparison=row.edgeCleanup?inspectEdgeCleanupComparison(img,row.edgeCleanup.url,row.fixedBackground??0xffffff):null;row.edgeArtifacts=row.edgeCleanup?inspectEdgeArtifacts(img,row.fixedBackground??0xffffff):null;if(REVERSE_QIDS.has(row.qid)){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
  }catch(e){row.state='error';row.error=e.message}
 }
 function diagnosticText(d,qid){
@@ -481,6 +501,7 @@ function render(){
  const m=r.metrics;return`<article class="card"><h2>${escape(r.name)}</h2><div class="meta small"><a href="https://www.wikidata.org/wiki/${escape(r.qid)}" target="_blank" rel="noopener">${escape(r.qid)}</a> · ${r.count}件${r.local?' · localStorage反映':''} · ${escape(r.mode||'取得待ち')}</div>
  <div class="preview">${r.url?`<img src="${escape(r.url)}" alt="${escape(r.name)} ロゴ">`:'<span class="small">画像未取得</span>'}</div>
  <div class="meta"><div class="small">${escape(r.file||'ファイル未確定')} ${r.width?`(${r.width}×${r.height})`:''}</div>
+ ${m?renderPalette(r):''}
  ${m?`<div class="compare"><div><div class="sample" style="background:${hex(r.fixedBackground??m.current??0xffffff)}"><img src="${escape(r.url)}" alt=""></div><div class="caption">現行：${swatch(r.fixedBackground??m.current)}${hex(r.fixedBackground??m.current)}</div></div><div><div class="sample" style="background:${hex(r.reverseBottom?.color??r.experimentalBackground??r.fixedBackground??m.proposal??0xffffff)}"><img src="${r.reverseBottom?.url||r.edgeCleanup?.url||r.reverseUrl||escape(r.url)}" alt=""></div><div class="caption">実験：${r.reverseBottom?'reverseBottom：上部は維持・下部文字だけ白／背景は緑':r.reverseUrl?'Reverse α実験':r.edgeCleanup?'Edge Cleanup実験':'背景色実験'}</div></div></div>
  <div class="metrics">不透明率 ${(m.opaque*100).toFixed(1)}% / 可視率 ${(m.visible*100).toFixed(1)}%<br>外周候補色率 ${(m.edgeShare*100).toFixed(1)}% / 内部 ${(m.insideShare*100).toFixed(1)}%<br><span class="${m.proposal==null?'warning':'good'}">${escape(m.reason)}</span></div>
 ${r.reverseDiagnostic?renderReverseDiagnostic(r.reverseDiagnostic,r.qid):''}
