@@ -36,7 +36,7 @@ export async function commitChanges(base,changes,message){
  const tree=[];
  for(const change of changes) {
   const path=prefix+change.path;
-  if(!/^logo-registry\\/(?:index\\.json|logos\\/[a-z0-9.-]+\\/(?:metadata\\.json|(?:horizontal|symbol)(?:_[0-9]+)?\\.(?:svg|png|webp)))$/.test(path)||change.path.split('/').some(x=>x==='..'||x==='.'))throw new Error('不正な保存先: '+path);
+  if(!/^logo-registry\/(?:index\.json|logos\/[a-z0-9.-]+\/(?:metadata\.json|(?:horizontal|symbol)(?:_[0-9]+)?\.(?:svg|png|webp)))$/.test(path)||change.path.split('/').some(x=>x==='..'||x==='.'))throw new Error('不正な保存先: '+path);
   const sha=change.content===null?null:(await api('/git/blobs','POST',{content:change.content,encoding:change.encoding||'utf-8'})).sha;
   tree.push({path,mode:'100644',type:'blob',sha});
  }
