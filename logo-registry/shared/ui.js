@@ -1,10 +1,160 @@
-document.body.innerHTML="<main><header><div><small>CHAPPY DEVKIT / PROTOTYPE</small><h1>Logo Registry</h1></div><span class=\"tag\">MOCK · 管理者（仮）</span></header><p>ブランドのロゴを探す・登録する・管理する。</p><nav id=\"nav\"><button data-tab=\"search\" aria-selected=\"true\">検索・一覧</button><button data-tab=\"register\">新規登録</button><button data-tab=\"manage\">管理・承認</button></nav>\n<section id=\"search\"><label>ブランド名 / QID / ドメイン<input id=\"query\" placeholder=\"FamilyMart / Q11247682\"></label><div id=\"results\"></div></section>\n<section id=\"register\" hidden><form id=\"form\" class=\"card\"><h2>ブランド登録</h2><label>ブランド名<input name=\"brand\" required></label><label>Wikidata QID<input name=\"qid\" pattern=\"Q[0-9]+\" placeholder=\"Q123\"></label><label>ドメイン<input name=\"domain\"></label><label>利用条件・権利情報（任意）<input name=\"rights\" placeholder=\"未確認でも登録可能\"></label><div id=\"newlogos\" class=\"logos\"></div><button class=\"primary\">登録申請を試す</button><p class=\"muted\">この画面内だけの仮登録です。</p></form></section>\n<section id=\"manage\" hidden><h2>管理・承認</h2><p>将来の投稿承認フローのプレビュー。権限は模擬表示です。</p><div id=\"queue\"></div></section><p id=\"notice\" role=\"status\"></p><footer class=\"muted\">UI検証専用。再読み込みで変更は消えます。認証・保存・公開APIは未実装。サンプル画像は説明用の簡易表現です。</footer></main>\n";
-
-const $=id=>document.getElementById(id), rows=[{brand:'FamilyMart',qid:'Q11247682',domain:'family.co.jp',rights:'未確認',status:'sample',logos:[null,null],sources:['','']}];let draft=[null,null],draftSources=['',''];
-function tab(id){for(const x of ['search','register','manage'])$(x).hidden=x!==id;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===id)));render()}
+import * as github from '../js/github.js';
+const product=document.documentElement.dataset.mode==='product';
+const base='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
+const types=['horizontal','symbol'],names=['横長ロゴ','シンボルロゴ'];
+const $=id=>document.getElementById(id);
+let rows=product?[]:[{id:'demo',brand:'FamilyMart',qid:'Q11247682',domain:'family.co.jp',folder:'demo',rights:'',logos:[],sample:true}];
+let editing=null,uploads=[null,null],sources=['',''],busy=false;
+document.body.innerHTML='<main><header><div><small>CHAPPY DEVKIT / LOGO REGISTRY</small><h1>Logo Registry</h1></div><span class="tag" id="mode"></span></header><p>ブランドのロゴを探す・登録する・管理する。</p><nav id="nav"><button data-tab="search" aria-selected="true">検索・一覧</button><button data-tab="register">新規登録</button><button data-tab="manage">管理・承認</button></nav><div class="card" id="auth"><strong>管理者モード</strong><p id="authText" class="muted"></p><div class="line" id="loginBox"><input id="token" type="password" autocomplete="off" placeholder="GitHub fine-grained PAT"><button id="login">認証</button></div><button id="logout" hidden>ログアウト</button></div><section id="search"><label>ブランド名 / ドメイン<input id="query" placeholder="FamilyMart / family.co.jp"></label><div id="results"></div></section><section id="register" hidden><form class="card" id="form"><h2 id="formTitle">ブランド登録</h2><label>ブランド名<input name="brand" required maxlength="150"></label><label>Wikidata QID（任意）<input name="qid" pattern="Q[0-9]+" placeholder="Q123"></label><label>ドメイン（任意）<input name="domain" placeholder="example.co.jp"></label><label>利用条件・権利情報（任意）<input name="rights"></label><div id="newlogos" class="logos"></div><div class="line"><button id="save" class="primary">保存する</button><button type="button" id="cancel" hidden>キャンセル</button></div><p id="help" class="muted"></p></form></section><section id="manage" hidden><h2>管理・承認</h2><p id="manageHelp"></p><div id="queue"></div></section><p id="notice" role="status" aria-live="polite"></p><footer id="footer" class="muted"></footer></main>';
+$('mode').textContent=product?'PRODUCT · 公開閲覧':'MOCK · 管理者（仮）';
+$('help').textContent=product?'保存するとGitHub mainに自動コミットされます。Pages反映は別途です。':'この画面内の仮保存です。再読み込みで消えます。';
+$('footer').textContent=product?'公開リポジトリの登録データは誰でも閲覧可能。トークンはメモリ内だけで保持します。':'UI検証専用。FamilyMartは説明用サンプルです。';
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+function notice(text){$('notice').textContent=text}
+function writable(){return !product||github.authenticated()}
+function authUI(){
+ $('authText').textContent=product?(writable()?'管理者認証済み':'閲覧は公開。登録・編集・削除は管理者トークンで認証してください。'):'モックでは認証不要です。';
+ $('loginBox').hidden=!product||writable();$('logout').hidden=!product||!writable();
+ $('manageHelp').textContent=writable()?'ブランドの編集・削除':'認証すると編集・削除できます。';
+ $('save').disabled=busy||!writable();
+}
+$('login').onclick=async()=>{try{$('login').disabled=true;await github.login($('token').value);$('token').value='';notice('認証に成功しました');await refresh()}catch(e){notice(e.message)}finally{$('login').disabled=false;authUI();render()}};
+$('logout').onclick=()=>{github.logout();authUI();render();notice('ログアウトしました')};
+function tab(id){for(const n of ['search','register','manage'])$(n).hidden=n!==id;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===id)));render()}
 $('nav').onclick=e=>{if(e.target.dataset.tab)tab(e.target.dataset.tab)};
-function el(tag,txt,cls){const n=document.createElement(tag);if(txt)n.textContent=txt;if(cls)n.className=cls;return n}
-function logoGrid(root,arr,sources,sample=false){root.replaceChildren();['横長ロゴ','シンボルロゴ'].forEach((title,i)=>{const box=el('div'),p=el('div','','preview'),meta=el('p','未選択','muted'),file=el('input');box.append(el('strong',title),p);function show(){p.replaceChildren();if(arr[i]){const im=el('img');im.alt=title;im.onload=()=>{meta.textContent=im.naturalWidth+' × '+im.naturalHeight+' px / 比率 '+(im.naturalWidth/im.naturalHeight).toFixed(2)};im.src=arr[i]}else{p.append(el('span',sample?(i?'FM':'FamilyMart'):'画像なし',sample?'placeholder':'muted'));meta.textContent=sample?'説明用サンプル':'未選択'}}show();file.type='file';file.accept='.svg,.png,.webp,image/svg+xml,image/png,image/webp';file.setAttribute('aria-label',title+'を選択');file.onchange=()=>{const f=file.files[0];if(!f)return;if(!['image/svg+xml','image/png','image/webp'].includes(f.type)||f.size>5000000){$('notice').textContent='SVG / PNG / WebP（5MB以下）を選択してください';return}const reader=new FileReader();reader.onload=()=>{arr[i]=reader.result;show();$('notice').textContent='プレビューのみ更新しました'};reader.readAsDataURL(f)};const up=el('div','','upload');up.append(el('small','アップロード · SVG / PNG / WebP'),file);box.append(meta,up);const label=el('label','出典URL（任意）'),source=el('input'),link=el('a','出典を開く');source.type='url';source.placeholder='https://...';source.value=sources[i];source.setAttribute('aria-label',title+'の出典URL');link.target='_blank';link.rel='noopener noreferrer';link.style.color='#80c9ff';function sync(){sources[i]=source.value.trim();let valid=false;try{const u=new URL(sources[i]);valid=['https:','http:'].includes(u.protocol);if(valid)link.href=u.href}catch{}source.setCustomValidity(sources[i]&&!valid?'HTTPまたはHTTPSのURLを入力してください':'');link.hidden=!valid;if(!valid)link.removeAttribute('href')}source.oninput=sync;sync();label.append(source);box.append(label,link);root.append(box)})}
-function card(r,manage){const c=el('article','','card');c.append(el('h2',r.brand),el('p',[r.qid,r.domain].filter(Boolean).join(' · ')),el('small','状態：'+({sample:'サンプル',pending:'承認待ち',approved:'承認済み（仮）'}[r.status])));const g=el('div','','logos');c.append(g);logoGrid(g,r.logos,r.sources,r.status==='sample');c.append(el('p','利用条件：'+(r.rights.trim()||'未確認'),'muted'));if(manage){for(const [label,fn] of [['承認',()=>r.status='approved'],['削除',()=>{if(confirm('仮データを削除しますか？'))rows.splice(rows.indexOf(r),1)}]]){const b=el('button',label);b.onclick=()=>{fn();render()};c.append(b)}}else{const b=el('button','配信URL（案）をコピー');b.onclick=async()=>{const url='https://example.invalid/logos/'+encodeURIComponent(r.qid||r.brand)+'/horizontal.svg';try{await navigator.clipboard.writeText(url);$('notice').textContent='仮URLをコピーしました（配信未実装）'}catch{$('notice').textContent=url}};c.append(b)}return c}
-function render(){const q=$('query').value.toLowerCase();const found=rows.filter(r=>r.status!=='pending'&&[r.brand,r.qid,r.domain].join(' ').toLowerCase().includes(q));$('results').replaceChildren(...(found.length?found.map(r=>card(r,false)):[el('p','該当なし')]));$('queue').replaceChildren(...rows.map(r=>card(r,true)))}
-$('query').oninput=render;logoGrid($('newlogos'),draft,draftSources);$('form').onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));rows.push({...data,status:'pending',logos:draft,sources:draftSources});draft=[null,null];draftSources=['',''];e.target.reset();logoGrid($('newlogos'),draft,draftSources);tab('manage');$('notice').textContent='仮の登録申請を追加しました'};render();
+function fileURL(r,item){return base+'logos/'+encodeURIComponent(r.folder)+'/'+encodeURIComponent(item.file)}
+function sourceOK(s){if(!s)return true;try{return ['https:','http:'].includes(new URL(s).protocol)}catch{return false}}
+function grid(root,images,links,edit=false,sample=false){
+ root.replaceChildren();
+ types.forEach((t,i)=>{
+  const box=el('div'),p=el('div',undefined,'preview'),info=el('p','未選択','muted');
+  box.append(el('strong',names[i]),p);
+  const show=()=>{p.replaceChildren();if(images[i]){const image=el('img');image.alt=names[i];image.onload=()=>info.textContent=image.naturalWidth+' × '+image.naturalHeight+' px / 比率 '+(image.naturalWidth/image.naturalHeight).toFixed(2);image.onerror=()=>info.textContent='読み込み失敗';image.src=images[i];p.append(image)}else{p.append(el('span',sample?(i?'FM':'FamilyMart'):'画像なし',sample?'placeholder':'muted'));info.textContent=sample?'説明用サンプル':'未選択'}};
+  show();box.append(info);
+  if(edit){
+   const up=el('div',undefined,'upload'),input=el('input');input.type='file';input.accept='.svg,.png,.webp,image/svg+xml,image/png,image/webp';input.setAttribute('aria-label',names[i]+'を選択');
+   input.onchange=async()=>{try{const f=input.files[0];if(!f)return;const data=await prepareFile(f);uploads[i]=data;images[i]=data.preview;show();notice('プレビューを更新しました。保存時に反映します')}catch(e){notice(e.message);input.value=''}};
+   up.append(el('small','アップロード · SVG / PNG / WebP（5MB以下）'),input);
+   const clear=el('button','画像を削除');clear.type='button';clear.onclick=()=>{uploads[i]={remove:true};images[i]=null;show()};
+   box.append(up,clear);
+  }
+  const label=el('label','出典URL（任意）'),input=el('input'),a=el('a','出典を開く');
+  input.type='url';input.value=links[i]||'';input.placeholder='https://...';input.disabled=!edit;
+  a.target='_blank';a.rel='noopener noreferrer';a.style.color='#80c9ff';
+  const sync=()=>{if(edit)sources[i]=input.value.trim();const val=input.value.trim();const ok=!!val&&sourceOK(val);a.hidden=!ok;if(ok)a.href=val;else a.removeAttribute('href');if(edit)input.setCustomValidity(sourceOK(val)?'':'HTTP/HTTPSのURLを入力してください')};
+  input.oninput=sync;sync();label.append(input);box.append(label,a);root.append(box);
+ });
+}
+function card(r,manage){
+ const c=el('article',undefined,'card');c.append(el('h2',r.brand),el('p',[r.qid,r.domain].filter(Boolean).join(' · ')));
+ const g=el('div',undefined,'logos');c.append(g);
+ grid(g,types.map(t=>{const item=r.logos.find(l=>l.type===t);return item?fileURL(r,item):null}),types.map(t=>r.logos.find(l=>l.type===t)?.source||''),false,r.sample);
+ c.append(el('p','利用条件：'+(r.rights||'未確認'),'muted'));
+ if(manage&&writable()&&!r.sample){
+  const e=el('button','編集'),d=el('button','削除');e.onclick=()=>edit(r);d.onclick=()=>remove(r);c.append(e,d);
+ }else if(!manage&&!r.sample){for(const item of r.logos){const b=el('button',(item.type==='horizontal'?'横長':'シンボル')+' URLをコピー');b.onclick=async()=>{const url=fileURL(r,item);try{await navigator.clipboard.writeText(url);notice('URLをコピーしました')}catch{notice(url)}};c.append(b)}}
+ return c;
+}
+function render(){
+ const q=$('query').value.toLocaleLowerCase().trim();
+ const found=rows.filter(r=>(r.brand+' '+(r.domain||'')).toLocaleLowerCase().includes(q));
+ $('results').replaceChildren(...(found.length?found.map(r=>card(r,false)):[el('p','該当なし')]));
+ $('queue').replaceChildren(...rows.filter(r=>!r.sample).map(r=>card(r,true)));authUI();
+}
+$('query').oninput=render;
+function reset(){
+ editing=null;uploads=[null,null];sources=['',''];$('form').reset();$('formTitle').textContent='ブランド登録';$('form').elements.domain.readOnly=false;$('cancel').hidden=true;grid($('newlogos'),[null,null],sources,true);
+}
+$('cancel').onclick=()=>{reset();tab('search')};
+function edit(r){
+ editing=r;uploads=[null,null];sources=types.map(t=>r.logos.find(l=>l.type===t)?.source||'');
+ for(const key of ['brand','qid','domain','rights'])$('form').elements[key].value=r[key]||'';
+ $('form').elements.domain.readOnly=true;$('formTitle').textContent='ブランド編集';$('cancel').hidden=false;
+ grid($('newlogos'),types.map(t=>{const item=r.logos.find(l=>l.type===t);return item?fileURL(r,item):null}),sources,true);
+ tab('register');notice('ドメイン変更はフォルダ移動が必要なため、現在は削除して再登録してください。');
+}
+function domainOf(input){
+ const s=input.trim().toLowerCase();
+ if(s&&!(s.length<=253&&/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(s)))throw new Error('ドメインは example.co.jp 形式にしてください');
+ return s;
+}
+function validateSVG(text){
+ if(/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))throw new Error('外部定義付きのSVGには対応していません');
+ const xml=new DOMParser().parseFromString(text,'image/svg+xml');
+ if(xml.querySelector('parsererror'))throw new Error('SVGの形式が不正です');
+ const tags=new Set(['svg','g','path','rect','circle','ellipse','polygon','polyline','line','text','tspan','defs','clipPath','mask','linearGradient','radialGradient','stop','title','desc','use']);
+ const attrs=/^(xmlns|viewBox|width|height|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|d|points|fill|fill-rule|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|stroke-opacity|fill-opacity|opacity|transform|preserveAspectRatio|id|offset|stop-color|stop-opacity|gradientUnits|gradientTransform|clip-path|mask|font-size|font-family|font-weight|text-anchor|href|version)$/;
+ function check(e){if(e.namespaceURI!=='http://www.w3.org/2000/svg'||!tags.has(e.localName))throw new Error('SVGの要素が許可されていません: '+e.localName);
+  for(const a of e.attributes){if(!attrs.test(a.name)||/javascript:|data:|https?:|url\s*\(\s*(?!#)/i.test(a.value)||(a.name==='href'&&!/^#[a-zA-Z0-9_-]+$/.test(a.value)))throw new Error('SVGの属性が許可されていません')}
+  for(const child of e.children)check(child);
+ }check(xml.documentElement);
+ return new XMLSerializer().serializeToString(xml.documentElement);
+}
+async function prepareFile(file){
+ if(file.size>5000000)throw new Error('画像は5MB以下にしてください');
+ const ext=file.name.split('.').pop().toLowerCase();if(!['svg','png','webp'].includes(ext))throw new Error('SVG / PNG / WebPのみ対応です');
+ const bytes=new Uint8Array(await file.arrayBuffer());let content,encoding;
+ if(ext==='svg'){content=validateSVG(new TextDecoder('utf-8',{fatal:true}).decode(bytes));encoding='utf-8'}
+ else{const ok=ext==='png'?[137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n):bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP';if(!ok)throw new Error('画像形式が拡張子と一致しません');
+  let binary='';for(let k=0;k<bytes.length;k+=8192)binary+=String.fromCharCode(...bytes.subarray(k,k+8192));content=btoa(binary);encoding='base64';
+ }
+ const blob=new Blob([ext==='svg'?content:bytes],{type:ext==='svg'?'image/svg+xml':'image/'+ext});
+ const preview=URL.createObjectURL(blob);const dims=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve([im.naturalWidth,im.naturalHeight]);im.onerror=()=>reject(new Error('画像を開けません'));im.src=preview});
+ if(!dims[0]||!dims[1])throw new Error('画像寸法が不正です');
+ return {ext,content,encoding,preview,width:dims[0],height:dims[1]};
+}
+function changesFor(r,old){
+ const changes=[];r.logos=[];
+ for(let i=0;i<2;i++){
+  const prev=old?.logos.find(x=>x.type===types[i]),upload=uploads[i];
+  if(upload?.remove){if(prev)changes.push({path:'logos/'+r.folder+'/'+prev.file,content:null});continue}
+  if(upload?.content!==undefined){
+   const file=types[i]+'.'+upload.ext;
+   if(prev?.file&&prev.file!==file)changes.push({path:'logos/'+r.folder+'/'+prev.file,content:null});
+   changes.push({path:'logos/'+r.folder+'/'+file,content:upload.content,encoding:upload.encoding});
+   r.logos.push({type:types[i],file,source:sources[i],width:upload.width,height:upload.height,ratio:Number((upload.width/upload.height).toFixed(4))});
+  }else if(prev)r.logos.push({...prev,source:sources[i]});
+ }
+ changes.push({path:'logos/'+r.folder+'/metadata.json',content:JSON.stringify(r,null,2)+'\n'});
+ return changes;
+}
+async function refresh(){
+ if(product){try{const response=await fetch(base+'index.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data.brands))throw new Error('JSON形式');rows=data.brands}catch(e){rows=[];notice('一覧の取得に失敗：'+e.message)}}render();
+}
+$('form').onsubmit=async e=>{
+ e.preventDefault();if(busy||!writable())return;
+ try{
+  const form=Object.fromEntries(new FormData($('form')));form.brand=form.brand.trim();if(!form.brand)throw new Error('ブランド名は必須です');
+  const domain=domainOf(form.domain),id=editing?.id||crypto.randomUUID(),folder=editing?.folder||(domain||'no-domain-'+id);
+  if(rows.some(r=>r.id!==id&&r.folder===folder))throw new Error('同じドメインが登録済みです');
+  if(sources.some(s=>!sourceOK(s)))throw new Error('出典URLが不正です');
+  const r={id,folder,brand:form.brand,domain,qid:form.qid.trim(),rights:form.rights.trim(),createdAt:editing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString(),logos:[]};
+  const changes=changesFor(r,editing);busy=true;authUI();
+  if(product){
+   const snapshot=await github.snapshot(),index=await github.readIndex();
+   if(index.brands.some(x=>x.id!==id&&x.folder===folder))throw new Error('最新のmainに同じドメインが存在します');
+   if(editing&&!index.brands.some(x=>x.id===id))throw new Error('対象が削除されています');
+   index.brands=index.brands.filter(x=>x.id!==id).concat(r);
+   changes.push({path:'index.json',content:JSON.stringify(index,null,2)+'\n'});
+   const sha=await github.commitChanges(snapshot,changes,(editing?'Update':'Add')+' logo: '+folder);
+   rows=index.brands;notice('保存成功：'+sha.slice(0,8)+'。Pagesへの反映は別途です。');
+  }else{rows=rows.filter(x=>x.id!==id).concat(r);notice('モックへ仮保存しました')}
+  reset();tab('search');
+ }catch(e){notice('保存失敗：'+e.message)}finally{busy=false;render()}
+};
+async function remove(r){
+ if(busy||!writable()||!confirm('「'+r.brand+'」を削除しますか？ 画像も削除します。'))return;
+ busy=true;authUI();
+ try{
+  if(product){
+   const snapshot=await github.snapshot(),index=await github.readIndex();
+   const current=index.brands.find(x=>x.id===r.id);if(!current)throw new Error('対象が見つかりません');
+   const changes=current.logos.map(x=>({path:'logos/'+current.folder+'/'+x.file,content:null}));
+   changes.push({path:'logos/'+current.folder+'/metadata.json',content:null});
+   index.brands=index.brands.filter(x=>x.id!==r.id);
+   changes.push({path:'index.json',content:JSON.stringify(index,null,2)+'\n'});
+   const sha=await github.commitChanges(snapshot,changes,'Delete logo: '+r.folder);rows=index.brands;notice('削除成功：'+sha.slice(0,8));
+  }else{rows=rows.filter(x=>x.id!==r.id);notice('モックから削除しました')}
+ }catch(e){notice('削除失敗：'+e.message)}finally{busy=false;render()}
+}
+reset();authUI();refresh();
