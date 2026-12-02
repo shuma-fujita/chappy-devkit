@@ -144,9 +144,10 @@ $('form').onsubmit=async e=>{
   }else{
    for(let i=0;i<2;i++){
     const previous=editing?.logos.find(x=>x.type===types[i]);
+    const priorURL=previous?imageURL(editing,previous):null;
     if(previous)mockAssets.delete(folder+'/'+previous.file);
     if(uploads[i]?.content!==undefined)mockAssets.set(folder+'/'+types[i]+'.'+uploads[i].ext,uploads[i].preview);
-    else if(previous&&!uploads[i]?.remove){const old=imageURL(editing,previous);mockAssets.set(folder+'/'+previous.file,old)}
+    else if(previous&&!uploads[i]?.remove)mockAssets.set(folder+'/'+previous.file,priorURL);
    }
    rows=rows.filter(x=>x.id!==id).concat(r);notice('モックへ仮保存しました')
   }
