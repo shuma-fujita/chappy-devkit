@@ -6,12 +6,12 @@ const $=id=>document.getElementById(id);
 let rows=product?[]:[{id:'demo',brand:'FamilyMart',qid:'Q11247682',domain:'family.co.jp',folder:'demo',rights:'',logos:[],sample:true}];
 let editing=null,uploads=[null,null],sources=['',''],busy=false;
 const mockAssets=new Map();
-document.body.innerHTML='<main><header><div><small>CHAPPY DEVKIT / LOGO REGISTRY</small><h1>Logo Registry</h1></div><span class="tag" id="mode"></span></header><p>ブランドのロゴを探す・登録する・管理する。</p><nav id="nav"><button data-tab="search" aria-selected="true">検索・一覧</button><button data-tab="register">新規登録</button><button data-tab="manage">管理・承認</button></nav><div class="card" id="auth"><strong>管理者モード</strong><p id="authText" class="muted"></p><div class="line" id="loginBox"><input id="token" type="password" autocomplete="off" placeholder="GitHub fine-grained PAT"><button id="login">認証</button></div><button id="logout" hidden>ログアウト</button></div><section id="search"><label>ブランド名 / ドメイン<input id="query" placeholder="FamilyMart / family.co.jp"></label><div id="results"></div></section><section id="register" hidden><form class="card" id="form"><h2 id="formTitle">ブランド登録</h2><label>ブランド名<input name="brand" required maxlength="150"></label><label>Wikidata QID（任意）<input name="qid" pattern="Q[0-9]+" placeholder="Q123"></label><label>ドメイン（任意）<input name="domain" placeholder="example.co.jp"></label><label>利用条件・権利情報（任意）<input name="rights"></label><div id="newlogos" class="logos"></div><div class="line"><button id="save" class="primary">保存する</button><button type="button" id="cancel" hidden>キャンセル</button></div><p id="help" class="muted"></p></form></section><section id="manage" hidden><h2>管理・承認</h2><p id="manageHelp"></p><div id="queue"></div></section><p id="notice" role="status" aria-live="polite"></p><footer id="footer" class="muted"></footer></main>';
+document.body.innerHTML='<main><header><div><small>CHAPPY DEVKIT / LOGO REGISTRY</small><h1>Logo Registry</h1></div><span class="tag" id="mode"></span></header><p>ブランドのロゴを探す・登録する・管理する。</p><nav id="nav"><button data-tab="search" aria-selected="true">検索・一覧</button><button data-tab="register">新規登録</button><button data-tab="manage">管理・承認</button></nav><div class="card" id="auth"><strong>管理者モード</strong><p id="authText" class="muted"></p><div class="line" id="loginBox"><input id="token" type="password" autocomplete="off" placeholder="GitHub fine-grained PAT"><button id="login">認証</button></div><button id="logout" hidden>ログアウト</button></div><section id="search"><label>ブランド名 / ドメイン<input id="query" placeholder="FamilyMart / family.co.jp"></label><div id="results"></div></section><section id="register" hidden><form class="card" id="form"><h2 id="formTitle">ブランド登録</h2><label>ブランド名<input name="brand" required maxlength="150"></label><label>Wikidata QID（任意）<input name="qid" pattern="Q[0-9]+" placeholder="Q123"></label><label>ドメイン（任意）<input name="domain" placeholder="example.co.jp"></label><label>利用条件・権利情報（任意）<input name="rights"></label><div id="newlogos" class="logos"></div><div class="line"><button id="save" class="primary">保存する</button><button type="button" id="cancel" hidden>キャンセル</button></div><p id="saveStatus" role="status" aria-live="polite"></p><p id="help" class="muted"></p></form></section><section id="manage" hidden><h2>管理・承認</h2><p id="manageHelp"></p><div id="queue"></div></section><p id="notice" role="status" aria-live="polite"></p><footer id="footer" class="muted"></footer></main>';
 $('mode').textContent=product?'PRODUCT · 公開閲覧':'MOCK · 管理者（仮）';
 $('help').textContent=product?'保存するとGitHub mainに自動コミットされます。Pages反映は別途です。':'この画面内の仮保存です。再読み込みで消えます。';
 $('footer').textContent=product?'公開リポジトリの登録データは誰でも閲覧可能。トークンはメモリ内だけで保持します。':'UI検証専用。FamilyMartは説明用サンプルです。';
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
-function notice(text){$('notice').textContent=text}
+function notice(text){$('notice').textContent=text; if($('register')&&!$('register').hidden)$('saveStatus').textContent=text}
 function writable(){return !product||github.authenticated()}
 function authUI(){
  $('authText').textContent=product?(writable()?'管理者認証済み':'閲覧は公開。登録・編集・削除は管理者トークンで認証してください。'):'モックでは認証不要です。';
@@ -129,6 +129,16 @@ function changesFor(r,old){
 async function refresh(){
  if(product){try{const response=await fetch(base+'index.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data.brands))throw new Error('JSON形式');rows=data.brands}catch(e){rows=[];notice('一覧の取得に失敗：'+e.message)}}render();
 }
+$('form').addEventListener('invalid',e=>{
+ const field=e.target;
+ const name=field.closest('label')?.firstChild?.textContent?.trim()||field.getAttribute('aria-label')||'入力項目';
+ notice('保存できません：'+name+' — '+field.validationMessage);
+ $('saveStatus').scrollIntoView({block:'nearest'});
+},true);
+$('save').addEventListener('click',()=>{
+ if(!writable()){notice('管理者認証が必要です');return}
+ if(!busy){notice('入力内容を確認しています…');}
+});
 $('form').onsubmit=async e=>{
  e.preventDefault();if(busy||!writable())return;
  try{
@@ -137,7 +147,7 @@ $('form').onsubmit=async e=>{
   if(rows.some(r=>r.id!==id&&r.folder===folder))throw new Error('同じドメインが登録済みです');
   if(sources.some(s=>!sourceOK(s)))throw new Error('出典URLが不正です');
   const r={id,folder,brand:form.brand,domain,qid:form.qid.trim(),rights:form.rights.trim(),createdAt:editing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString(),logos:[]};
-  const changes=changesFor(r,editing);busy=true;authUI();
+  const changes=changesFor(r,editing);busy=true;authUI();notice('GitHubに保存しています…');
   if(product){
    const snapshot=await github.snapshot(),index=await github.readIndex();
    if(index.brands.some(x=>x.id!==id&&x.folder===folder))throw new Error('最新のmainに同じドメインが存在します');
