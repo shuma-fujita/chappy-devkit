@@ -34,7 +34,8 @@ function grid(root,images,links,edit=false,sample=false){
   const show=()=>{p.replaceChildren();if(images[i]){const image=el('img');image.alt=names[i];image.onload=()=>info.textContent=image.naturalWidth+' × '+image.naturalHeight+' px / 比率 '+(image.naturalWidth/image.naturalHeight).toFixed(2);image.onerror=()=>info.textContent='読み込み失敗';image.src=images[i];p.append(image)}else{p.append(el('span',sample?(i?'FM':'FamilyMart'):'画像なし',sample?'placeholder':'muted'));info.textContent=sample?'説明用サンプル':'未選択'}};
   show();box.append(info);
   if(edit){
-   const up=el('div',undefined,'upload'),input=el('input');input.type='file';input.accept='.svg,.png,.webp,image/svg+xml,image/png,image/webp';input.setAttribute('aria-label',names[i]+'を選択');
+   const up=el('div',undefined,'upload'),input=el('input');input.type='file';// Do not filter the iOS Files picker: validate the chosen file ourselves.
+   input.removeAttribute('accept');input.setAttribute('aria-label',names[i]+'を選択');
    input.onchange=async()=>{try{const f=input.files[0];if(!f)return;const data=await prepareFile(f);uploads[i]=data;images[i]=data.preview;show();notice('プレビューを更新しました。保存時に反映します')}catch(e){notice(e.message);input.value=''}};
    up.append(el('small','アップロード · SVG / PNG / WebP（5MB以下）'),input);
    const clear=el('button','画像を削除');clear.type='button';clear.onclick=()=>{uploads[i]={remove:true};images[i]=null;show()};
@@ -84,13 +85,18 @@ function validateSVG(text){
  if(/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))throw new Error('外部定義付きのSVGには対応していません');
  const xml=new DOMParser().parseFromString(text,'image/svg+xml');
  if(xml.querySelector('parsererror'))throw new Error('SVGの形式が不正です');
- const tags=new Set(['svg','g','path','rect','circle','ellipse','polygon','polyline','line','text','tspan','defs','clipPath','mask','linearGradient','radialGradient','stop','title','desc','use']);
- const attrs=/^(xmlns|viewBox|width|height|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|d|points|fill|fill-rule|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|stroke-opacity|fill-opacity|opacity|transform|preserveAspectRatio|id|offset|stop-color|stop-opacity|gradientUnits|gradientTransform|clip-path|mask|font-size|font-family|font-weight|text-anchor|href|version)$/;
- function check(e){if(e.namespaceURI!=='http://www.w3.org/2000/svg'||!tags.has(e.localName))throw new Error('SVGの要素が許可されていません: '+e.localName);
-  for(const a of e.attributes){if(!attrs.test(a.name)||/javascript:|data:|https?:|url\s*\(\s*(?!#)/i.test(a.value)||(a.name==='href'&&!/^#[a-zA-Z0-9_-]+$/.test(a.value)))throw new Error('SVGの属性が許可されていません')}
+ const tags=new Set(['style','svg','g','path','rect','circle','ellipse','polygon','polyline','line','text','tspan','defs','clipPath','mask','linearGradient','radialGradient','stop','title','desc','use']);
+ const attrs=/^(xmlns|viewBox|width|height|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|d|points|fill|fill-rule|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|stroke-opacity|fill-opacity|opacity|transform|preserveAspectRatio|id|offset|stop-color|stop-opacity|gradientUnits|gradientTransform|clip-path|mask|font-size|font-family|font-weight|text-anchor|href|version|class)$/;
+ function check(e){
+  if(e.localName==='style'){
+   if(e.attributes.length||e.children.length||!/^\\s*(?:\\.[a-zA-Z_][\\w-]*\\s*\\{\\s*(?:fill|stroke)\\s*:\\s*#[0-9a-fA-F]{3,8}\\s*;?\\s*\\}\\s*)+$/.test(e.textContent))throw new Error('SVGのCSS指定が許可されていません');
+   return;
+  }
+  if(e.namespaceURI!=='http://www.w3.org/2000/svg'||!tags.has(e.localName))throw new Error('SVGの要素が許可されていません: '+e.localName);
+  for(const a of e.attributes){if((a.name==='class'&&!/^[a-zA-Z_][\\w-]*(?:\\s+[a-zA-Z_][\\w-]*)*$/.test(a.value))||!attrs.test(a.name)||/javascript:|data:|https?:|url\s*\(\s*(?!#)/i.test(a.value)||(a.name==='href'&&!/^#[a-zA-Z0-9_-]+$/.test(a.value)))throw new Error('SVGの属性が許可されていません')}
   for(const child of e.children)check(child);
  }check(xml.documentElement);
- return new XMLSerializer().serializeToString(xml.documentElement);
+ return text;
 }
 async function prepareFile(file){
  if(file.size>5000000)throw new Error('画像は5MB以下にしてください');
