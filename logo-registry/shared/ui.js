@@ -5,6 +5,7 @@ const types=['horizontal','symbol'],names=['横長ロゴ','シンボルロゴ'];
 const $=id=>document.getElementById(id);
 let rows=product?[]:[{id:'demo',brand:'FamilyMart',qid:'Q11247682',domain:'family.co.jp',folder:'demo',rights:'',logos:[],sample:true}];
 let editing=null,uploads=[null,null],sources=['',''],busy=false;
+const mockAssets=new Map();
 document.body.innerHTML='<main><header><div><small>CHAPPY DEVKIT / LOGO REGISTRY</small><h1>Logo Registry</h1></div><span class="tag" id="mode"></span></header><p>ブランドのロゴを探す・登録する・管理する。</p><nav id="nav"><button data-tab="search" aria-selected="true">検索・一覧</button><button data-tab="register">新規登録</button><button data-tab="manage">管理・承認</button></nav><div class="card" id="auth"><strong>管理者モード</strong><p id="authText" class="muted"></p><div class="line" id="loginBox"><input id="token" type="password" autocomplete="off" placeholder="GitHub fine-grained PAT"><button id="login">認証</button></div><button id="logout" hidden>ログアウト</button></div><section id="search"><label>ブランド名 / ドメイン<input id="query" placeholder="FamilyMart / family.co.jp"></label><div id="results"></div></section><section id="register" hidden><form class="card" id="form"><h2 id="formTitle">ブランド登録</h2><label>ブランド名<input name="brand" required maxlength="150"></label><label>Wikidata QID（任意）<input name="qid" pattern="Q[0-9]+" placeholder="Q123"></label><label>ドメイン（任意）<input name="domain" placeholder="example.co.jp"></label><label>利用条件・権利情報（任意）<input name="rights"></label><div id="newlogos" class="logos"></div><div class="line"><button id="save" class="primary">保存する</button><button type="button" id="cancel" hidden>キャンセル</button></div><p id="help" class="muted"></p></form></section><section id="manage" hidden><h2>管理・承認</h2><p id="manageHelp"></p><div id="queue"></div></section><p id="notice" role="status" aria-live="polite"></p><footer id="footer" class="muted"></footer></main>';
 $('mode').textContent=product?'PRODUCT · 公開閲覧':'MOCK · 管理者（仮）';
 $('help').textContent=product?'保存するとGitHub mainに自動コミットされます。Pages反映は別途です。':'この画面内の仮保存です。再読み込みで消えます。';
@@ -23,6 +24,7 @@ $('logout').onclick=()=>{github.logout();authUI();render();notice('ログアウ�
 function tab(id){for(const n of ['search','register','manage'])$(n).hidden=n!==id;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===id)));render()}
 $('nav').onclick=e=>{if(e.target.dataset.tab)tab(e.target.dataset.tab)};
 function fileURL(r,item){return base+'logos/'+encodeURIComponent(r.folder)+'/'+encodeURIComponent(item.file)}
+function imageURL(r,item){return !product&&mockAssets.has(r.folder+'/'+item.file)?mockAssets.get(r.folder+'/'+item.file):fileURL(r,item)}
 function sourceOK(s){if(!s)return true;try{return ['https:','http:'].includes(new URL(s).protocol)}catch{return false}}
 function grid(root,images,links,edit=false,sample=false){
  root.replaceChildren();
@@ -48,7 +50,7 @@ function grid(root,images,links,edit=false,sample=false){
 function card(r,manage){
  const c=el('article',undefined,'card');c.append(el('h2',r.brand),el('p',[r.qid,r.domain].filter(Boolean).join(' · ')));
  const g=el('div',undefined,'logos');c.append(g);
- grid(g,types.map(t=>{const item=r.logos.find(l=>l.type===t);return item?fileURL(r,item):null}),types.map(t=>r.logos.find(l=>l.type===t)?.source||''),false,r.sample);
+ grid(g,types.map(t=>{const item=r.logos.find(l=>l.type===t);return item?imageURL(r,item):null}),types.map(t=>r.logos.find(l=>l.type===t)?.source||''),false,r.sample);
  c.append(el('p','利用条件：'+(r.rights||'未確認'),'muted'));
  if(manage&&writable()&&!r.sample){
   const e=el('button','編集'),d=el('button','削除');e.onclick=()=>edit(r);d.onclick=()=>remove(r);c.append(e,d);
@@ -70,7 +72,7 @@ function edit(r){
  editing=r;uploads=[null,null];sources=types.map(t=>r.logos.find(l=>l.type===t)?.source||'');
  for(const key of ['brand','qid','domain','rights'])$('form').elements[key].value=r[key]||'';
  $('form').elements.domain.readOnly=true;$('formTitle').textContent='ブランド編集';$('cancel').hidden=false;
- grid($('newlogos'),types.map(t=>{const item=r.logos.find(l=>l.type===t);return item?fileURL(r,item):null}),sources,true);
+ grid($('newlogos'),types.map(t=>{const item=r.logos.find(l=>l.type===t);return item?imageURL(r,item):null}),sources,true);
  tab('register');notice('ドメイン変更はフォルダ移動が必要なため、現在は削除して再登録してください。');
 }
 function domainOf(input){
@@ -134,11 +136,20 @@ $('form').onsubmit=async e=>{
    const snapshot=await github.snapshot(),index=await github.readIndex();
    if(index.brands.some(x=>x.id!==id&&x.folder===folder))throw new Error('最新のmainに同じドメインが存在します');
    if(editing&&!index.brands.some(x=>x.id===id))throw new Error('対象が削除されています');
+   if(editing&&index.brands.find(x=>x.id===id).updatedAt!==editing.updatedAt)throw new Error('別の操作で更新されています。再読み込みしてください');
    index.brands=index.brands.filter(x=>x.id!==id).concat(r);
    changes.push({path:'index.json',content:JSON.stringify(index,null,2)+'\n'});
    const sha=await github.commitChanges(snapshot,changes,(editing?'Update':'Add')+' logo: '+folder);
    rows=index.brands;notice('保存成功：'+sha.slice(0,8)+'。Pagesへの反映は別途です。');
-  }else{rows=rows.filter(x=>x.id!==id).concat(r);notice('モックへ仮保存しました')}
+  }else{
+   for(let i=0;i<2;i++){
+    const previous=editing?.logos.find(x=>x.type===types[i]);
+    if(previous)mockAssets.delete(folder+'/'+previous.file);
+    if(uploads[i]?.content!==undefined)mockAssets.set(folder+'/'+types[i]+'.'+uploads[i].ext,uploads[i].preview);
+    else if(previous&&!uploads[i]?.remove){const old=imageURL(editing,previous);mockAssets.set(folder+'/'+previous.file,old)}
+   }
+   rows=rows.filter(x=>x.id!==id).concat(r);notice('モックへ仮保存しました')
+  }
   reset();tab('search');
  }catch(e){notice('保存失敗：'+e.message)}finally{busy=false;render()}
 };
@@ -149,6 +160,7 @@ async function remove(r){
   if(product){
    const snapshot=await github.snapshot(),index=await github.readIndex();
    const current=index.brands.find(x=>x.id===r.id);if(!current)throw new Error('対象が見つかりません');
+   if(current.updatedAt!==r.updatedAt)throw new Error('別の操作で更新されています。再読み込みしてください');
    const changes=current.logos.map(x=>({path:'logos/'+current.folder+'/'+x.file,content:null}));
    changes.push({path:'logos/'+current.folder+'/metadata.json',content:null});
    index.brands=index.brands.filter(x=>x.id!==r.id);
