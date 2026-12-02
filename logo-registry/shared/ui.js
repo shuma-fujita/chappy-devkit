@@ -93,7 +93,7 @@ function validateSVG(text){
    return;
   }
   if(e.namespaceURI!=='http://www.w3.org/2000/svg'||!tags.has(e.localName))throw new Error('SVGの要素が許可されていません: '+e.localName);
-  for(const a of e.attributes){if((a.name==='class'&&!/^[a-zA-Z_][\w-]*(?:\s+[a-zA-Z_][\w-]*)*$/.test(a.value))||!attrs.test(a.name)||/javascript:|data:|https?:|url\s*\(\s*(?!#)/i.test(a.value)||(a.name==='href'&&!/^#[a-zA-Z0-9_-]+$/.test(a.value)))throw new Error('SVGの属性が許可されていません')}
+  for(const a of e.attributes){if(a.name==='xmlns'&&a.value==='http://www.w3.org/2000/svg')continue;if((a.name==='class'&&!/^[a-zA-Z_][\w-]*(?:\s+[a-zA-Z_][\w-]*)*$/.test(a.value))||!attrs.test(a.name)||/javascript:|data:|https?:|url\s*\(\s*(?!#)/i.test(a.value)||(a.name==='href'&&!/^#[a-zA-Z0-9_-]+$/.test(a.value)))throw new Error('SVGの属性が許可されていません')}
   for(const child of e.children)check(child);
  }check(xml.documentElement);
  return text;
