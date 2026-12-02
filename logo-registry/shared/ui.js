@@ -18,6 +18,7 @@ function authUI(){
  $('loginBox').hidden=!product||writable();$('logout').hidden=!product||!writable();
  $('manageHelp').textContent=writable()?'ブランドの編集・削除':'認証すると編集・削除できます。';
  $('save').disabled=busy||!writable();
+ $('save').textContent=busy?'保存中…':!writable()?'管理者認証が必要':'保存する';
 }
 $('login').onclick=async()=>{try{$('login').disabled=true;await github.login($('token').value);$('token').value='';notice('認証に成功しました');await refresh()}catch(e){notice(e.message)}finally{$('login').disabled=false;authUI();render()}};
 $('logout').onclick=()=>{github.logout();authUI();render();notice('ログアウトしました')};
@@ -129,6 +130,7 @@ function changesFor(r,old){
 async function refresh(){
  if(product){try{const response=await fetch(base+'index.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data.brands))throw new Error('JSON形式');rows=data.brands}catch(e){rows=[];notice('一覧の取得に失敗：'+e.message)}}render();
 }
+$('form').noValidate=true;
 $('form').addEventListener('invalid',e=>{
  const field=e.target;
  const name=field.closest('label')?.firstChild?.textContent?.trim()||field.getAttribute('aria-label')||'入力項目';
@@ -140,7 +142,10 @@ $('save').addEventListener('click',()=>{
  if(!busy){notice('入力内容を確認しています…');}
 });
 $('form').onsubmit=async e=>{
- e.preventDefault();if(busy||!writable())return;
+ e.preventDefault();if(busy)return;
+ if(!writable()){notice('管理者認証が必要です');return}
+ const invalid=[...$('form').elements].find(field=>field.willValidate&&!field.validity.valid);
+ if(invalid){const name=invalid.closest('label')?.firstChild?.textContent?.trim()||'入力項目';notice('保存できません：'+name+' — '+invalid.validationMessage);invalid.focus();return}
  try{
   const form=Object.fromEntries(new FormData($('form')));form.brand=form.brand.trim();if(!form.brand)throw new Error('ブランド名は必須です');
   const domain=domainOf(form.domain),id=editing?.id||crypto.randomUUID(),folder=editing?.folder||(domain||'no-domain-'+id);
