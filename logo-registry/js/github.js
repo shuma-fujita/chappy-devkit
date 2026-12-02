@@ -24,7 +24,7 @@ export async function readIndex(){
  if(!token)throw new Error('管理者認証が必要です');
  try{
   const file=await api('/contents/logo-registry/index.json?ref=main');
-  const bytes=Uint8Array.from(atob(file.content.replace(/\\s/g,'')),c=>c.charCodeAt(0));
+  const bytes=Uint8Array.from(atob(file.content.replace(/\s/g,'')),c=>c.charCodeAt(0));
   const data=JSON.parse(new TextDecoder().decode(bytes));
   if(!Array.isArray(data.brands))throw new Error('検索インデックスが不正です');
   return data;
