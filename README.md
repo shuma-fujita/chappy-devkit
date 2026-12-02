@@ -1,6 +1,6 @@
 # 🛠️ Chappy Devkit｜開発支援ツール
 
-Komorebiなどの開発で必要に応じて使う**独立した補助ツール集**。ルート直下は **6つのツール名フォルダとこのREADMEだけ**。各ツールのコード・使い方・テスト・検証結果は各フォルダで管理する。
+Komorebiなどの開発で必要に応じて使う**独立した補助ツール集**。ルート直下は **7つのツール名フォルダとこのREADMEだけ**。各ツールのコード・使い方・テスト・検証結果は各フォルダで管理する。
 
 | ツール名 | 役割 | そのツールの検証結果・観測記録 |
 | --- | --- | --- |
@@ -10,6 +10,8 @@ Komorebiなどの開発で必要に応じて使う**独立した補助ツール�
 | [browser-load-diagnostics](browser-load-diagnostics/README.md) | ブラウザのHTTP取得・モジュール読み込み診断 | [検証状況](browser-load-diagnostics/validation/README.md) |
 | [wikidata-logo-lab](wikidata-logo-lab/README.md) | 松戸のWikidata/Commonsロゴを一覧で視覚比較・背景色判定実験 | [実験画面](wikidata-logo-lab/index.html) |
 | [usage-monitor](usage-monitor/README.md) | 確認できた利用を記録・可視化 | [利用観測の根拠](usage-monitor/docs/README.md)・[モニター](usage-monitor/dashboard/README.md) |
+
+| [logo-registry](logo-registry/README.md) | ブランドロゴの検索・登録・管理（モック） | [モック画面](logo-registry/mock.html) |
 
 ## 運用ルール
 
