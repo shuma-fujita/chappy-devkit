@@ -196,6 +196,8 @@ function card(summary,manage){
  return c;
 }
 function render(){
+ // Avoid retaining removed cards as the query and visible results change.
+ if(detailObserver)detailObserver.disconnect();
  const q=$('query').value.toLocaleLowerCase().trim();
  const found=rows.filter(r=>(r.brand+' '+r.domain).toLocaleLowerCase().includes(q)&&
   (!pickerMode||makeLogoSelection(r.domain)));
