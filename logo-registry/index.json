@@ -160,6 +160,26 @@
           "ratio": 2.5
         }
       ]
+    },
+    {
+      "id": "5a8ad939-ed75-4c83-b620-7e52b43806a9",
+      "folder": "rizap.jp",
+      "brand": "ライザップ",
+      "domain": "rizap.jp",
+      "qid": "",
+      "rights": "",
+      "createdAt": "2026-12-03T13:07:11.929Z",
+      "updatedAt": "2026-12-03T13:07:11.929Z",
+      "logos": [
+        {
+          "type": "horizontal",
+          "file": "horizontal.avif",
+          "source": "https://www.rizap.jp/_nuxt/logo.BQ_0FUIN.avif",
+          "width": 199,
+          "height": 108,
+          "ratio": 1.8426
+        }
+      ]
     }
   ]
 }
