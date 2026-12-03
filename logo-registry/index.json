@@ -22,26 +22,6 @@
       ]
     },
     {
-      "id": "c155e180-c74b-4549-971d-b748cc6acc1b",
-      "folder": "miraizaka.com",
-      "brand": "ミライザカ",
-      "domain": "miraizaka.com",
-      "qid": "",
-      "rights": "",
-      "createdAt": "2026-12-03T09:27:38.863Z",
-      "updatedAt": "2026-12-03T09:27:38.863Z",
-      "logos": [
-        {
-          "type": "horizontal",
-          "file": "horizontal.png",
-          "source": "https://miraizaka.com/wp-content/themes/miraizaka_renew/assets/img/miraizaka_logo.svg",
-          "width": 1117,
-          "height": 254,
-          "ratio": 4.3976
-        }
-      ]
-    },
-    {
       "id": "3c651d5b-6220-41f8-a8e5-ab76809e8559",
       "folder": "hokennomadoguchi.com",
       "brand": "ほけんの窓口",
