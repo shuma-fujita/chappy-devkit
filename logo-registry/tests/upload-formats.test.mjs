@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkedLogoExtension,rasterMimeType,allowedLogoChangePath} from '../shared/upload-formats.js';
+import {checkedLogoExtension,rasterMimeType,allowedLogoChangePath,isSafeEmbeddedRasterDataUrl} from '../shared/upload-formats.js';
 
 const jpeg=Uint8Array.of(0xff,0xd8,0xff,0xe0,0,0x10,0x4a,0x46,0x49,0x46,0,1,0xff,0xd9);
 const png=Uint8Array.of(137,80,78,71,13,10,26,10,0);
@@ -29,4 +29,20 @@ test('existing formats and safe Git tree paths remain intact',()=>{
   'logo-registry/logos/example.co.jp/symbol.jpg/../evil.jpg',
   'logo-registry/logos/example.co.jp/horizontal.svg.exe'])
   assert.equal(allowedLogoChangePath(bad),false);
+});
+
+test('self-contained PNG/JPEG/WebP SVG images are allowed; external and executable references remain blocked',()=>{
+ const embeddedPng='data:image/png;base64,'+Buffer.from(png).toString('base64');
+ const embeddedJpeg='data:image/jpeg;base64,'+Buffer.from(jpeg).toString('base64');
+ const embeddedWebp='data:image/webp;base64,'+Buffer.from(webp).toString('base64');
+ for(const value of [embeddedPng,embeddedJpeg,embeddedWebp])assert.equal(isSafeEmbeddedRasterDataUrl(value),true);
+ for(const value of [
+  'https://example.com/logo.png','javascript:alert(1)','data:text/html;base64,PHNjcmlwdD4=',
+  'data:image/svg+xml;base64,PHN2Zy8+',
+  'data:image/png;base64,'+Buffer.from(jpeg).toString('base64'),
+  'data:image/jpeg;base64,'+Buffer.from(png).toString('base64'),
+  'data:image/png;base64,broken$$$','data:image/png;base64,',
+  'data:image/png;base64,'+'A'.repeat(6800001),
+  null,undefined
+ ])assert.equal(isSafeEmbeddedRasterDataUrl(value),false,String(value).slice(0,60));
 });

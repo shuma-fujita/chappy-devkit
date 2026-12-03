@@ -23,3 +23,20 @@ export function allowedLogoChangePath(path){
  return /^logo-registry\/(?:index\.json|logos\/[a-z0-9.-]+\/(?:metadata\.json|(?:horizontal|symbol)(?:_[0-9]+)?\.(?:svg|png|webp|jpg|jpeg)))$/.test(path)&&
   !path.split('/').some(x=>x==='..'||x==='.');
 }
+
+/**
+ * Raster data inside an SVG must stay self-contained. External URLs, SVG-in-SVG,
+ * HTML and executable data URLs are not allowed on our public Pages origin.
+ */
+export function isSafeEmbeddedRasterDataUrl(value){
+ if(typeof value!=='string')return false;
+ const match=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+ if(!match||match[2].length>6800000)return false;
+ try{
+  const decoded=atob(match[2]);
+  if(!decoded.length||decoded.length>5000000)return false;
+  const bytes=Uint8Array.from(decoded,ch=>ch.charCodeAt(0));
+  rasterMimeType(match[1]==='jpeg'?'jpg':match[1],bytes);
+  return true;
+ }catch{return false}
+}
