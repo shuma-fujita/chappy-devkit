@@ -1,5 +1,5 @@
 // GitHub adapter: credentials remain in this module's memory only.
-import {allowedLogoChangePath} from '../shared/upload-formats.js?v=20261203-avif-upload-v1';
+import {allowedLogoChangePath} from '../shared/upload-formats.js?v=20261203-svg-css-v1';
 let token='';
 const root='https://api.github.com/repos/shuma-fujita/chappy-devkit';
 const prefix='logo-registry/';

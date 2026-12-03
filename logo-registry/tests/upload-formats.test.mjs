@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkedLogoExtension,rasterMimeType,allowedLogoChangePath,isSafeEmbeddedRasterDataUrl} from '../shared/upload-formats.js';
+import {checkedLogoExtension,rasterMimeType,allowedLogoChangePath,isSafeEmbeddedRasterDataUrl,isSafeSvgStyle} from '../shared/upload-formats.js';
 
 const jpeg=Uint8Array.of(0xff,0xd8,0xff,0xe0,0,0x10,0x4a,0x46,0x49,0x46,0,1,0xff,0xd9);
 const png=Uint8Array.of(137,80,78,71,13,10,26,10,0);
@@ -72,4 +72,31 @@ test('AVIF safely embedded in an SVG must still match AVIF bytes',()=>{
  const avif=ftyp('avif',['mif1']);
  assert.equal(isSafeEmbeddedRasterDataUrl('data:image/avif;base64,'+Buffer.from(avif).toString('base64')),true);
  assert.equal(isSafeEmbeddedRasterDataUrl('data:image/avif;base64,'+Buffer.from(png).toString('base64')),false);
+});
+
+test('normal SVG logo class groups, hexadecimal colors and stroke widths are accepted',()=>{
+ assert.equal(isSafeSvgStyle(`
+   .cls-1 { fill: #d20a1b; }
+   .cls-1, .cls-2 { stroke-width: 0px; }
+   .cls-2 { fill: #fff; }
+ `),true);
+ assert.equal(isSafeSvgStyle('.logo{fill:#fff;stroke:#000;stroke-width:1.5px;}'),true);
+ assert.equal(isSafeSvgStyle('.logo{fill:#fff}'),true);
+});
+test('unsafe or unsupported CSS remains forbidden',()=>{
+ for(const css of [
+  '', '@import url(https://evil.example/x.css); .a{fill:#fff}',
+  '.a{fill:url(https://evil.example/x.svg)}',
+  '.a{fill:url(#internal)}',
+  '.a{stroke-width:expression(alert(1))}',
+  '.a{stroke-width:1em}', '.a{opacity:0.5}',
+  '.a,#bad{fill:#fff}', 'svg path{fill:#fff}',
+  '.a{fill:#fff}.b{background-image:url(https://evil.example/a)}',
+  '.a{fill:#fff;stroke:#000;onclick:evil}',
+  '.a{fill:#fff;}@import "evil.css"',
+  '.a{fill:#fff;}}', '.a{fill:#fff;{stroke:#000}', '.a{fill:var(--test)}',
+  '.a{fill:#fff!important}', '.a{fill:#fff;;}', '.a{fill:#fff',
+ ]){
+  assert.equal(isSafeSvgStyle(css),false,css);
+ }
 });

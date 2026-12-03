@@ -51,3 +51,34 @@ export function isSafeEmbeddedRasterDataUrl(value){
   return true;
  }catch{return false}
 }
+
+// Strict, self-contained CSS subset for SVG logos. No URL references,
+// imports, arbitrary selectors, CSS escapes, or executable constructs.
+export function isSafeSvgStyle(css){
+ if(typeof css!=='string')return false;
+ const selectors=/^\.[a-zA-Z_][\w-]*(?:\s*,\s*\.[a-zA-Z_][\w-]*)*$/;
+ const hexColor=/^#[0-9a-fA-F]{3,8}$/;
+ const strokeWidth=/^(?:0|[0-9]{1,3}(?:\.[0-9]{1,3})?px)$/;
+ let remaining=css.trim(),rules=0;
+ while(remaining){
+  const open=remaining.indexOf('{'),close=remaining.indexOf('}');
+  if(open<=0||close<open||!selectors.test(remaining.slice(0,open).trim()))return false;
+  const body=remaining.slice(open+1,close).trim();
+  const declarations=body.split(';');
+  if(declarations.at(-1)?.trim()==='')declarations.pop();
+  if(!declarations.length)return false;
+  for(const declaration of declarations){
+   const fields=declaration.split(':');
+   if(fields.length!==2)return false;
+   const [name,value]=fields.map(part=>part.trim());
+   if(name==='fill'||name==='stroke'){
+    if(!hexColor.test(value))return false;
+   }else if(name==='stroke-width'){
+    if(!strokeWidth.test(value))return false;
+   }else return false;
+  }
+  remaining=remaining.slice(close+1).trim();
+  rules++;
+ }
+ return rules>0;
+}

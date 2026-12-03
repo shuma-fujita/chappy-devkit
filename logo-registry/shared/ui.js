@@ -1,5 +1,5 @@
 import * as github from '../js/github.js?v=20261203-avif-upload-v1';
-import {checkedLogoExtension,rasterMimeType,isSafeEmbeddedRasterDataUrl} from './upload-formats.js?v=20261203-avif-upload-v1';
+import {checkedLogoExtension,rasterMimeType,isSafeEmbeddedRasterDataUrl,isSafeSvgStyle} from './upload-formats.js?v=20261203-svg-css-v1';
 import {makeLogoSelection,pickerTargetOrigin} from './picker.js';
 const product=document.documentElement.dataset.mode==='product';
 const pickerParams=new URLSearchParams(location.search);
@@ -175,7 +175,7 @@ function validateSVG(text){
  let strippedMetadata=false;
  function check(e){
   if(e.localName==='style'){
-   if(e.attributes.length||e.children.length||!/^\s*(?:\.[a-zA-Z_][\w-]*\s*\{\s*(?:fill|stroke)\s*:\s*#[0-9a-fA-F]{3,8}\s*;?\s*\}\s*)+$/.test(e.textContent))throw new Error('SVGのCSS指定が許可されていません');
+   if(e.attributes.length||e.children.length||!isSafeSvgStyle(e.textContent))throw new Error('SVGのCSS指定が許可されていません');
    return;
   }
   if(e.namespaceURI!=='http://www.w3.org/2000/svg'||!tags.has(e.localName))throw new Error('SVGの要素が許可されていません: '+e.localName);
