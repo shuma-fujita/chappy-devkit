@@ -140,6 +140,26 @@
           "ratio": 6.6289
         }
       ]
+    },
+    {
+      "id": "3ac59346-5e70-47b8-b174-58add5d5c7db",
+      "folder": "gooit.jp",
+      "brand": "グイット",
+      "domain": "gooit.jp",
+      "qid": "",
+      "rights": "",
+      "createdAt": "2026-12-03T12:36:57.631Z",
+      "updatedAt": "2026-12-03T12:36:57.631Z",
+      "logos": [
+        {
+          "type": "horizontal",
+          "file": "horizontal.jpg",
+          "source": "https://www.gooit.jp/wp-content/themes/goo-it/img/common/logo.jpg",
+          "width": 200,
+          "height": 80,
+          "ratio": 2.5
+        }
+      ]
     }
   ]
 }
