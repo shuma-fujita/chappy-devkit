@@ -61,15 +61,65 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null){
   const selectable=Boolean(onSelect&&images[i]);
   const box=el('div'),p=el(selectable?'button':'div',undefined,selectable?'preview picker-choice':'preview'),info=el('p','未選択','muted');
   if(selectable){p.type='button';p.disabled=true;p.setAttribute('aria-label',names[i]+'を選択');p.onclick=onSelect}
-  box.append(el('strong',names[i]),p);
+  // Background affects only the preview surface; the stored image is untouched.
+  const background=el('div',undefined,'preview-background');
+  background.setAttribute('role','group');
+  background.setAttribute('aria-label',names[i]+'のプレビュー背景');
+  for(const [value,label] of [['checker','市松'],['light','白'],['dark','黒']]){
+   const button=el('button',label,'preview-background-choice');
+   button.type='button';
+   button.setAttribute('aria-pressed',String(value==='checker'));
+   button.onclick=()=>{
+    p.dataset.previewBackground=value;
+    for(const option of background.children)
+     option.setAttribute('aria-pressed',String(option===button));
+   };
+   background.append(button);
+  }
+  p.dataset.previewBackground='checker';
+  box.append(el('strong',names[i]),p,background);
   const show=()=>{p.replaceChildren();if(images[i]){const image=el('img');image.alt=names[i];image.onload=()=>{info.textContent=image.naturalWidth+' × '+image.naturalHeight+' px / 比率 '+(image.naturalWidth/image.naturalHeight).toFixed(2);if(selectable)p.disabled=false};image.onerror=()=>{info.textContent='読み込み失敗';if(selectable)p.disabled=true};image.src=images[i];p.append(image)}else{p.append(el('span',sample?(i?'FM':'FamilyMart'):'画像なし',sample?'placeholder':'muted'));info.textContent=sample?'説明用サンプル':'未選択'}};
   show();box.append(info);
   if(edit){
    const up=el('div',undefined,'upload'),input=el('input');input.type='file';// Do not filter the iOS Files picker: validate the chosen file ourselves.
    input.removeAttribute('accept');input.setAttribute('aria-label',names[i]+'を選択');
-   input.onchange=async()=>{try{const f=input.files[0];if(!f)return;const data=await prepareFile(f);uploads[i]=data;images[i]=data.preview;show();notice('プレビューを更新しました。保存時に反映します')}catch(e){notice(e.message);input.value=''}};
-   up.append(el('small','アップロード · SVG / PNG / WebP（5MB以下）'),input);
-   const clear=el('button','画像を削除');clear.type='button';clear.onclick=()=>{uploads[i]={remove:true};images[i]=null;show()};
+   const status=el('p','','upload-status');
+   status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+   const report=(message,error=false)=>{status.textContent=message;status.classList.toggle('is-error',error)};
+   let changeId=0,failed=false;
+   input.onclick=()=>{
+    // After an error, allow Chrome to fire change when selecting the same file again.
+    if(failed){input.value='';failed=false}
+    report('ファイル選択中… 選択後、ここに読み込み状況が表示されます。');
+   };
+   input.addEventListener('cancel',()=>report('ファイル選択をキャンセルしました。既存のロゴは変更していません。'));
+   input.onchange=async()=>{
+    const id=++changeId,file=input.files?.[0];
+    if(!file){report('ファイルを受け取れませんでした。ファイルを選択し直してください。',true);return}
+    const filename=file.name.slice(0,150);
+    report('「'+filename+'」を選択しました（'+file.size.toLocaleString()+' B）。確認中…');
+    try{
+     const data=await prepareFile(file,step=>{
+      if(id===changeId&&input.isConnected)report('「'+filename+'」：'+step);
+     });
+     if(id!==changeId||!input.isConnected){URL.revokeObjectURL(data.preview);return}
+     uploads[i]=data;images[i]=data.preview;show();failed=false;
+     report('「'+filename+'」の画像確認が完了しました。保存時に反映します。');
+     notice('プレビューを更新しました。保存時に反映します');
+    }catch(error){
+     if(id!==changeId||!input.isConnected)return;
+     failed=true;
+     // Keep the native filename visible after an error. Do not silently clear
+     // input.value; the next click will reset it to permit re-selecting.
+     report('「'+filename+'」を読み込めません：'+String(error?.message||error),true);
+     notice('ロゴ画像の確認に失敗しました。画像選択欄の下に原因を表示しました。');
+    }
+   };
+   up.append(el('small','アップロード · SVG / PNG / WebP（5MB以下）'),input,status);
+   const clear=el('button','画像を削除');clear.type='button';clear.onclick=()=>{
+    changeId++;failed=false;input.value='';uploads[i]={remove:true};images[i]=null;show();
+    report('画像を削除対象にしました。保存すると反映されます。');
+   };
    box.append(up,clear);
   }
   if(onSelect){root.append(box);return}
@@ -131,18 +181,57 @@ function validateSVG(text){
  }check(xml.documentElement);
  return text;
 }
-async function prepareFile(file){
+// Keep file read and browser decoding bounded; failures must be visible
+// beside the input rather than silently resetting its filename.
+function bounded(promise,timeout,message){
+ let timer;
+ return Promise.race([promise,new Promise((_,reject)=>{
+  timer=setTimeout(()=>reject(new Error(message)),timeout);
+ })]).finally(()=>clearTimeout(timer));
+}
+async function prepareFile(file,progress=()=>{}){
  if(file.size>5000000)throw new Error('画像は5MB以下にしてください');
- const ext=file.name.split('.').pop().toLowerCase();if(!['svg','png','webp'].includes(ext))throw new Error('SVG / PNG / WebPのみ対応です');
- const bytes=new Uint8Array(await file.arrayBuffer());let content,encoding;
+ const ext=file.name.split('.').pop().toLowerCase();
+ if(!['svg','png','webp'].includes(ext))throw new Error('SVG / PNG / WebPのみ対応です');
+ progress('ファイルを読み込んでいます…');
+ const bytes=new Uint8Array(await bounded(file.arrayBuffer(),8000,'ファイル読み込みが8秒以内に完了しませんでした'));
+ let content,encoding;
+ progress('画像形式を確認しています…');
  if(ext==='svg'){content=validateSVG(new TextDecoder('utf-8',{fatal:true}).decode(bytes));encoding='utf-8'}
- else{const ok=ext==='png'?[137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n):bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP';if(!ok)throw new Error('画像形式が拡張子と一致しません');
-  let binary='';for(let k=0;k<bytes.length;k+=8192)binary+=String.fromCharCode(...bytes.subarray(k,k+8192));content=btoa(binary);encoding='base64';
+ else{
+  const ok=ext==='png'?[137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n):
+   bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&
+   String.fromCharCode(...bytes.slice(8,12))==='WEBP';
+  if(!ok)throw new Error('画像形式が拡張子と一致しません');
+  let binary='';
+  for(let k=0;k<bytes.length;k+=8192)binary+=String.fromCharCode(...bytes.subarray(k,k+8192));
+  content=btoa(binary);encoding='base64';
  }
  const blob=new Blob([ext==='svg'?content:bytes],{type:ext==='svg'?'image/svg+xml':'image/'+ext});
- const preview=URL.createObjectURL(blob);const dims=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve([im.naturalWidth,im.naturalHeight]);im.onerror=()=>reject(new Error('画像を開けません'));im.src=preview});
- if(!dims[0]||!dims[1])throw new Error('画像寸法が不正です');
- return {ext,content,encoding,preview,width:dims[0],height:dims[1]};
+ let preview;
+ try{
+  preview=URL.createObjectURL(blob);
+  progress('ブラウザで画像を開いています…');
+  const dims=await new Promise((resolve,reject)=>{
+   const im=new Image();
+   let finished=false;
+   const finish=(error,dimensions)=>{
+    if(finished)return;
+    finished=true;clearTimeout(timer);
+    im.onload=null;im.onerror=null;
+    if(error)reject(error);else resolve(dimensions);
+   };
+   const timer=setTimeout(()=>finish(new Error('画像の表示確認が8秒以内に完了しませんでした')),8000);
+   im.onload=()=>finish(null,[im.naturalWidth,im.naturalHeight]);
+   im.onerror=()=>finish(new Error('ブラウザで画像を開けませんでした'));
+   try{im.src=preview}catch(error){finish(error)}
+  });
+  if(!dims[0]||!dims[1])throw new Error('画像寸法が不正です');
+  return {ext,content,encoding,preview,width:dims[0],height:dims[1]};
+ }catch(error){
+  if(preview)URL.revokeObjectURL(preview);
+  throw error;
+ }
 }
 function changesFor(r,old){
  const changes=[];r.logos=[];

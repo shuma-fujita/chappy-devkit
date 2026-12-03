@@ -6,3 +6,12 @@ button.picker-choice:hover:not(:disabled){border-color:#36ad8c}
 button.picker-choice:focus-visible{outline:3px solid #80e6c5;outline-offset:2px}
 button.picker-choice:disabled{cursor:default;opacity:.7}
 .picker-result pre{margin:12px 0;padding:14px;border-radius:8px;background:#10151d;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Image previews can be inspected on white, black or transparency checkerboard. */
+.preview[data-preview-background="light"]{background:#fff}
+.preview[data-preview-background="dark"]{background:#171717}
+.preview-background{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.preview-background-choice{font-size:12px;min-height:32px;padding:5px 10px;flex:1;min-width:0}
+.preview-background-choice[aria-pressed="true"]{background:#27654f;border-color:#80e6c5;color:#fff}
+.upload-status{margin:9px 0 0;font-size:12px;line-height:1.5;color:#c4e2d4;overflow-wrap:anywhere;white-space:pre-wrap}
+.upload-status.is-error{color:#ffbba9}
