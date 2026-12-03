@@ -40,6 +40,26 @@
           "ratio": 4.3976
         }
       ]
+    },
+    {
+      "id": "3c651d5b-6220-41f8-a8e5-ab76809e8559",
+      "folder": "hokennomadoguchi.com",
+      "brand": "ほけんの窓口",
+      "domain": "hokennomadoguchi.com",
+      "qid": "",
+      "rights": "",
+      "createdAt": "2026-12-03T09:44:03.498Z",
+      "updatedAt": "2026-12-03T09:44:03.499Z",
+      "logos": [
+        {
+          "type": "horizontal",
+          "file": "horizontal.svg",
+          "source": "https://www.hokennomadoguchi.com/hm2024/assets/images/common/logo.svg",
+          "width": 300,
+          "height": 52,
+          "ratio": 5.7692
+        }
+      ]
     }
   ]
 }
