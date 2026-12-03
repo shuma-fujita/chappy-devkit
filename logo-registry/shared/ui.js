@@ -1,4 +1,5 @@
-import * as github from '../js/github.js';
+import * as github from '../js/github.js?v=20261203-jpeg-upload-v1';
+import {checkedLogoExtension,rasterMimeType} from './upload-formats.js?v=20261203-jpeg-upload-v1';
 import {makeLogoSelection,pickerTargetOrigin} from './picker.js';
 const product=document.documentElement.dataset.mode==='product';
 const pickerParams=new URLSearchParams(location.search);
@@ -115,7 +116,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null){
      notice('ロゴ画像の確認に失敗しました。画像選択欄の下に原因を表示しました。');
     }
    };
-   up.append(el('small','アップロード · SVG / PNG / WebP（5MB以下）'),input,status);
+   up.append(el('small','アップロード · SVG / PNG / WebP / JPG / JPEG（5MB以下）'),input,status);
    const clear=el('button','画像を削除');clear.type='button';clear.onclick=()=>{
     changeId++;failed=false;input.value='';uploads[i]={remove:true};images[i]=null;show();
     report('画像を削除対象にしました。保存すると反映されます。');
@@ -191,23 +192,19 @@ function bounded(promise,timeout,message){
 }
 async function prepareFile(file,progress=()=>{}){
  if(file.size>5000000)throw new Error('画像は5MB以下にしてください');
- const ext=file.name.split('.').pop().toLowerCase();
- if(!['svg','png','webp'].includes(ext))throw new Error('SVG / PNG / WebPのみ対応です');
+ const ext=checkedLogoExtension(file.name);
  progress('ファイルを読み込んでいます…');
  const bytes=new Uint8Array(await bounded(file.arrayBuffer(),8000,'ファイル読み込みが8秒以内に完了しませんでした'));
  let content,encoding;
  progress('画像形式を確認しています…');
  if(ext==='svg'){content=validateSVG(new TextDecoder('utf-8',{fatal:true}).decode(bytes));encoding='utf-8'}
  else{
-  const ok=ext==='png'?[137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n):
-   bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&
-   String.fromCharCode(...bytes.slice(8,12))==='WEBP';
-  if(!ok)throw new Error('画像形式が拡張子と一致しません');
+  rasterMimeType(ext,bytes);
   let binary='';
   for(let k=0;k<bytes.length;k+=8192)binary+=String.fromCharCode(...bytes.subarray(k,k+8192));
   content=btoa(binary);encoding='base64';
  }
- const blob=new Blob([ext==='svg'?content:bytes],{type:ext==='svg'?'image/svg+xml':'image/'+ext});
+ const blob=new Blob([ext==='svg'?content:bytes],{type:ext==='svg'?'image/svg+xml':rasterMimeType(ext,bytes)});
  let preview;
  try{
   preview=URL.createObjectURL(blob);
