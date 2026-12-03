@@ -82,3 +82,15 @@ export function isSafeSvgStyle(css){
  }
  return rules>0;
 }
+
+/** Stable folder key and input validation for public logo storage. */
+export function validRegistryDomain(domain){
+ return typeof domain==='string'&&domain.length<=253&&
+  /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain);
+}
+export function compactLogoIndexRecord(record){
+ if(!record||typeof record.id!=='string'||!record.id||
+    !validRegistryDomain(record.domain)||typeof record.brand!=='string')
+  throw new Error('ロゴ検索インデックスの識別情報が不正です');
+ return {id:record.id,brand:record.brand,domain:record.domain};
+}

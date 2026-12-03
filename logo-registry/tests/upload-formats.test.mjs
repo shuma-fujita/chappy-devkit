@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkedLogoExtension,rasterMimeType,allowedLogoChangePath,isSafeEmbeddedRasterDataUrl,isSafeSvgStyle} from '../shared/upload-formats.js';
+import {checkedLogoExtension,rasterMimeType,allowedLogoChangePath,isSafeEmbeddedRasterDataUrl,isSafeSvgStyle,validRegistryDomain,compactLogoIndexRecord} from '../shared/upload-formats.js';
 
 const jpeg=Uint8Array.of(0xff,0xd8,0xff,0xe0,0,0x10,0x4a,0x46,0x49,0x46,0,1,0xff,0xd9);
 const png=Uint8Array.of(137,80,78,71,13,10,26,10,0);
@@ -99,4 +99,18 @@ test('unsafe or unsupported CSS remains forbidden',()=>{
  ]){
   assert.equal(isSafeSvgStyle(css),false,css);
  }
+});
+
+test('the public search index exposes only identity and search keys',()=>{
+ const full={id:'brand-123',brand:'鳥貴族',domain:'torikizoku.co.jp',
+  folder:'torikizoku.co.jp',qid:'Q123',rights:'private detail',updatedAt:'2026-12-01',
+  logos:[{type:'horizontal',file:'horizontal.svg',source:'https://example.test',width:180,height:90}]};
+ assert.deepEqual(Object.keys(compactLogoIndexRecord(full)),['id','brand','domain']);
+ assert.deepEqual(compactLogoIndexRecord({...full,brand:''}),{id:'brand-123',brand:'',domain:'torikizoku.co.jp'});
+ for(const domain of ['',null,'https://foo.example','EXAMPLE.COM','../escape','foo.example/path','foo.example:443','foo..example','-bad.example','foo.com.']){
+  assert.equal(validRegistryDomain(domain),false,String(domain));
+ }
+ for(const domain of ['torikizoku.co.jp','sub.example.com','xn--eckwd4c7c.example'])
+  assert.equal(validRegistryDomain(domain),true,domain);
+ assert.throws(()=>compactLogoIndexRecord({...full,domain:''}),/不正/);
 });

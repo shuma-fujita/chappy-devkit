@@ -29,7 +29,7 @@ logo-registry/
   index.html
   mock.html
   README.md
-  index.json                  # ブランド名・ドメイン検索用、保存操作ごとに自動更新
+  index.json                  # id・brand・domainだけの検索用インデックス
   shared/
     ui.js                     # 両ページ共通UI
     style.css                 # 両ページ共通スタイル
@@ -37,11 +37,13 @@ logo-registry/
     github.js                 # GitHub APIの認証・Git Data一括コミット
   logos/
     example.co.jp/
-      metadata.json           # ブランド本体と各ロゴ情報
+      metadata.json           # ブランド詳細・ロゴ情報の正本
       horizontal.svg
       symbol.jpg   # JPG / JPEG も登録可能
 ```
-各レコードには内部ID、ブランド名、ドメイン、QID、権利情報、作成・更新日時、保存フォルダ、画像種別・ファイル名・寸法・縦横比・出典URLを保持する。画像の拡張子は実際に選んだ形式に準じる。内部では複数画像を扱える配列形式で管理するが、初期UIでは2枠のみ。ドメイン未入力の場合は`no-domain-<UUID>`フォルダを使用し、登録ブランドIDはUUID。ドメインが指定された場合は小文字のドメイン名をフォルダに使う。
+検索インデックス `index.json` の各レコードは **`id` / `brand` / `domain` の3項目だけ**。ブランドの詳細（QID、権利、日時、ロゴの形式・寸法・出典など）は `logos/<domain>/metadata.json` を正本とする。検索一覧はインデックスのみで絞り込み、画面に見えるブランドの詳細だけ個別取得する。公開ロゴPickerもこの方式を利用する。画像の拡張子は登録した形式を保持する。内部では複数画像を扱える配列形式で管理するが、初期UIでは2枠のみ。
+
+**ドメインが唯一の必須入力項目。** ブランド名・QID・権利情報・出典URLは任意。ドメインを正規化・検証して `logos/<domain>/` を保存先に使い、従来の `no-domain-<UUID>` フォルダは新規作成しない。IDは従来通り自動生成して保持する。インデックスとmetadataは1コミットで整合的に更新する。編集・削除時はGitHub `main` の最新metadataの `updatedAt` と編集開始時の値を照合し、他の操作による更新を誤って上書きしない。
 
 ## SVGの埋め込みビットマップ対応
 SVG内部の `<pattern><image xlink:href="data:image/png;base64,..."></pattern>` のような、PNG/JPEG/WebP/AVIFを自己完結で埋め込んだロゴを許可。画像の実データの形式も検証する。画像編集ソフト由来の `data-name` は表示に不要なメタ情報として保存前に除去する。画像ファイルの形式と見た目は変換しない。

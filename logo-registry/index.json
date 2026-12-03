@@ -1,205 +1,55 @@
 {
-  "version": 1,
+  "version": 2,
   "brands": [
     {
       "id": "d25d6c58-04bf-44b5-989d-a5339343fbb8",
-      "folder": "torikizoku.co.jp",
       "brand": "鳥貴族",
-      "domain": "torikizoku.co.jp",
-      "qid": "",
-      "rights": "",
-      "createdAt": "2026-12-02T18:54:15.227Z",
-      "updatedAt": "2026-12-02T18:54:15.227Z",
-      "logos": [
-        {
-          "type": "horizontal",
-          "file": "horizontal.svg",
-          "source": "",
-          "width": 180,
-          "height": 90,
-          "ratio": 2
-        }
-      ]
+      "domain": "torikizoku.co.jp"
     },
     {
       "id": "3c651d5b-6220-41f8-a8e5-ab76809e8559",
-      "folder": "hokennomadoguchi.com",
       "brand": "ほけんの窓口",
-      "domain": "hokennomadoguchi.com",
-      "qid": "",
-      "rights": "",
-      "createdAt": "2026-12-03T09:44:03.498Z",
-      "updatedAt": "2026-12-03T09:44:03.499Z",
-      "logos": [
-        {
-          "type": "horizontal",
-          "file": "horizontal.svg",
-          "source": "https://www.hokennomadoguchi.com/hm2024/assets/images/common/logo.svg",
-          "width": 300,
-          "height": 52,
-          "ratio": 5.7692
-        }
-      ]
+      "domain": "hokennomadoguchi.com"
     },
     {
       "id": "a209ddcf-c944-4597-968d-f253c699c619",
-      "folder": "shichirin.com",
       "brand": "備長炭火ホルモン焼しちりん",
-      "domain": "shichirin.com",
-      "qid": "",
-      "rights": "",
-      "createdAt": "2026-12-03T10:06:41.457Z",
-      "updatedAt": "2026-12-03T10:06:41.457Z",
-      "logos": [
-        {
-          "type": "horizontal",
-          "file": "horizontal.jpg",
-          "source": "https://www.shichirin.com/img/header/shichirin-logo.jpg",
-          "width": 206,
-          "height": 89,
-          "ratio": 2.3146
-        }
-      ]
+      "domain": "shichirin.com"
     },
     {
       "id": "02e6fdd9-0840-4eca-9e45-1865c93792d4",
-      "folder": "kin-v.jp",
       "brand": "金太郎花太郎",
-      "domain": "kin-v.jp",
-      "qid": "",
-      "rights": "",
-      "createdAt": "2026-12-03T10:08:58.615Z",
-      "updatedAt": "2026-12-03T10:08:58.615Z",
-      "logos": [
-        {
-          "type": "horizontal",
-          "file": "horizontal.jpg",
-          "source": "https://kin-v.jp/images/logo.jpg",
-          "width": 600,
-          "height": 93,
-          "ratio": 6.4516
-        }
-      ]
+      "domain": "kin-v.jp"
     },
     {
       "id": "7d56333f-d1a6-48ab-8b4e-aaab4c789831",
-      "folder": "ebisu-toraji.com",
       "brand": "焼肉トラジ",
-      "domain": "ebisu-toraji.com",
-      "qid": "",
-      "rights": "",
-      "createdAt": "2026-12-03T12:26:22.561Z",
-      "updatedAt": "2026-12-03T12:26:22.561Z",
-      "logos": [
-        {
-          "type": "horizontal",
-          "file": "horizontal.svg",
-          "source": "https://ebisu-toraji.com/wp/wp-content/themes/toraji_renewal2026/assets/img/logo/footer-logo.svg",
-          "width": 218,
-          "height": 83,
-          "ratio": 2.6265
-        }
-      ]
+      "domain": "ebisu-toraji.com"
     },
     {
       "id": "64bf0270-d15d-427a-90ce-1548e7886217",
-      "folder": "tullys.co.jp",
       "brand": "タリーズコーヒー",
-      "domain": "tullys.co.jp",
-      "qid": "",
-      "rights": "",
-      "createdAt": "2026-12-03T12:30:56.697Z",
-      "updatedAt": "2026-12-03T12:30:56.697Z",
-      "logos": [
-        {
-          "type": "horizontal",
-          "file": "horizontal.svg",
-          "source": "https://www.tullys.co.jp/assets/images/common/header/logo.svg",
-          "width": 55,
-          "height": 64,
-          "ratio": 0.8594
-        }
-      ]
+      "domain": "tullys.co.jp"
     },
     {
       "id": "738921ab-8efe-4f52-accf-3494af6cb051",
-      "folder": "yakitori-center.jp",
       "brand": "やきとりセンター",
-      "domain": "yakitori-center.jp",
-      "qid": "",
-      "rights": "",
-      "createdAt": "2026-12-03T12:34:18.490Z",
-      "updatedAt": "2026-12-03T12:34:18.490Z",
-      "logos": [
-        {
-          "type": "horizontal",
-          "file": "horizontal.png",
-          "source": "https://www.yakitori-center.jp/assets/images/common/c_hdr_logo.png",
-          "width": 643,
-          "height": 97,
-          "ratio": 6.6289
-        }
-      ]
+      "domain": "yakitori-center.jp"
     },
     {
       "id": "3ac59346-5e70-47b8-b174-58add5d5c7db",
-      "folder": "gooit.jp",
       "brand": "グイット",
-      "domain": "gooit.jp",
-      "qid": "",
-      "rights": "",
-      "createdAt": "2026-12-03T12:36:57.631Z",
-      "updatedAt": "2026-12-03T12:36:57.631Z",
-      "logos": [
-        {
-          "type": "horizontal",
-          "file": "horizontal.jpg",
-          "source": "https://www.gooit.jp/wp-content/themes/goo-it/img/common/logo.jpg",
-          "width": 200,
-          "height": 80,
-          "ratio": 2.5
-        }
-      ]
+      "domain": "gooit.jp"
     },
     {
       "id": "5a8ad939-ed75-4c83-b620-7e52b43806a9",
-      "folder": "rizap.jp",
       "brand": "ライザップ",
-      "domain": "rizap.jp",
-      "qid": "",
-      "rights": "",
-      "createdAt": "2026-12-03T13:07:11.929Z",
-      "updatedAt": "2026-12-03T13:07:11.929Z",
-      "logos": [
-        {
-          "type": "horizontal",
-          "file": "horizontal.avif",
-          "source": "https://www.rizap.jp/_nuxt/logo.BQ_0FUIN.avif",
-          "width": 199,
-          "height": 108,
-          "ratio": 1.8426
-        }
-      ]
+      "domain": "rizap.jp"
     },
     {
       "id": "fcc31a3e-3d8b-4b92-8ee9-937db37b7b4e",
-      "folder": "h-partner.com",
       "brand": "ハウスパートナー",
-      "domain": "h-partner.com",
-      "qid": "",
-      "rights": "",
-      "createdAt": "2026-12-03T13:41:56.793Z",
-      "updatedAt": "2026-12-03T13:41:56.793Z",
-      "logos": [
-        {
-          "type": "horizontal",
-          "file": "horizontal.svg",
-          "source": "https://www.h-partner.com/penguin/resources/image/housepartner/home/logo.svg",
-          "width": 300,
-          "height": 68,
-          "ratio": 4.4118
-        }
-      ]
+      "domain": "h-partner.com"
     }
   ]
 }

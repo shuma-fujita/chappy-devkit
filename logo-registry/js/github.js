@@ -1,5 +1,5 @@
 // GitHub adapter: credentials remain in this module's memory only.
-import {allowedLogoChangePath} from '../shared/upload-formats.js?v=20261203-svg-css-v1';
+import {allowedLogoChangePath,validRegistryDomain,compactLogoIndexRecord} from '../shared/upload-formats.js?v=20261204-index-v2';
 let token='';
 const root='https://api.github.com/repos/shuma-fujita/chappy-devkit';
 const prefix='logo-registry/';
@@ -28,8 +28,19 @@ export async function readIndex(){
   const bytes=Uint8Array.from(atob(file.content.replace(/\s/g,'')),c=>c.charCodeAt(0));
   const data=JSON.parse(new TextDecoder().decode(bytes));
   if(!Array.isArray(data.brands))throw new Error('検索インデックスが不正です');
-  return data;
- }catch(e){if(e.message==='GitHub API HTTP 404')return {version:1,brands:[]};throw e}
+  return {version:2,brands:data.brands.map(compactLogoIndexRecord)};
+ }catch(e){if(e.message==='GitHub API HTTP 404')return {version:2,brands:[]};throw e}
+}
+// Read the authoritative metadata at main for edit/delete conflict checks.
+export async function readMetadata(domain){
+ if(!token)throw new Error('管理者認証が必要です');
+ if(!validRegistryDomain(domain))throw new Error('ドメインが不正です');
+ const file=await api('/contents/logo-registry/logos/'+encodeURIComponent(domain)+'/metadata.json?ref=main');
+ const bytes=Uint8Array.from(atob(file.content.replace(/\s/g,'')),c=>c.charCodeAt(0));
+ const data=JSON.parse(new TextDecoder().decode(bytes));
+ if(data?.domain!==domain||data.folder!==domain||!Array.isArray(data.logos))
+  throw new Error('ブランド詳細の形式が不正です');
+ return data;
 }
 export async function commitChanges(base,changes,message){
  if(!token)throw new Error('管理者認証が必要です');

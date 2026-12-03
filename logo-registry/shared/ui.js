@@ -1,5 +1,5 @@
-import * as github from '../js/github.js?v=20261203-avif-upload-v1';
-import {checkedLogoExtension,rasterMimeType,isSafeEmbeddedRasterDataUrl,isSafeSvgStyle} from './upload-formats.js?v=20261203-svg-css-v1';
+import * as github from '../js/github.js?v=20261204-index-v2';
+import {checkedLogoExtension,rasterMimeType,isSafeEmbeddedRasterDataUrl,isSafeSvgStyle,validRegistryDomain,compactLogoIndexRecord} from './upload-formats.js?v=20261204-index-v2';
 import {makeLogoSelection,pickerTargetOrigin} from './picker.js';
 const product=document.documentElement.dataset.mode==='product';
 const pickerParams=new URLSearchParams(location.search);
@@ -9,8 +9,10 @@ const types=['horizontal','symbol'],names=['横長ロゴ','シンボルロゴ'];
 const $=id=>document.getElementById(id);
 let rows=product?[]:[{id:'demo',brand:'FamilyMart',qid:'Q11247682',domain:'family.co.jp',folder:'demo',rights:'',logos:[],sample:true}];
 let editing=null,uploads=[null,null],sources=['',''],busy=false;
+const detailCache=new Map(),detailPending=new Map(),detailErrors=new Map();
+let listingGeneration=0;
 const mockAssets=new Map();
-document.body.innerHTML='<main><header><div><small>CHAPPY DEVKIT / LOGO REGISTRY</small><h1>Logo Registry</h1></div><span class="tag" id="mode"></span></header><p>ブランドのロゴを探す・登録する・管理する。</p><nav id="nav"><button data-tab="search" aria-selected="true">検索・一覧</button><button data-tab="register">新規登録</button><button data-tab="manage">管理・承認</button></nav><div class="card" id="auth"><strong>管理者モード</strong><p id="authText" class="muted"></p><div class="line" id="loginBox"><input id="token" type="password" autocomplete="off" placeholder="GitHub fine-grained PAT"><button id="login">認証</button></div><button id="logout" hidden>ログアウト</button></div><section id="search"><label>ブランド名 / ドメイン<input id="query" placeholder="FamilyMart / family.co.jp"></label><div id="results"></div></section><section id="register" hidden><form class="card" id="form"><h2 id="formTitle">ブランド登録</h2><label>ブランド名<input name="brand" required maxlength="150"></label><label>Wikidata QID（任意）<input name="qid" pattern="Q[0-9]+" placeholder="Q123"></label><label>ドメイン（任意）<input name="domain" placeholder="example.co.jp"></label><label>利用条件・権利情報（任意）<input name="rights"></label><div id="newlogos" class="logos"></div><div class="line"><button id="save" class="primary">保存する</button><button type="button" id="cancel" hidden>キャンセル</button></div><p id="saveStatus" role="status" aria-live="polite"></p><p id="help" class="muted"></p></form></section><section id="manage" hidden><h2>管理・承認</h2><p id="manageHelp"></p><div id="queue"></div></section><p id="notice" role="status" aria-live="polite"></p><footer id="footer" class="muted"></footer></main>';
+document.body.innerHTML='<main><header><div><small>CHAPPY DEVKIT / LOGO REGISTRY</small><h1>Logo Registry</h1></div><span class="tag" id="mode"></span></header><p>ブランドのロゴを探す・登録する・管理する。</p><nav id="nav"><button data-tab="search" aria-selected="true">検索・一覧</button><button data-tab="register">新規登録</button><button data-tab="manage">管理・承認</button></nav><div class="card" id="auth"><strong>管理者モード</strong><p id="authText" class="muted"></p><div class="line" id="loginBox"><input id="token" type="password" autocomplete="off" placeholder="GitHub fine-grained PAT"><button id="login">認証</button></div><button id="logout" hidden>ログアウト</button></div><section id="search"><label>ブランド名 / ドメイン<input id="query" placeholder="FamilyMart / family.co.jp"></label><div id="results"></div></section><section id="register" hidden><form class="card" id="form"><h2 id="formTitle">ブランド登録</h2><label>ブランド名（任意）<input name="brand" maxlength="150"></label><label>Wikidata QID（任意）<input name="qid" pattern="Q[0-9]+" placeholder="Q123"></label><label>ドメイン（必須）<input name="domain" placeholder="example.co.jp" required></label><label>利用条件・権利情報（任意）<input name="rights"></label><div id="newlogos" class="logos"></div><div class="line"><button id="save" class="primary">保存する</button><button type="button" id="cancel" hidden>キャンセル</button></div><p id="saveStatus" role="status" aria-live="polite"></p><p id="help" class="muted"></p></form></section><section id="manage" hidden><h2>管理・承認</h2><p id="manageHelp"></p><div id="queue"></div></section><p id="notice" role="status" aria-live="polite"></p><footer id="footer" class="muted"></footer></main>';
 $('mode').textContent=pickerMode?'PICKER · 公開選択':product?'PRODUCT · 公開閲覧':'MOCK · 管理者（仮）';
 $('help').textContent=product?'保存するとGitHub mainに自動コミットされます。Pages反映は別途です。':'この画面内の仮保存です。再読み込みで消えます。';
 $('footer').textContent=pickerMode?'公開ロゴの選択専用。登録・編集・保存は行いません。':product?'公開リポジトリの登録データは誰でも閲覧可能。トークンはメモリ内だけで保持します。':'UI検証専用。FamilyMartは説明用サンプルです。';
@@ -131,22 +133,76 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null){
   input.oninput=sync;sync();label.append(input);box.append(label,a);root.append(box);
  });
 }
-function card(r,manage){
- const c=el('article',undefined,'card');c.append(el('h2',r.brand),el('p',[r.qid,r.domain].filter(Boolean).join(' · ')));
+// Search index is small. Fetch metadata only for cards near the viewport.
+async function loadDetail(summary){
+ const id=summary.id;
+ if(detailCache.has(id))return detailCache.get(id);
+ if(detailPending.has(id))return detailPending.get(id);
+ const generation=listingGeneration;
+ const job=(async()=>{
+  if(!validRegistryDomain(summary.domain))throw new Error('不正なドメイン');
+  const response=await fetch(base+'logos/'+encodeURIComponent(summary.domain)+'/metadata.json',{cache:'no-store'});
+  if(!response.ok)throw new Error('詳細取得 HTTP '+response.status);
+  const record=await response.json();
+  if(record?.id!==summary.id||record.domain!==summary.domain||record.brand!==summary.brand||
+     record.folder!==summary.domain||!Array.isArray(record.logos))
+    throw new Error('詳細と検索インデックスが一致しません');
+  if(generation===listingGeneration){detailCache.set(id,record);detailErrors.delete(id);render()}
+  return record;
+ })().catch(error=>{
+  if(generation===listingGeneration){detailErrors.set(id,error.message);render()}
+  return null;
+ }).finally(()=>{if(detailPending.get(id)===job)detailPending.delete(id)});
+ detailPending.set(id,job);
+ return job;
+}
+const detailObserver=typeof IntersectionObserver==='function'?
+ new IntersectionObserver(entries=>{
+  for(const entry of entries)if(entry.isIntersecting){
+   detailObserver.unobserve(entry.target);
+   const summary=rows.find(row=>row.id===entry.target.dataset.logoId);
+   if(summary)loadDetail(summary);
+  }
+ },{rootMargin:'250px'}):null;
+function card(summary,manage){
+ const r=detailCache.get(summary.id)||(Array.isArray(summary.logos)?summary:null);
+ const c=el('article',undefined,'card');
+ c.append(el('h2',summary.brand||summary.domain),el('p',[r?.qid,summary.domain].filter(Boolean).join(' · ')));
+ if(!r){
+  c.append(el('p',detailErrors.has(summary.id)?
+   '詳細を取得できません：'+detailErrors.get(summary.id):'詳細を読み込んでいます…','muted'));
+  if(!detailErrors.has(summary.id)){
+   c.dataset.logoId=summary.id;
+   if(detailObserver)detailObserver.observe(c);else loadDetail(summary);
+  }
+  return c;
+ }
  const g=el('div',undefined,'logos');c.append(g);
  const selection=pickerMode?makeLogoSelection(r.domain):null;
- grid(g,types.map(t=>{const item=r.logos.find(l=>l.type===t);return item?imageURL(r,item):null}),types.map(t=>r.logos.find(l=>l.type===t)?.source||''),false,r.sample,selection?()=>pickerSelect(selection):null);
+ grid(g,types.map(t=>{const item=r.logos.find(l=>l.type===t);return item?imageURL(r,item):null}),
+  types.map(t=>r.logos.find(l=>l.type===t)?.source||''),false,r.sample,
+  selection?()=>pickerSelect(selection):null);
  c.append(el('p','利用条件：'+(r.rights||'未確認'),'muted'));
  if(!pickerMode&&manage&&writable()&&!r.sample){
-  const e=el('button','編集'),d=el('button','削除');e.onclick=()=>edit(r);d.onclick=()=>remove(r);c.append(e,d);
- }else if(!pickerMode&&!manage&&!r.sample){for(const item of r.logos){const b=el('button',(item.type==='horizontal'?'横長':'シンボル')+' URLをコピー');b.onclick=async()=>{const url=fileURL(r,item);try{await navigator.clipboard.writeText(url);notice('URLをコピーしました')}catch{notice(url)}};c.append(b)}}
+  const e=el('button','編集'),d=el('button','削除');
+  e.onclick=()=>edit(r);d.onclick=()=>remove(r);c.append(e,d);
+ }else if(!pickerMode&&!manage&&!r.sample){
+  for(const item of r.logos){
+   const b=el('button',(item.type==='horizontal'?'横長':'シンボル')+' URLをコピー');
+   b.onclick=async()=>{const url=fileURL(r,item);try{await navigator.clipboard.writeText(url);notice('URLをコピーしました')}catch{notice(url)}};
+   c.append(b);
+  }
+ }
  return c;
 }
 function render(){
  const q=$('query').value.toLocaleLowerCase().trim();
- const found=rows.filter(r=>(r.brand+' '+(r.domain||'')).toLocaleLowerCase().includes(q)&&(!pickerMode||(makeLogoSelection(r.domain)&&r.logos?.some(item=>types.includes(item.type)&&item.file))));
- $('results').replaceChildren(...(found.length?found.map(r=>card(r,false)):[el('p',pickerMode?'選択可能なロゴがありません':'該当なし')]));
- if(!pickerMode)$('queue').replaceChildren(...rows.filter(r=>!r.sample).map(r=>card(r,true)));authUI();
+ const found=rows.filter(r=>(r.brand+' '+r.domain).toLocaleLowerCase().includes(q)&&
+  (!pickerMode||makeLogoSelection(r.domain)));
+ $('results').replaceChildren(...(found.length?found.map(r=>card(r,false)):
+  [el('p',pickerMode?'選択可能なロゴがありません':'該当なし')]));
+ if(!pickerMode)$('queue').replaceChildren(...rows.filter(r=>!r.sample).map(r=>card(r,true)));
+ authUI();
 }
 $('query').oninput=render;
 function reset(){
@@ -161,9 +217,9 @@ function edit(r){
  tab('register');notice('ドメイン変更はフォルダ移動が必要なため、現在は削除して再登録してください。');
 }
 function domainOf(input){
- const s=input.trim().toLowerCase();
- if(s&&!(s.length<=253&&/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(s)))throw new Error('ドメインは example.co.jp 形式にしてください');
- return s;
+ const domain=String(input||'').trim().toLowerCase();
+ if(!validRegistryDomain(domain))throw new Error('ドメインは必須です。example.co.jp 形式で入力してください');
+ return domain;
 }
 function validateSVG(text){
  if(/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))throw new Error('外部定義付きのSVGには対応していません');
@@ -264,7 +320,17 @@ function changesFor(r,old){
  return changes;
 }
 async function refresh(){
- if(product){try{const response=await fetch(base+'index.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data.brands))throw new Error('JSON形式');rows=data.brands}catch(e){rows=[];notice('一覧の取得に失敗：'+e.message)}}render();
+ if(product){
+  listingGeneration++;detailCache.clear();detailErrors.clear();detailPending.clear();
+  try{
+   const response=await fetch(base+'index.json?t='+Date.now(),{cache:'no-store'});
+   if(!response.ok)throw new Error('HTTP '+response.status);
+   const data=await response.json();
+   if(!Array.isArray(data.brands))throw new Error('JSON形式');
+   rows=data.brands.map(compactLogoIndexRecord);
+  }catch(e){rows=[];notice('一覧の取得に失敗：'+e.message)}
+ }
+ render();
 }
 $('form').noValidate=true;
 $('form').addEventListener('invalid',e=>{
@@ -283,21 +349,25 @@ $('form').onsubmit=async e=>{
  const invalid=[...$('form').elements].find(field=>field.willValidate&&!field.validity.valid);
  if(invalid){const name=invalid.closest('label')?.firstChild?.textContent?.trim()||'入力項目';notice('保存できません：'+name+' — '+invalid.validationMessage);invalid.focus();return}
  try{
-  const form=Object.fromEntries(new FormData($('form')));form.brand=form.brand.trim();if(!form.brand)throw new Error('ブランド名は必須です');
-  const domain=domainOf(form.domain),id=editing?.id||crypto.randomUUID(),folder=editing?.folder||(domain||'no-domain-'+id);
-  if(rows.some(r=>r.id!==id&&r.folder===folder))throw new Error('同じドメインが登録済みです');
+  const form=Object.fromEntries(new FormData($('form')));form.brand=form.brand.trim();
+  const domain=domainOf(form.domain),id=editing?.id||crypto.randomUUID(),folder=domain;
+  if(rows.some(r=>r.id!==id&&r.domain===domain))throw new Error('同じドメインが登録済みです');
   if(sources.some(s=>!sourceOK(s)))throw new Error('出典URLが不正です');
   const r={id,folder,brand:form.brand,domain,qid:form.qid.trim(),rights:form.rights.trim(),createdAt:editing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString(),logos:[]};
   const changes=changesFor(r,editing);busy=true;authUI();notice('GitHubに保存しています…');
   if(product){
    const snapshot=await github.snapshot(),index=await github.readIndex();
-   if(index.brands.some(x=>x.id!==id&&x.folder===folder))throw new Error('最新のmainに同じドメインが存在します');
+   if(index.brands.some(x=>x.id!==id&&x.domain===domain))throw new Error('最新のmainに同じドメインが存在します');
    if(editing&&!index.brands.some(x=>x.id===id))throw new Error('対象が削除されています');
-   if(editing&&index.brands.find(x=>x.id===id).updatedAt!==editing.updatedAt)throw new Error('別の操作で更新されています。再読み込みしてください');
-   index.brands=index.brands.filter(x=>x.id!==id).concat(r);
+   if(editing){
+     const current=await github.readMetadata(domain);
+     if(current.id!==id||current.updatedAt!==editing.updatedAt)
+      throw new Error('別の操作で更新されています。再読み込みしてください');
+    }
+   index.brands=index.brands.filter(x=>x.id!==id).concat(compactLogoIndexRecord(r));
    changes.push({path:'index.json',content:JSON.stringify(index,null,2)+'\n'});
    const sha=await github.commitChanges(snapshot,changes,(editing?'Update':'Add')+' logo: '+folder);
-   rows=index.brands;notice('保存成功：'+sha.slice(0,8)+'。Pagesへの反映は別途です。');
+   rows=index.brands;detailCache.set(id,r);notice('保存成功：'+sha.slice(0,8)+'。Pagesへの反映は別途です。');
   }else{
    for(let i=0;i<2;i++){
     const previous=editing?.logos.find(x=>x.type===types[i]);
@@ -306,7 +376,7 @@ $('form').onsubmit=async e=>{
     if(uploads[i]?.content!==undefined)mockAssets.set(folder+'/'+types[i]+'.'+uploads[i].ext,uploads[i].preview);
     else if(previous&&!uploads[i]?.remove)mockAssets.set(folder+'/'+previous.file,priorURL);
    }
-   rows=rows.filter(x=>x.id!==id).concat(r);notice('モックへ仮保存しました')
+   rows=rows.filter(x=>x.id!==id).concat(compactLogoIndexRecord(r));detailCache.set(id,r);notice('モックへ仮保存しました')
   }
   reset();tab('search');
  }catch(e){notice('保存失敗：'+e.message)}finally{busy=false;render()}
@@ -318,13 +388,15 @@ async function remove(r){
   if(product){
    const snapshot=await github.snapshot(),index=await github.readIndex();
    const current=index.brands.find(x=>x.id===r.id);if(!current)throw new Error('対象が見つかりません');
-   if(current.updatedAt!==r.updatedAt)throw new Error('別の操作で更新されています。再読み込みしてください');
-   const changes=current.logos.map(x=>({path:'logos/'+current.folder+'/'+x.file,content:null}));
-   changes.push({path:'logos/'+current.folder+'/metadata.json',content:null});
+   const metadata=await github.readMetadata(current.domain);
+   if(metadata.id!==r.id||metadata.updatedAt!==r.updatedAt)
+    throw new Error('別の操作で更新されています。再読み込みしてください');
+   const changes=metadata.logos.map(x=>({path:'logos/'+metadata.domain+'/'+x.file,content:null}));
+   changes.push({path:'logos/'+metadata.domain+'/metadata.json',content:null});
    index.brands=index.brands.filter(x=>x.id!==r.id);
    changes.push({path:'index.json',content:JSON.stringify(index,null,2)+'\n'});
-   const sha=await github.commitChanges(snapshot,changes,'Delete logo: '+r.folder);rows=index.brands;notice('削除成功：'+sha.slice(0,8));
-  }else{rows=rows.filter(x=>x.id!==r.id);notice('モックから削除しました')}
+   const sha=await github.commitChanges(snapshot,changes,'Delete logo: '+r.folder);rows=index.brands;detailCache.delete(r.id);notice('削除成功：'+sha.slice(0,8));
+  }else{rows=rows.filter(x=>x.id!==r.id);detailCache.delete(r.id);notice('モックから削除しました')}
  }catch(e){notice('削除失敗：'+e.message)}finally{busy=false;render()}
 }
 reset();authUI();refresh();
