@@ -18,7 +18,7 @@ test('JPG/JPEG case-insensitive extension and JPEG signature',()=>{
 test('existing formats and safe Git tree paths remain intact',()=>{
  assert.equal(rasterMimeType('png',png),'image/png');
  assert.equal(rasterMimeType('webp',webp),'image/webp');
- for(const ext of ['svg','png','webp','jpg','jpeg']){
+ for(const ext of ['svg','png','webp','jpg','jpeg','avif']){
   assert.equal(checkedLogoExtension('logo.'+ext),ext);
   assert.ok(allowedLogoChangePath('logo-registry/logos/example.co.jp/symbol.'+ext));
  }
@@ -31,7 +31,7 @@ test('existing formats and safe Git tree paths remain intact',()=>{
   assert.equal(allowedLogoChangePath(bad),false);
 });
 
-test('self-contained PNG/JPEG/WebP SVG images are allowed; external and executable references remain blocked',()=>{
+test('self-contained PNG/JPEG/WebP/AVIF SVG images are allowed; external and executable references remain blocked',()=>{
  const embeddedPng='data:image/png;base64,'+Buffer.from(png).toString('base64');
  const embeddedJpeg='data:image/jpeg;base64,'+Buffer.from(jpeg).toString('base64');
  const embeddedWebp='data:image/webp;base64,'+Buffer.from(webp).toString('base64');
@@ -45,4 +45,31 @@ test('self-contained PNG/JPEG/WebP SVG images are allowed; external and executab
   'data:image/png;base64,'+'A'.repeat(6800001),
   null,undefined
  ])assert.equal(isSafeEmbeddedRasterDataUrl(value),false,String(value).slice(0,60));
+});
+
+const brandBytes=s=>[...s].map(c=>c.charCodeAt(0));
+function ftyp(major,compatibles=['mif1']){
+ const size=16+4*compatibles.length;
+ return Uint8Array.from([0,0,0,size,...brandBytes('ftyp'),
+  ...brandBytes(major),0,0,0,0,...compatibles.flatMap(brandBytes)]);
+}
+test('AVIF ftyp major and compatible brands are recognized, not arbitrary files',()=>{
+ const avif=ftyp('avif',['mif1','miaf','MA1B']);
+ assert.equal(checkedLogoExtension('logo.BQ_0FUIN.avif'),'avif');
+ assert.equal(checkedLogoExtension('LOGO.AVIF'),'avif');
+ assert.equal(rasterMimeType('avif',avif),'image/avif');
+ assert.equal(rasterMimeType('avif',ftyp('mif1',['avif','miaf'])),'image/avif');
+ for(const path of ['horizontal.avif','symbol.avif']){
+  assert.equal(allowedLogoChangePath('logo-registry/logos/example.co.jp/'+path),true);
+ }
+ for(const malformed of [png,jpeg,webp,ftyp('mif1',['miaf']),ftyp('avis',['miaf']),
+  Uint8Array.of(0,0,0,8,...brandBytes('ftyp')),
+  Uint8Array.of(0,0,0,40,...brandBytes('ftyp'),...brandBytes('avif'),0,0,0,0)]){
+  assert.throws(()=>rasterMimeType('avif',malformed),/拡張子/);
+ }
+});
+test('AVIF safely embedded in an SVG must still match AVIF bytes',()=>{
+ const avif=ftyp('avif',['mif1']);
+ assert.equal(isSafeEmbeddedRasterDataUrl('data:image/avif;base64,'+Buffer.from(avif).toString('base64')),true);
+ assert.equal(isSafeEmbeddedRasterDataUrl('data:image/avif;base64,'+Buffer.from(png).toString('base64')),false);
 });

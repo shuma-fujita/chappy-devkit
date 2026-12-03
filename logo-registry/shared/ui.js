@@ -1,5 +1,5 @@
-import * as github from '../js/github.js?v=20261203-jpeg-upload-v1';
-import {checkedLogoExtension,rasterMimeType,isSafeEmbeddedRasterDataUrl} from './upload-formats.js?v=20261203-svg-embedded-raster-v1';
+import * as github from '../js/github.js?v=20261203-avif-upload-v1';
+import {checkedLogoExtension,rasterMimeType,isSafeEmbeddedRasterDataUrl} from './upload-formats.js?v=20261203-avif-upload-v1';
 import {makeLogoSelection,pickerTargetOrigin} from './picker.js';
 const product=document.documentElement.dataset.mode==='product';
 const pickerParams=new URLSearchParams(location.search);
@@ -116,7 +116,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null){
      notice('ロゴ画像の確認に失敗しました。画像選択欄の下に原因を表示しました。');
     }
    };
-   up.append(el('small','アップロード · SVG / PNG / WebP / JPG / JPEG（5MB以下）'),input,status);
+   up.append(el('small','アップロード · SVG / PNG / WebP / JPG / JPEG / AVIF（5MB以下）'),input,status);
    const clear=el('button','画像を削除');clear.type='button';clear.onclick=()=>{
     changeId++;failed=false;input.value='';uploads[i]={remove:true};images[i]=null;show();
     report('画像を削除対象にしました。保存すると反映されます。');
@@ -238,7 +238,7 @@ async function prepareFile(file,progress=()=>{}){
    };
    const timer=setTimeout(()=>finish(new Error('画像の表示確認が8秒以内に完了しませんでした')),8000);
    im.onload=()=>finish(null,[im.naturalWidth,im.naturalHeight]);
-   im.onerror=()=>finish(new Error('ブラウザで画像を開けませんでした'));
+   im.onerror=()=>finish(new Error(ext==='avif'?'ブラウザでAVIFを表示できませんでした。画像またはブラウザの対応状況を確認してください':'ブラウザで画像を開けませんでした'));
    try{im.src=preview}catch(error){finish(error)}
   });
   if(!dims[0]||!dims[1])throw new Error('画像寸法が不正です');

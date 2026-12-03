@@ -3,7 +3,7 @@
 [プロダクト版](https://shuma-fujita.github.io/chappy-devkit/logo-registry/index.html) / [モック版](https://shuma-fujita.github.io/chappy-devkit/logo-registry/mock.html)
 
 ## 概要
-ブランド名・ドメインでロゴを検索し、横長ロゴとシンボルロゴを登録・編集・削除する独立ツール。Wikidata QID、出典URL（画像ごと）、権利情報は任意項目。権利欄が空欄なら「未確認」と表示。画像はSVG/PNG/WebP/JPG/JPEG、各5MB以下。JPG/JPEGはJPEGシグネチャとブラウザのデコード結果を検証し、変換せず元の拡張子で保存する。プレビュー背景は白・黒・市松から個別に切り替えられ、画像データ自体は変更しない。
+ブランド名・ドメインでロゴを検索し、横長ロゴとシンボルロゴを登録・編集・削除する独立ツール。Wikidata QID、出典URL（画像ごと）、権利情報は任意項目。権利欄が空欄なら「未確認」と表示。画像はSVG/PNG/WebP/JPG/JPEG/AVIF、各5MB以下。AVIFはISO BMFFのftypに含まれるavifブランドとブラウザの画像デコードを確認し、変換せず元の形式で保存する。ブラウザがAVIFを表示できない場合は画像選択欄の下にエラーを出す。JPG/JPEGはJPEGシグネチャとブラウザのデコード結果を検証し、変換せず元の拡張子で保存する。プレビュー背景は白・黒・市松から個別に切り替えられ、画像データ自体は変更しない。
 
 ## UIの共通化
 `index.html`（product）と`mock.html`（mock）は、同じ`shared/style.css`と`shared/ui.js`を読み込む。DOM/デザイン/入力欄/ロゴプレビュー/画面操作は共通で、`data-mode`により保存先のみを切り替える。
@@ -44,7 +44,7 @@ logo-registry/
 各レコードには内部ID、ブランド名、ドメイン、QID、権利情報、作成・更新日時、保存フォルダ、画像種別・ファイル名・寸法・縦横比・出典URLを保持する。画像の拡張子は実際に選んだ形式に準じる。内部では複数画像を扱える配列形式で管理するが、初期UIでは2枠のみ。ドメイン未入力の場合は`no-domain-<UUID>`フォルダを使用し、登録ブランドIDはUUID。ドメインが指定された場合は小文字のドメイン名をフォルダに使う。
 
 ## SVGの埋め込みビットマップ対応
-SVG内部の `<pattern><image xlink:href="data:image/png;base64,..."></pattern>` のような、PNG/JPEG/WebPを自己完結で埋め込んだロゴを許可。画像の実データの形式も検証する。画像編集ソフト由来の `data-name` は表示に不要なメタ情報として保存前に除去する。画像ファイルの形式と見た目は変換しない。
+SVG内部の `<pattern><image xlink:href="data:image/png;base64,..."></pattern>` のような、PNG/JPEG/WebP/AVIFを自己完結で埋め込んだロゴを許可。画像の実データの形式も検証する。画像編集ソフト由来の `data-name` は表示に不要なメタ情報として保存前に除去する。画像ファイルの形式と見た目は変換しない。
 外部画像URL、data SVG、スクリプト、イベントハンドラー、外部定義付きXMLなどは従来どおり拒否し、許可属性の制限を維持する。
 
 ## ファイル選択・プレビュー診断
