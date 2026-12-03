@@ -1,5 +1,8 @@
 import * as github from '../js/github.js';
+import {makeLogoSelection,pickerTargetOrigin} from './picker.js';
 const product=document.documentElement.dataset.mode==='product';
+const pickerParams=new URLSearchParams(location.search);
+const pickerMode=product&&pickerParams.get('view')==='picker';
 const base='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
 const types=['horizontal','symbol'],names=['横長ロゴ','シンボルロゴ'];
 const $=id=>document.getElementById(id);
@@ -7,10 +10,35 @@ let rows=product?[]:[{id:'demo',brand:'FamilyMart',qid:'Q11247682',domain:'famil
 let editing=null,uploads=[null,null],sources=['',''],busy=false;
 const mockAssets=new Map();
 document.body.innerHTML='<main><header><div><small>CHAPPY DEVKIT / LOGO REGISTRY</small><h1>Logo Registry</h1></div><span class="tag" id="mode"></span></header><p>ブランドのロゴを探す・登録する・管理する。</p><nav id="nav"><button data-tab="search" aria-selected="true">検索・一覧</button><button data-tab="register">新規登録</button><button data-tab="manage">管理・承認</button></nav><div class="card" id="auth"><strong>管理者モード</strong><p id="authText" class="muted"></p><div class="line" id="loginBox"><input id="token" type="password" autocomplete="off" placeholder="GitHub fine-grained PAT"><button id="login">認証</button></div><button id="logout" hidden>ログアウト</button></div><section id="search"><label>ブランド名 / ドメイン<input id="query" placeholder="FamilyMart / family.co.jp"></label><div id="results"></div></section><section id="register" hidden><form class="card" id="form"><h2 id="formTitle">ブランド登録</h2><label>ブランド名<input name="brand" required maxlength="150"></label><label>Wikidata QID（任意）<input name="qid" pattern="Q[0-9]+" placeholder="Q123"></label><label>ドメイン（任意）<input name="domain" placeholder="example.co.jp"></label><label>利用条件・権利情報（任意）<input name="rights"></label><div id="newlogos" class="logos"></div><div class="line"><button id="save" class="primary">保存する</button><button type="button" id="cancel" hidden>キャンセル</button></div><p id="saveStatus" role="status" aria-live="polite"></p><p id="help" class="muted"></p></form></section><section id="manage" hidden><h2>管理・承認</h2><p id="manageHelp"></p><div id="queue"></div></section><p id="notice" role="status" aria-live="polite"></p><footer id="footer" class="muted"></footer></main>';
-$('mode').textContent=product?'PRODUCT · 公開閲覧':'MOCK · 管理者（仮）';
+$('mode').textContent=pickerMode?'PICKER · 公開選択':product?'PRODUCT · 公開閲覧':'MOCK · 管理者（仮）';
 $('help').textContent=product?'保存するとGitHub mainに自動コミットされます。Pages反映は別途です。':'この画面内の仮保存です。再読み込みで消えます。';
-$('footer').textContent=product?'公開リポジトリの登録データは誰でも閲覧可能。トークンはメモリ内だけで保持します。':'UI検証専用。FamilyMartは説明用サンプルです。';
+$('footer').textContent=pickerMode?'公開ロゴの選択専用。登録・編集・保存は行いません。':product?'公開リポジトリの登録データは誰でも閲覧可能。トークンはメモリ内だけで保持します。':'UI検証専用。FamilyMartは説明用サンプルです。';
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+if(pickerMode){
+ document.querySelector('main>p').textContent='ロゴ画像をタップして選択。単独利用ではJSONをコピーできます。';
+ $('nav').hidden=true;$('auth').hidden=true;
+ $('query').value=(pickerParams.get('q')||'').slice(0,150);
+ const panel=el('section',undefined,'card picker-result');panel.id='pickerResult';panel.hidden=true;
+ panel.append(el('h2','選択結果'));
+ const json=el('pre');json.id='pickerJson';panel.append(json);
+ const copy=el('button','JSONをコピー','primary');copy.type='button';
+ copy.onclick=async()=>{
+  try{await navigator.clipboard.writeText(json.textContent);notice('JSONをコピーしました')}
+  catch{notice('コピーできませんでした。表示されたJSONを手動でコピーしてください')}
+ };
+ panel.append(copy);$('search').after(panel);
+}
+function pickerSelect(selection){
+ if(!pickerMode||!selection)return;
+ $('pickerResult').hidden=false;
+ $('pickerJson').textContent=JSON.stringify(selection,null,2);
+ const origin=pickerTargetOrigin(document.referrer,pickerParams.get('targetOrigin')||'');
+ if(window.parent!==window&&origin){
+  try{window.parent.postMessage(selection,origin);notice('親画面へ選択通知を送信しました。JSONもコピーできます。');return}
+  catch{/* Manual JSON fallback. */}
+ }
+ notice('選択結果を表示しました。JSONをコピーできます。');
+}
 function notice(text){$('notice').textContent=text; if($('register')&&!$('register').hidden)$('saveStatus').textContent=text}
 function writable(){return !product||github.authenticated()}
 function authUI(){
@@ -27,12 +55,14 @@ $('nav').onclick=e=>{if(e.target.dataset.tab)tab(e.target.dataset.tab)};
 function fileURL(r,item){return base+'logos/'+encodeURIComponent(r.folder)+'/'+encodeURIComponent(item.file)}
 function imageURL(r,item){return !product&&mockAssets.has(r.folder+'/'+item.file)?mockAssets.get(r.folder+'/'+item.file):fileURL(r,item)}
 function sourceOK(s){if(!s)return true;try{return ['https:','http:'].includes(new URL(s).protocol)}catch{return false}}
-function grid(root,images,links,edit=false,sample=false){
+function grid(root,images,links,edit=false,sample=false,onSelect=null){
  root.replaceChildren();
  types.forEach((t,i)=>{
-  const box=el('div'),p=el('div',undefined,'preview'),info=el('p','未選択','muted');
+  const selectable=Boolean(onSelect&&images[i]);
+  const box=el('div'),p=el(selectable?'button':'div',undefined,selectable?'preview picker-choice':'preview'),info=el('p','未選択','muted');
+  if(selectable){p.type='button';p.disabled=true;p.setAttribute('aria-label',names[i]+'を選択');p.onclick=onSelect}
   box.append(el('strong',names[i]),p);
-  const show=()=>{p.replaceChildren();if(images[i]){const image=el('img');image.alt=names[i];image.onload=()=>info.textContent=image.naturalWidth+' × '+image.naturalHeight+' px / 比率 '+(image.naturalWidth/image.naturalHeight).toFixed(2);image.onerror=()=>info.textContent='読み込み失敗';image.src=images[i];p.append(image)}else{p.append(el('span',sample?(i?'FM':'FamilyMart'):'画像なし',sample?'placeholder':'muted'));info.textContent=sample?'説明用サンプル':'未選択'}};
+  const show=()=>{p.replaceChildren();if(images[i]){const image=el('img');image.alt=names[i];image.onload=()=>{info.textContent=image.naturalWidth+' × '+image.naturalHeight+' px / 比率 '+(image.naturalWidth/image.naturalHeight).toFixed(2);if(selectable)p.disabled=false};image.onerror=()=>{info.textContent='読み込み失敗';if(selectable)p.disabled=true};image.src=images[i];p.append(image)}else{p.append(el('span',sample?(i?'FM':'FamilyMart'):'画像なし',sample?'placeholder':'muted'));info.textContent=sample?'説明用サンプル':'未選択'}};
   show();box.append(info);
   if(edit){
    const up=el('div',undefined,'upload'),input=el('input');input.type='file';// Do not filter the iOS Files picker: validate the chosen file ourselves.
@@ -42,6 +72,7 @@ function grid(root,images,links,edit=false,sample=false){
    const clear=el('button','画像を削除');clear.type='button';clear.onclick=()=>{uploads[i]={remove:true};images[i]=null;show()};
    box.append(up,clear);
   }
+  if(onSelect){root.append(box);return}
   const label=el('label','出典URL（任意）'),input=el('input'),a=el('a','出典を開く');
   input.type='url';input.value=links[i]||'';input.placeholder='https://...';input.disabled=!edit;
   a.target='_blank';a.rel='noopener noreferrer';a.style.color='#80c9ff';
@@ -52,18 +83,19 @@ function grid(root,images,links,edit=false,sample=false){
 function card(r,manage){
  const c=el('article',undefined,'card');c.append(el('h2',r.brand),el('p',[r.qid,r.domain].filter(Boolean).join(' · ')));
  const g=el('div',undefined,'logos');c.append(g);
- grid(g,types.map(t=>{const item=r.logos.find(l=>l.type===t);return item?imageURL(r,item):null}),types.map(t=>r.logos.find(l=>l.type===t)?.source||''),false,r.sample);
+ const selection=pickerMode?makeLogoSelection(r.domain):null;
+ grid(g,types.map(t=>{const item=r.logos.find(l=>l.type===t);return item?imageURL(r,item):null}),types.map(t=>r.logos.find(l=>l.type===t)?.source||''),false,r.sample,selection?()=>pickerSelect(selection):null);
  c.append(el('p','利用条件：'+(r.rights||'未確認'),'muted'));
- if(manage&&writable()&&!r.sample){
+ if(!pickerMode&&manage&&writable()&&!r.sample){
   const e=el('button','編集'),d=el('button','削除');e.onclick=()=>edit(r);d.onclick=()=>remove(r);c.append(e,d);
- }else if(!manage&&!r.sample){for(const item of r.logos){const b=el('button',(item.type==='horizontal'?'横長':'シンボル')+' URLをコピー');b.onclick=async()=>{const url=fileURL(r,item);try{await navigator.clipboard.writeText(url);notice('URLをコピーしました')}catch{notice(url)}};c.append(b)}}
+ }else if(!pickerMode&&!manage&&!r.sample){for(const item of r.logos){const b=el('button',(item.type==='horizontal'?'横長':'シンボル')+' URLをコピー');b.onclick=async()=>{const url=fileURL(r,item);try{await navigator.clipboard.writeText(url);notice('URLをコピーしました')}catch{notice(url)}};c.append(b)}}
  return c;
 }
 function render(){
  const q=$('query').value.toLocaleLowerCase().trim();
- const found=rows.filter(r=>(r.brand+' '+(r.domain||'')).toLocaleLowerCase().includes(q));
- $('results').replaceChildren(...(found.length?found.map(r=>card(r,false)):[el('p','該当なし')]));
- $('queue').replaceChildren(...rows.filter(r=>!r.sample).map(r=>card(r,true)));authUI();
+ const found=rows.filter(r=>(r.brand+' '+(r.domain||'')).toLocaleLowerCase().includes(q)&&(!pickerMode||(makeLogoSelection(r.domain)&&r.logos?.some(item=>types.includes(item.type)&&item.file))));
+ $('results').replaceChildren(...(found.length?found.map(r=>card(r,false)):[el('p',pickerMode?'選択可能なロゴがありません':'該当なし')]));
+ if(!pickerMode)$('queue').replaceChildren(...rows.filter(r=>!r.sample).map(r=>card(r,true)));authUI();
 }
 $('query').oninput=render;
 function reset(){

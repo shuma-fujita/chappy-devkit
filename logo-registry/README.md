@@ -10,6 +10,19 @@
 - mock：メモリ内のみで追加・編集・削除。再読み込みで初期化。FamilyMartは公式画像ではないサンプル。実APIへの書き込みなし。
 - product：公開`index.json`から一覧を読み込む。管理者トークンで認証したときだけGitHub mainへ書き込む。
 
+## 汎用Logo Picker（公開・読み取り専用）
+[単独Picker](https://shuma-fujita.github.io/chappy-devkit/logo-registry/index.html?view=picker) / [鳥貴族の検索例](https://shuma-fujita.github.io/chappy-devkit/logo-registry/index.html?view=picker&q=%E9%B3%A5%E8%B2%B4%E6%97%8F)
+
+`index.html?view=picker` は検索・選択専用の画面。登録・管理・認証欄は非表示、ドメインとロゴ画像を登録したブランドのみ選択可能。任意の `q=` で検索語を初期入力する。横長画像・シンボル画像のどちらをタップしても同じブランドのドメインを選択し、画像種別の使い分けは利用側で決める。
+
+画像タップ時にはJSONを画面に表示してコピー可能にする。iframe内ではさらに、親ウィンドウへ標準の `postMessage` で次のJSON互換オブジェクトを通知する。特定のアプリ、OSM、保存先を知らない汎用機能。
+
+```json
+{"type":"logo-selected","version":1,"domain":"torikizoku.co.jp"}
+```
+
+送信先オリジンは原則 `document.referrer` から求める。参照元を隠す環境では `targetOrigin=https%3A%2F%2Fexample.com` のように明示可能（URLのオリジン部分のみ）。特定できない場合は通知せずJSONコピーに留め、`'*'` で送信しない。呼び出し元は `event.source === iframe.contentWindow` に加え `event.origin` を検証し、`type`・`version`・`domain` の形式を確認すること。GitHub Pagesでは異なるリポジトリでも同じオリジンになり得るため、originだけに依存しない。認証・保存APIは提供しない。
+
 ## データ構造
 ```
 logo-registry/
