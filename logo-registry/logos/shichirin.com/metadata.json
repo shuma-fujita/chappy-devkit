@@ -1,0 +1,20 @@
+{
+  "id": "a209ddcf-c944-4597-968d-f253c699c619",
+  "folder": "shichirin.com",
+  "brand": "備長炭火ホルモン焼しちりん",
+  "domain": "shichirin.com",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-03T10:06:41.457Z",
+  "updatedAt": "2026-12-03T10:06:41.457Z",
+  "logos": [
+    {
+      "type": "horizontal",
+      "file": "horizontal.jpg",
+      "source": "https://www.shichirin.com/img/header/shichirin-logo.jpg",
+      "width": 206,
+      "height": 89,
+      "ratio": 2.3146
+    }
+  ]
+}
