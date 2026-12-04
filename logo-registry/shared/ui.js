@@ -13,6 +13,16 @@ let editing=null,uploads=[null,null],sources=['',''],busy=false;
 const detailCache=new Map(),detailPending=new Map(),detailErrors=new Map();
 let listingGeneration=0;
 const mockAssets=new Map();
+// Use the actual Komorebi P154 reverse implementation when a mock preview needs it.
+// Neither image bytes nor configuration are saved by this preview.
+const KOMOREBI_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=commons-reverse-shared-20261204';
+let sharedReversePromise=null;
+function loadSharedReverse(){
+ if(!sharedReversePromise)sharedReversePromise=import(KOMOREBI_REVERSE_URL).catch(error=>{
+  sharedReversePromise=null;throw error;
+ });
+ return sharedReversePromise;
+}
 document.body.innerHTML='<main><header><div><small>CHAPPY DEVKIT / LOGO REGISTRY</small><h1>Logo Registry</h1></div><span class="tag" id="mode"></span></header><p>ブランドのロゴを探す・登録する・管理する。</p><nav id="nav"><button data-tab="search" aria-selected="true">検索・一覧</button><button data-tab="register">新規登録</button><button data-tab="manage">管理・承認</button></nav><div class="card" id="auth"><strong>管理者モード</strong><p id="authText" class="muted"></p><div class="line" id="loginBox"><input id="token" type="password" autocomplete="off" placeholder="GitHub fine-grained PAT"><button id="login">認証</button></div><button id="logout" hidden>ログアウト</button></div><section id="search"><label>ブランド名 / ドメイン<input id="query" placeholder="FamilyMart / family.co.jp"></label><div id="results"></div></section><section id="register" hidden><form class="card" id="form"><h2 id="formTitle">ブランド登録</h2><label>ブランド名（任意）<input name="brand" maxlength="150"></label><label>Wikidata QID（任意）<input name="qid" pattern="Q[0-9]+" placeholder="Q123"></label><label>ドメイン（必須）<input name="domain" placeholder="example.co.jp" required></label><label>利用条件・権利情報（任意）<input name="rights"></label><div id="newlogos" class="logos"></div><div class="line"><button id="save" class="primary">保存する</button><button type="button" id="cancel" hidden>キャンセル</button></div><p id="saveStatus" role="status" aria-live="polite"></p><p id="help" class="muted"></p></form></section><section id="manage" hidden><h2>管理・承認</h2><p id="manageHelp"></p><div id="queue"></div></section><p id="notice" role="status" aria-live="polite"></p><footer id="footer" class="muted"></footer></main>';
 $('mode').textContent=pickerMode?'PICKER · 公開選択':product?'PRODUCT · 公開閲覧':'MOCK · 管理者（仮）';
 $('help').textContent=product?'保存するとGitHub mainに自動コミットされます。Pages反映は別途です。':'この画面内の仮保存です。再読み込みで消えます。';
@@ -68,7 +78,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null){
   const selectable=Boolean(onSelect&&images[i]);
   const box=el('div'),p=el(selectable?'button':'div',undefined,selectable?'preview picker-choice':'preview'),info=el('p','未選択','muted');
   if(selectable){p.type='button';p.disabled=true;p.setAttribute('aria-label',names[i]+'を選択');p.onclick=onSelect}
-  // Background affects only the preview surface; the stored image is untouched.
+  // The white/black/checker surface is separate from reverse image conversion.
   const background=el('div',undefined,'preview-background');
   background.setAttribute('role','group');
   background.setAttribute('aria-label',names[i]+'のプレビュー背景');
@@ -85,7 +95,81 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null){
   }
   p.dataset.previewBackground='checker';
   box.append(el('strong',names[i]),p,background);
-  const show=()=>{p.replaceChildren();if(images[i]){const image=el('img');image.alt=names[i];image.onload=()=>{info.textContent=image.naturalWidth+' × '+image.naturalHeight+' px / 比率 '+(image.naturalWidth/image.naturalHeight).toFixed(2);if(selectable)p.disabled=false};image.onerror=()=>{info.textContent='読み込み失敗';if(selectable)p.disabled=true};image.src=images[i];p.append(image)}else{p.append(el('span',sample?(i?'FM':'FamilyMart'):'画像なし',sample?'placeholder':'muted'));info.textContent=sample?'説明用サンプル':'未選択'}};
+  // Hold the untouched source image. All reverse modes start from that same image.
+  let sourceImage=null,loadGeneration=0,reverseGeneration=0,reverseMode='none';
+  const reverseStatus=el('p','','preview-reverse-status');
+  const applyReverse=async()=>{
+   const generation=++reverseGeneration;
+   if(!sourceImage)return;
+   if(reverseMode==='none'){
+    p.replaceChildren(sourceImage);
+    reverseStatus.textContent='元画像（加工なし）';
+    return;
+   }
+   reverseStatus.textContent='KomorebiのP154共通処理を実行中…';
+   try{
+    const algorithms=await loadSharedReverse();
+    if(generation!==reverseGeneration||!p.isConnected)return;
+    const result=(reverseMode==='full'
+     ?algorithms.reverseCommonsColors:algorithms.reverseBottomCommonsColors)(sourceImage);
+    if(generation!==reverseGeneration||!p.isConnected)return;
+    if(!result){
+     p.replaceChildren(sourceImage);
+     reverseStatus.textContent='この画像では変換対象を検出できませんでした（元画像を表示）。';
+     return;
+    }
+    p.replaceChildren(result.image);
+    reverseStatus.textContent='P154と同じ変換結果 · 推定背景 #'+result.background.toString(16).padStart(6,'0').toUpperCase();
+   }catch(error){
+    if(generation!==reverseGeneration||!p.isConnected)return;
+    p.replaceChildren(sourceImage);
+    reverseStatus.textContent='共通reverseを実行できません：'+String(error?.message||error).slice(0,140);
+   }
+  };
+  if(!product&&!sample){
+   const reverseControls=el('div',undefined,'preview-reverse');
+   reverseControls.setAttribute('role','group');
+   reverseControls.setAttribute('aria-label',names[i]+'のreverseプレビュー（保存されません）');
+   for(const [mode,label] of [['none','元画像'],['full','Reverse'],['bottom','Reverse Bottom']]){
+    const button=el('button',label,'preview-reverse-choice');
+    button.type='button';
+    button.setAttribute('aria-pressed',String(mode==='none'));
+    button.onclick=()=>{
+     reverseMode=mode;
+     for(const control of reverseControls.children)
+      control.setAttribute('aria-pressed',String(control===button));
+     void applyReverse();
+    };
+    reverseControls.append(button);
+   }
+   reverseStatus.textContent='画像を選択するとreverseを確認できます。設定・画像は保存されません。';
+   box.append(reverseControls,reverseStatus);
+  }
+  const show=()=>{
+   const generation=++loadGeneration;
+   ++reverseGeneration;sourceImage=null;p.replaceChildren();
+   if(images[i]){
+    const image=el('img');image.alt=names[i];
+    image.onload=()=>{
+     if(generation!==loadGeneration||!p.isConnected)return;
+     sourceImage=image;
+     info.textContent=image.naturalWidth+' × '+image.naturalHeight+' px / 比率 '+(image.naturalWidth/image.naturalHeight).toFixed(2);
+     if(selectable)p.disabled=false;
+     if(!product&&!sample)void applyReverse();
+    };
+    image.onerror=()=>{
+     if(generation!==loadGeneration||!p.isConnected)return;
+     info.textContent='読み込み失敗';
+     if(selectable)p.disabled=true;
+     if(!product&&!sample)reverseStatus.textContent='画像を読み込めないためreverseを実行できません。';
+    };
+    image.src=images[i];p.append(image);
+   }else{
+    p.append(el('span',sample?(i?'FM':'FamilyMart'):'画像なし',sample?'placeholder':'muted'));
+    info.textContent=sample?'説明用サンプル':'未選択';
+    if(!product&&!sample)reverseStatus.textContent='画像を選択するとreverseを確認できます。設定・画像は保存されません。';
+   }
+  };
   show();box.append(info);
   if(edit){
    const up=el('div',undefined,'upload'),input=el('input');input.type='file';// Do not filter the iOS Files picker: validate the chosen file ourselves.

@@ -15,3 +15,11 @@ button.picker-choice:disabled{cursor:default;opacity:.7}
 .preview-background-choice[aria-pressed="true"]{background:#27654f;border-color:#80e6c5;color:#fff}
 .upload-status{margin:9px 0 0;font-size:12px;line-height:1.5;color:#c4e2d4;overflow-wrap:anywhere;white-space:pre-wrap}
 .upload-status.is-error{color:#ffbba9}
+
+/* Same preview sizing for image originals and shared P154 Canvas results. */
+.preview canvas{max-width:95%;max-height:125px;width:auto;height:auto;object-fit:contain}
+.preview-reverse{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.preview-reverse-choice{font-size:12px;min-height:32px;padding:5px 8px;flex:1;min-width:0}
+.preview-reverse-choice[aria-pressed="true"]{background:#27654f;border-color:#80e6c5;color:#fff}
+.preview-reverse-status{min-height:2.8em;margin:7px 0 4px;font-size:12px;line-height:1.5;color:#b9dbc8;overflow-wrap:anywhere}
+@media(max-width:460px){.preview canvas{max-height:95px}}
