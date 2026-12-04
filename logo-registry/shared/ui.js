@@ -101,25 +101,56 @@ function separateLogoLayer(original,painted,backgroundRGB){
  const matte=backgroundRGB==null?
   (corners[0][0]<<16)|(corners[0][1]<<8)|corners[0][2]:backgroundRGB;
  const bg=[(matte>>16)&255,(matte>>8)&255,matte&255];
- for(let i=0;i<data.length;i+=4){
-  let alpha;
-  if(transparent){
-   // Retain original anti-aliased coverage instead of threshold-cutting text.
-   alpha=originalData[i+3]/255;
-  }else{
-   const difference=Math.max(...[0,1,2].map(c=>Math.abs(data[i+c]-bg[c])));
-   alpha=difference<=2?0:Math.min(1,difference/32);
+ // A full-width opaque background may contain multiple horizontal color bands.
+ // Compare the original left/right edges, then use the corresponding transformed
+ // row edge color as the matte. This removes reverse-only rectangular stripes
+ // without erasing differently colored lettering or using brand-specific rules.
+ const rowMattes=new Array(h).fill(null);
+ if(!transparent&&original!==painted&&w>=6){
+  const near=(dataA,i,dataB,j,tolerance)=>[0,1,2].every(c=>
+   Math.abs(dataA[i+c]-dataB[j+c])<=tolerance);
+  for(let y=0;y<h;y++){
+   const left=y*w*4,right=(y*w+w-1)*4;
+   if(originalData[left+3]<248||originalData[right+3]<248||
+      !near(originalData,left,originalData,right,8)||
+      !near(data,left,data,right,8))continue;
+   // The edge color must cover a meaningful part of the row, not merely
+   // match two coincidental points of a detailed illustration.
+   let backgroundSamples=0,samples=0;
+   const step=Math.max(1,Math.floor(w/32));
+   for(let x=0;x<w;x+=step){
+    const index=(y*w+x)*4;
+    samples++;
+    if(originalData[index+3]>=248&&near(originalData,index,originalData,left,12))
+     backgroundSamples++;
+   }
+   if(backgroundSamples/samples<0.4)continue;
+   rowMattes[y]=[data[left],data[left+1],data[left+2]];
   }
-  if(alpha<=0){
-   data[i]=data[i+1]=data[i+2]=data[i+3]=0;
-   continue;
+ }
+ for(let y=0;y<h;y++){
+  const rowBg=rowMattes[y]||bg;
+  for(let x=0;x<w;x++){
+   const i=(y*w+x)*4;
+   let alpha;
+   if(transparent){
+    // Retain original anti-aliased coverage instead of threshold-cutting text.
+    alpha=originalData[i+3]/255;
+   }else{
+    const difference=Math.max(...[0,1,2].map(c=>Math.abs(data[i+c]-rowBg[c])));
+    alpha=difference<=2?0:Math.min(1,difference/32);
+   }
+   if(alpha<=0){
+    data[i]=data[i+1]=data[i+2]=data[i+3]=0;
+    continue;
+   }
+   if(alpha<1){
+    // The legacy reverse is precomposited. Unmatte to avoid edge halos.
+    for(let c=0;c<3;c++)
+     data[i+c]=Math.max(0,Math.min(255,Math.round((data[i+c]-rowBg[c]*(1-alpha))/alpha)));
+   }
+   data[i+3]=Math.round(alpha*255);
   }
-  if(alpha<1){
-   // The legacy reverse is precomposited. Unmatte to avoid edge halos.
-   for(let c=0;c<3;c++)
-    data[i+c]=Math.max(0,Math.min(255,Math.round((data[i+c]-bg[c]*(1-alpha))/alpha)));
-  }
-  data[i+3]=Math.round(alpha*255);
  }
  layerCtx.putImageData(layerImage,0,0);
  return layer;
