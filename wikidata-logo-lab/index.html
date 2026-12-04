@@ -10,6 +10,15 @@
 <main><div class="toolbar"><button id="load">松戸のロゴを取得・分析</button><input id="filter" placeholder="店舗名・QIDで調査対象を指定（空欄で全件）"><select id="sort"><option value="name">店舗名順</option><option value="coverage">不透明率順</option><option value="difference">判定差がある順</option></select></div><div id="diagnostics" role="status" style="font-size:.84rem;line-height:1.6;white-space:pre-wrap;margin:8px 0;color:#475a4e"></div><div id="status" role="status">「松戸のロゴを取得・分析」を押すと、最新の地図データを読み込みます。</div><div id="grid" class="grid"></div><footer>データはブラウザで直接取得します。Komorebi本体・OSM・Wikidataへ書き込みません。Commons画像の取得やCanvas画素読取が失敗した場合は失敗と表示します。色は推定値であり、看板の正解色を保証しません。</footer></main>
 <script>
 'use strict';
+// Reuse the production P154 reverse algorithms; only the alpha-layer study below is experimental.
+const COMMON_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=commons-reverse-shared-20261204';
+let reverseModulePromise=null;
+function loadSharedReverse(){
+ if(!reverseModulePromise)reverseModulePromise=import(COMMON_REVERSE_URL).catch(error=>{
+  reverseModulePromise=null;throw error;
+ });
+ return reverseModulePromise;
+}
 const BASE='https://raw.githubusercontent.com/shuma-fujita/komorebi/main/komorebi3d/maps/data/tiles-2km-geofabrik/';
 const WIKIDATA='https://www.wikidata.org/w/api.php?origin=*&format=json&action=wbgetentities&props=claims&ids=';
 const COMMONS='https://commons.wikimedia.org/w/api.php?origin=*&format=json&action=query&prop=imageinfo&iiprop=url&iiurlwidth=512&titles=';
@@ -21,59 +30,6 @@ async function json(url){const r=await fetch(url,{credentials:'omit'});if(!r.ok)
 function pickLogo(entity){const now=Date.now();const score=s=>{if(s.rank==='deprecated'||s.mainsnak?.snaktype!=='value')return -1;const q=s.qualifiers||{},dates=k=>(q[k]||[]).map(x=>Date.parse(x.datavalue?.value?.time?.replace(/^\+/,''))).filter(Number.isFinite);const starts=dates('P580'),ends=dates('P582');if(starts.length&&Math.min(...starts)>now||ends.length&&Math.max(...ends)<now)return -1;return(s.rank==='preferred'?100:0)+(starts.length?10:0)+(starts.length?Math.max(...starts)/1e14:0)};return(entity?.claims?.P154||[]).map((s,i)=>({s,i,n:score(s)})).filter(x=>x.n>=0&&typeof x.s.mainsnak?.datavalue?.value==='string').sort((a,b)=>b.n-a.n||a.i-b.i)[0]?.s.mainsnak.datavalue.value||null}
 function bucket(p){return(p[0]>>4)*256+(p[1]>>4)*16+(p[2]>>4)}
 function most(pixels){const m=new Map();for(const p of pixels){if(p[3]!==255)continue;const k=bucket(p);if(!m.has(k))m.set(k,[]);m.get(k).push(p)}const g=[...m.values()].sort((a,b)=>b.length-a.length)[0];if(!g)return null;const avg=[0,1,2].map(i=>g.reduce((s,p)=>s+p[i],0)/g.length);const distance=p=>p.slice(0,3).reduce((s,x,i)=>s+(x-avg[i])**2,0);return rgb(g.reduce((a,p)=>distance(p)<distance(a)?p:a))}
-// Devkit-only SMBC surrounding-wall experiment; original logo pixels are unchanged.
-function sampleUpperPanelColor(img){
- const w=img.naturalWidth,h=img.naturalHeight,c=document.createElement('canvas');
- c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});
- if(!ctx)return null;ctx.drawImage(img,0,0);
- const data=ctx.getImageData(0,0,w,h).data,counts=new Map();
- for(let y=Math.floor(h*.08);y<Math.floor(h*.42);y+=2)
-  for(let x=Math.floor(w*.08);x<Math.floor(w*.92);x+=2){
-   const i=(y*w+x)*4;if(data[i+3]<240)continue;
-   const key=((data[i]>>4)<<8)|((data[i+1]>>4)<<4)|(data[i+2]>>4);
-   const group=counts.get(key)||{n:0,r:0,g:0,b:0};
-   group.n++;group.r+=data[i];group.g+=data[i+1];group.b+=data[i+2];counts.set(key,group);
-  }
- const top=[...counts.values()].sort((a,b)=>b.n-a.n)[0];
- return top&&top.n>=20?rgb([Math.round(top.r/top.n),Math.round(top.g/top.n),Math.round(top.b/top.n)]):null;
-}
-// reverseBottom: keep the upper logo unchanged; turn only the separated lower lettering white on the sampled green wall.
-function reverseBottom(img){
- const w=img.naturalWidth,h=img.naturalHeight,color=sampleUpperPanelColor(img);
- if(!color)return null;
- const source=document.createElement('canvas');source.width=w;source.height=h;
- const sc=source.getContext('2d',{willReadFrequently:true});if(!sc)return null;
- sc.drawImage(img,0,0);const pixels=sc.getImageData(0,0,w,h).data;
- const rowCounts=new Array(h).fill(0);
- for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(pixels[(y*w+x)*4+3]>80)rowCounts[y]++;
- const threshold=Math.max(2,w*.015);
- const active=rowCounts.map((n,y)=>n>threshold?y:-1).filter(y=>y>=0);
- if(!active.length)return null;
- let split=-1,longest=0,run=0,start=0;
- for(let y=active[0];y<=active[active.length-1];y++){
-  if(rowCounts[y]<=threshold){if(!run)start=y;run++;}
-  else{if(run>longest){longest=run;split=start+Math.floor(run/2);}run=0;}
- }
- if(longest<Math.max(3,h*.015)||split<0||split>h*.85)return null;
- const result=document.createElement('canvas');result.width=w;result.height=h;
- const ctx=result.getContext('2d');if(!ctx)return null;
- ctx.fillStyle=hex(color);ctx.fillRect(0,0,w,h);
- // Preserve the original upper-panel pixels and alpha; do not reverse the SMBC mark.
- ctx.drawImage(img,0,0);
- // Convert only visible pixels below the transparent separator to white, retaining their alpha edges.
- const lower=sc.getImageData(0,0,w,h);
- for(let y=split+1;y<h;y++)for(let x=0;x<w;x++){
-  const i=(y*w+x)*4;if(lower.data[i+3]===0)continue;
-  lower.data[i]=255;lower.data[i+1]=255;lower.data[i+2]=255;
- }
- const lettering=document.createElement('canvas');lettering.width=w;lettering.height=h;
- const lc=lettering.getContext('2d');if(!lc)return null;
- lc.putImageData(lower,0,0);
- // Erase the old green lettering from the composite before adding the white version.
- ctx.fillStyle=hex(color);ctx.fillRect(0,split+1,w,h-split-1);
- ctx.drawImage(lettering,0,0);
- return {url:result.toDataURL('image/png'),color,split};
-}
 function extractPalette(img){
  const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);
@@ -114,68 +70,10 @@ function analyze(img){
  const proposal=edgeShare>=.45&&insideShare>=.35?candidate:null;
  return{current,proposal,opaque:opaque/(w*h),visible:visible/(w*h),edgeShare,insideShare,reason:proposal==null?'面の確証不足':'面の候補あり'};
 }
-// Preview-only copy of Komorebi main's Commons color-reversal algorithm.
-function reverseCommonsColors(image){
- const w=image.naturalWidth,h=image.naturalHeight;
- const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
- const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
- ctx.drawImage(image,0,0);
- const pixels=ctx.getImageData(0,0,w,h),data=pixels.data;
- const read=(x,y)=>{const i=(y*w+x)*4;return [data[i],data[i+1],data[i+2],data[i+3]];};
- const corners=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y])=>read(x,y));
- const transparent=corners.every(p=>p[3]<32);
- const background=transparent?[255,255,255]:
-  [0,1,2].map(c=>Math.round(corners.reduce((sum,p)=>sum+p[c],0)/4));
- const distance=(p,q)=>Math.sqrt([0,1,2].reduce((sum,c)=>sum+(p[c]-q[c])**2,0));
- const bins=new Map(),step=Math.max(1,Math.floor(Math.max(w,h)/512));
- for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){
-  const p=read(x,y);
-  if(p[3]<224||(!transparent&&distance(p,background)<55))continue;
-  const key=((p[0]>>5)<<6)|((p[1]>>5)<<3)|(p[2]>>5);
-  const bin=bins.get(key)||{count:0,sum:[0,0,0]};
-  bin.count++;for(let c=0;c<3;c++)bin.sum[c]+=p[c];
-  bins.set(key,bin);
- }
- const dominant=[...bins.values()].sort((a,b)=>b.count-a.count)[0];
- if(!dominant)return null;
- const primary=dominant.sum.map(sum=>Math.round(sum/dominant.count));
- // Transparent Commons logos: swap their dominant lettering with the
- // transparent (white) field; secondary accent colors remain unchanged.
- // Opaque logos: exchange their dominant foreground with the corner field.
- const targetBackground=primary,targetLetter=background;
- // Classify the whole dominant color family, not only pixels close to its
- // average RGB. This handles antialiased and shaded glyphs without converting
- // a differently hued accent (for example, a red swoosh) into white.
- const chroma=p=>{const mean=(p[0]+p[1]+p[2])/3;return p.map(v=>v-mean);};
- const dominantChroma=chroma(primary);
- const dominantLength=Math.hypot(...dominantChroma);
- const sameColorFamily=p=>{
-  if(distance(p,primary)<85)return true;
-  const v=chroma(p),length=Math.hypot(...v);
-  if(length<12||dominantLength<12)return false;
-  const similarity=v.reduce((sum,c,i)=>sum+c*dominantChroma[i],0)/(length*dominantLength);
-  return similarity>0.88;
- };
- for(let i=0;i<data.length;i+=4){
-  const p=[data[i],data[i+1],data[i+2]],alpha=data[i+3]/255;
-  const isLetter=alpha>0&&sameColorFamily(p);
-  const isBackground=!transparent&&distance(p,background)<55;
-  for(let c=0;c<3;c++){
-   const color=isLetter?targetLetter[c]:isBackground?targetBackground[c]:p[c];
-   // Preserve soft alpha only at the boundary of the detected color family.
-   const coverage=isLetter?Math.min(1,alpha*8):alpha;
-   data[i+c]=Math.round(color*coverage+targetBackground[c]*(1-coverage));
-  }
-  data[i+3]=255;
- }
- ctx.putImageData(pixels,0,0);
- return {image:canvas,background:(primary[0]<<16)|(primary[1]<<8)|primary[2]};
-}
-
 // Experimental alpha-layer reverse: sample the dominant opaque ink color,
 // then composite white replacement ink over that color using source alpha.
 // Other ink hues keep their original RGB and alpha (no brand-specific rules).
-function reverseAlphaLayers(image){
+async function reverseAlphaLayers(image){
  const w=image.naturalWidth,h=image.naturalHeight;
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
@@ -185,7 +83,7 @@ function reverseAlphaLayers(image){
  const corners=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y])=>at(x,y));
  const transparent=corners.every(p=>p[3]<32);
  if(!transparent){
-  const fallback=reverseCommonsColors(image);
+  const fallback=(await loadSharedReverse()).reverseCommonsColors(image);
   if(fallback)fallback.diagnostic={mode:'不透明画像：従来方式へフォールバック',note:'Alpha実験の画素別診断は透明背景のみ対象'};
   return fallback;
  }
@@ -490,7 +388,7 @@ async function resolve(row){
  const page=Object.values(info.query?.pages||{}).find(x=>x.imageinfo?.length);const url=page?.imageinfo?.[0]?.thumburl||page?.imageinfo?.[0]?.url;
  if(!url)throw Error('Commons画像URLなし');
  const parsed=new URL(url);if(parsed.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(parsed.hostname))throw Error('画像ホスト不正');
- row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);try{row.palette=extractPalette(img)}catch(error){row.paletteError=error.message;}row.reverseBottom=signConfigs?.[row.qid]?.['reverse-bottom']?reverseBottom(img):null;row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signConfigs?.[row.qid]?.background??null;row.experimentalBackground=null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;row.edgeComparison=row.edgeCleanup?inspectEdgeCleanupComparison(img,row.edgeCleanup.url,row.fixedBackground??0xffffff):null;row.edgeArtifacts=row.edgeCleanup?inspectEdgeArtifacts(img,row.fixedBackground??0xffffff):null;if(signConfigs?.[row.qid]?.reverse){const reversed=reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
+ row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);try{row.palette=extractPalette(img)}catch(error){row.paletteError=error.message;}const reverseBottomResult=signConfigs?.[row.qid]?.['reverse-bottom']?(await loadSharedReverse()).reverseBottomCommonsColors(img):null;row.reverseBottom=reverseBottomResult?{url:reverseBottomResult.image.toDataURL('image/png'),color:reverseBottomResult.background}:null;row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signConfigs?.[row.qid]?.background??null;row.experimentalBackground=null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;row.edgeComparison=row.edgeCleanup?inspectEdgeCleanupComparison(img,row.edgeCleanup.url,row.fixedBackground??0xffffff):null;row.edgeArtifacts=row.edgeCleanup?inspectEdgeArtifacts(img,row.fixedBackground??0xffffff):null;if(signConfigs?.[row.qid]?.reverse){const reversed=await reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
  }catch(e){row.state='error';row.error=e.message}
 }
 function diagnosticText(d,qid){
