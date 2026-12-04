@@ -157,8 +157,8 @@ function separateLogoLayer(original,painted,backgroundRGB){
 }
 function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=false){
  root.replaceChildren();
- // Only mock's search reference card uses a single switching preview.
- const singleSimulator=reference&&!product&&!pickerMode&&!sample;
+ // Both mock and product search cards use the same single-preview simulator.
+ const singleSimulator=reference&&!pickerMode&&!sample;
  root.classList.toggle('simulator-single',singleSimulator);
  const simulatorPanels=[],simulatorTabs=[];
  if(singleSimulator){
@@ -179,9 +179,8 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
  }
  types.forEach((t,i)=>{
   const selectable=Boolean(onSelect&&images[i]);
-  // Reference cards in mock and product; never registration/editing, management or Picker.
-  const reversePreviewEnabled=reference&&!sample&&!pickerMode;
-  const simulatorEnabled=reversePreviewEnabled&&!product;
+  // Search references only; registration/editing, management and Picker remain unchanged.
+  const simulatorEnabled=singleSimulator;
   const box=el('div'),p=el(selectable?'button':'div',undefined,selectable?'preview picker-choice':'preview'),info=el('p','未選択','muted');
   if(singleSimulator){box.hidden=i!==0;simulatorPanels.push(box)}
   if(selectable){p.type='button';p.disabled=true;p.setAttribute('aria-label',names[i]+'を選択');p.onclick=onSelect}
@@ -228,26 +227,25 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   const reverseStatus=el('p','','preview-reverse-status');
   const displayOriginal=()=>{
    if(!sourceImage)return;
-   if(simulatorEnabled&&previewBackground){
+   if(previewBackground){
     if(!sourceLogoLayer){
      try{sourceLogoLayer=separateLogoLayer(sourceImage,sourceImage,null)}
      catch{/* Keep the source if browser pixel readback is unavailable. */}
     }
     p.replaceChildren(sourceLogoLayer||sourceImage);
    }else p.replaceChildren(sourceImage);
-   if(simulatorEnabled)paintBackground();
+   paintBackground();
   };
   const applyReverse=async()=>{
    const generation=++reverseGeneration;
    reverseBackground=null;
-   if(!sourceImage){if(simulatorEnabled)paintBackground();return}
+   if(!sourceImage){paintBackground();return}
    if(reverseMode==='none'){
     displayOriginal();
-    reverseStatus.textContent=simulatorEnabled?
-     '元画像を表示中（設定は保存されません）':'元画像（加工なし）';
+    reverseStatus.textContent='元画像を表示中（設定は保存されません）';
     return;
    }
-   if(simulatorEnabled)paintBackground();
+   paintBackground();
    reverseStatus.textContent='KomorebiのP154共通処理を実行中…';
    try{
     const algorithms=await loadSharedReverse();
@@ -256,36 +254,31 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     if(generation!==reverseGeneration||!p.isConnected)return;
     if(!result){
      p.replaceChildren(sourceImage);
-     if(simulatorEnabled)paintBackground();
+     paintBackground();
      reverseStatus.textContent='この画像では変換対象を検出できませんでした（元画像を表示）。';
      return;
     }
-    if(simulatorEnabled){
-     // Draw artwork and preview background in independent layers.
-     let layer=null;
-     try{layer=separateLogoLayer(sourceImage,result.image,result.background)}
-     catch{/* Fall back to the shared reverse image if separation fails. */}
-     p.replaceChildren(layer||result.image);
-     reverseBackground='#'+result.background.toString(16).padStart(6,'0').toUpperCase();
-     paintBackground();
-     reverseStatus.textContent=layer?
-      'Reverseロゴと背景を分離して表示中（新SVG画質処理は未実装）':
-      '背景を分離できない画像のため従来表示を使用中';
-    }else{
-     p.replaceChildren(result.image);
-     reverseStatus.textContent='P154と同じ変換結果 · 推定背景 #'+result.background.toString(16).padStart(6,'0').toUpperCase();
-    }
+    // Shared Reverse output, with its background removed for both UI modes.
+    let layer=null;
+    try{layer=separateLogoLayer(sourceImage,result.image,result.background)}
+    catch{/* Fall back to the shared reverse image if separation fails. */}
+    p.replaceChildren(layer||result.image);
+    reverseBackground='#'+result.background.toString(16).padStart(6,'0').toUpperCase();
+    paintBackground();
+    reverseStatus.textContent=layer?
+     'Reverseロゴと背景を分離して表示中（新SVG画質処理は未実装）':
+     '背景を分離できない画像のため従来表示を使用中';
    }catch(error){
     if(generation!==reverseGeneration||!p.isConnected)return;
     displayOriginal();
     reverseStatus.textContent='共通reverseを実行できません：'+String(error?.message||error).slice(0,140);
    }
   };
-  if(reversePreviewEnabled){
+  if(simulatorEnabled){
    const reverseControls=el('div',undefined,'preview-reverse');
    reverseControls.setAttribute('role','group');
    reverseControls.setAttribute('aria-label',names[i]+'のreverseプレビュー（保存されません）');
-   for(const [mode,label] of simulatorEnabled?[['none','OFF'],['full','ON']]:[['none','元画像'],['full','Reverse']]){
+   for(const [mode,label] of [['none','OFF'],['full','ON']]){
     const button=el('button',label,'preview-reverse-choice');
     button.type='button';
     button.setAttribute('aria-pressed',String(mode==='none'));
@@ -297,8 +290,8 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     };
     reverseControls.append(button);
    }
-   reverseStatus.textContent='画像を選択するとreverseを確認できます。設定・画像は保存されません。';
-   if(simulatorEnabled){
+   reverseStatus.textContent='画像を選択するとReverseを確認できます。設定・画像は保存されません。';
+   {
     const heading=el('strong','表示シミュレーター','simulator-heading');
     const reverseRow=el('div',undefined,'simulator-row');
     reverseRow.append(el('span','Reverse','simulator-label'),reverseControls);
@@ -358,8 +351,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
      void applyReverse();
     };
     box.append(heading,resetButton,reverseRow,backgroundHeading,manualWrap,resultRow,reverseStatus);
-    background.hidden=true;
-   }else box.append(reverseControls,reverseStatus);
+   }
   }
   const show=()=>{
    const generation=++loadGeneration;
@@ -372,19 +364,19 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
      if(simulatorEnabled)paintBackground()
      info.textContent=image.naturalWidth+' × '+image.naturalHeight+' px / 比率 '+(image.naturalWidth/image.naturalHeight).toFixed(2);
      if(selectable)p.disabled=false;
-     if(reversePreviewEnabled)void applyReverse();
+     if(simulatorEnabled)void applyReverse();
     };
     image.onerror=()=>{
      if(generation!==loadGeneration||!p.isConnected)return;
      info.textContent='読み込み失敗';
      if(selectable)p.disabled=true;
-     if(reversePreviewEnabled)reverseStatus.textContent='画像を読み込めないためreverseを実行できません。';
+     if(simulatorEnabled)reverseStatus.textContent='画像を読み込めないためreverseを実行できません。';
     };
     image.src=images[i];p.append(image);
    }else{
     p.append(el('span',sample?(i?'FM':'FamilyMart'):'画像なし',sample?'placeholder':'muted'));
     info.textContent=sample?'説明用サンプル':'未選択';
-    if(reversePreviewEnabled)reverseStatus.textContent='画像を選択するとreverseを確認できます。設定・画像は保存されません。';
+    if(simulatorEnabled)reverseStatus.textContent='画像を選択するとreverseを確認できます。設定・画像は保存されません。';
    }
   };
   show();box.append(info);
