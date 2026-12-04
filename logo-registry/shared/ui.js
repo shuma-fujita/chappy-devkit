@@ -47,7 +47,7 @@ const mockAssets=new Map();
 const simulatorSessions=new Map();
 // Use the actual Komorebi P154 reverse implementation for reference previews.
 // Neither image bytes nor configuration are saved by this preview.
-const KOMOREBI_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=svg-vector-preview-v2-20261205';
+const KOMOREBI_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=svg-vector-preview-v3-20261205';
 let sharedReversePromise=null,sharedReverseUtils=null;
 function loadSharedReverse(){
  if(!sharedReversePromise)sharedReversePromise=import(KOMOREBI_REVERSE_URL).then(module=>{
@@ -182,11 +182,11 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   // Null leaves the source image untouched over the transparency checkerboard.
   let previewBackground=simState?.logos[i].background||null,reverseBackground=null;
   const validHex=value=>/^#[0-9a-f]{6}$/i.test(value);
-  let backgroundValue=null;
+  let backgroundValue=null,vectorResult=false,vectorCutout=false;
   const paintBackground=()=>{
    // Match the full preview surface to the shared reverse result when no
    // override is chosen; an untouched transparent image retains checkerboard.
-   const color=previewBackground||(reversed?reverseBackground:null);
+   const color=reversed&&vectorResult?(vectorCutout?null:reverseBackground):previewBackground||(reversed?reverseBackground:null);
    if(color){
     p.style.background=color;
     p.dataset.previewBackground='custom';
@@ -205,19 +205,20 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     const algorithms=await loadSharedReverse();
     const response=await fetch(source.src,{credentials:'omit'});
     if(!response.ok)throw new Error('SVG fetch failed');
-    const vector=algorithms.reverseSvgColors(validateSVG(await response.text()),{reversed});
+    const vector=algorithms.reverseSvgColors(validateSVG(await response.text()),{reversed,background:previewBackground});
     if(!vector)throw new Error('未対応のSVG構造');
     const image=el('img');image.alt=source.alt;
     image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector.svg);
     await image.decode();
     if(generation!==reverseGeneration||!p.isConnected)return;
     p.replaceChildren(image);
+    vectorResult=true;vectorCutout=vector.transparentCutout===true;
     reverseBackground=vector.background===null?null:'#'+vector.background.toString(16).padStart(6,'0').toUpperCase();
     paintBackground();
     reverseStatus.textContent=reversed?'SVG直接Reverse（ベクター表示）':'SVG直接背景分離（ベクター表示）';
    }catch(error){
     if(generation!==reverseGeneration||!p.isConnected)return;
-    p.replaceChildren(source);paintBackground();
+    vectorResult=false;vectorCutout=false;p.replaceChildren(source);paintBackground();
     reverseStatus.textContent='SVG直接処理未対応：元SVGを表示（Canvas不使用）';
    }
   };
@@ -246,7 +247,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   };
   const applyReverse=async()=>{
    const generation=++reverseGeneration;
-   reverseBackground=null;
+   reverseBackground=null;vectorResult=false;vectorCutout=false;
    if(!sourceImage){paintBackground();return}
    if(!reversed){
     displayOriginal();
@@ -324,7 +325,8 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
      if(simState)simState.logos[i].background=color;
      colorInput.value=color||'#FFFFFF';backgroundHexInput.value=color||'';
      colorError.textContent='';syncSwatches();
-     if(!reversed)displayOriginal();
+     if(isVector())void applyReverse();
+     else if(!reversed)displayOriginal();
      else paintBackground();
     };
     for(const color of sampleColors){
@@ -346,7 +348,8 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
       previewBackground=value;
       if(simState)simState.logos[i].background=value;
       colorInput.value=value;syncSwatches();
-      if(!reversed)displayOriginal();
+      if(isVector())void applyReverse();
+      else if(!reversed)displayOriginal();
       else paintBackground();
       colorError.textContent='';
      }else colorError.textContent='背景色は #RRGGBB で指定してください';
