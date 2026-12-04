@@ -12,7 +12,7 @@
 
 Reverseの色判定・色交換とロゴ／背景の分離アルゴリズムは **Komorebiの `komorebi3d/maps/logo-color-reverse.js` が唯一の正本**。Devkitは必要なときに動的importして呼び出し、画像加工アルゴリズムをコピーしない。mock / product / ビル編集用Pickerは同じ `shared/ui.js` を利用する。SVGをベクターのまま直接Reverseする新画質方式は別工程。
 
-通常の検索シミュレーターはプレビュー専用で、**画像ファイル、Registryのmetadata.json、Komorebiのlogo-mappings.jsonには保存しない**。登録・編集・「管理・承認」カードは変更なし。通常の汎用Picker（`?view=picker`）は従来のv1ドメイン選択通知のまま。Komorebiのビル編集がiframeで開く `?view=picker&editor=1` の場合だけ同じシミュレーターを表示し、選択時にhorizontal/symbol別の `reverse`・`background` を含むv2通知を送る。Komorebi側が通知を検証して、明示的にPATで保存した場合だけKomorebiのlogo-mappings.json v2を変更する。Devkitの認証・ロゴ登録編集・GitHub保存フローは変更しない。
+通常の検索シミュレーターはプレビュー専用で、**画像ファイル、Registryのmetadata.json、Komorebiのlogo-mappings.jsonには保存しない**。登録・編集・「管理・承認」カードは変更なし。通常の汎用Picker（`?view=picker`）は従来のv1ドメイン選択通知のまま。Komorebiのビル編集がiframeで開く `?view=picker&editor=1` の場合だけ同じシミュレーターを表示し、選択時にhorizontal/symbol別の `reversed`（boolean）・`background` を含むv2通知を送る。Komorebi側が通知を検証して、明示的にPATで保存した場合だけKomorebiのlogo-mappings.json v2を変更する。Devkitの認証・ロゴ登録編集・GitHub保存フローは変更しない。
 
 mockには実際の公開Registryの鳥貴族（背景付きSVG）とほけんの窓口（透過SVG）を初期表示する。両方ともSymbolは未登録で、選択時はその旨を表示する。ユーザーのSafari実機PASSはLogo Registryのmock版・product版に対するもの。ビル編集iframeの設定付きPickerとKomorebiのA/B描画は別途実機確認が必要。
 
@@ -40,10 +40,10 @@ mockには実際の公開Registryの鳥貴族（背景付きSVG）とほけん�
 `index.html?view=picker&editor=1` は通常Pickerと同じiframe/sandbox/選択通知を利用する。ビル編集であらかじめ紐付いているドメインと設定（`linked` / `display` クエリ）を渡した場合は、そのドメインのプレビューだけ既存設定で初期化する。その他のロゴは初期状態で表示し、選択した画像種別の設定も含めた次の通知を送る。
 
 ```json
-{"type":"logo-selected","version":2,"domain":"torikizoku.co.jp","logos":{"horizontal":{"reverse":"full","background":"#E6BD35"},"symbol":{"reverse":"none","background":"auto"}}}
+{"type":"logo-selected","version":2,"domain":"torikizoku.co.jp","logos":{"horizontal":{"reversed":true,"background":"#E6BD35"},"symbol":{"reversed":false,"background":"auto"}}}
 ```
 
-`background: "auto"` は手動指定なしを表す。変更していない画像も含めて2種類の設定を明示する。選択通知は設定保存ではなく、Komorebi側がデータの形式・通知元iframeを検証したうえでGitHub保存する。通常Pickerのv1通知は後方互換で維持し、`allow-same-origin` を追加しない。
+`reversed: true/false` はReverse ON/OFF、`background: "auto"` は手動指定なしを表す。変更していない画像も含めて2種類の設定を明示する。選択通知は設定保存ではなく、Komorebi側がデータの形式・通知元iframeを検証したうえでGitHub保存する。通常Pickerのv1通知は後方互換で維持し、`allow-same-origin` を追加しない。
 
 ## データ構造
 ```
