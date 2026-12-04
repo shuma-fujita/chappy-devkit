@@ -9,7 +9,10 @@ const base='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
 const types=['horizontal','symbol'],names=['横長ロゴ','シンボルロゴ'];
 const $=id=>document.getElementById(id);
 // Show an actual public Registry logo in mock without requiring uploads.
-let rows=product?[]:[{id:'d25d6c58-04bf-44b5-989d-a5339343fbb8',brand:'鳥貴族',domain:'torikizoku.co.jp'}];
+let rows=product?[]:[
+ {id:'d25d6c58-04bf-44b5-989d-a5339343fbb8',brand:'鳥貴族',domain:'torikizoku.co.jp'},
+ {id:'3c651d5b-6220-41f8-a8e5-ab76809e8559',brand:'ほけんの窓口',domain:'hokennomadoguchi.com'}
+];
 let editing=null,uploads=[null,null],sources=['',''],busy=false;
 const detailCache=new Map(),detailPending=new Map(),detailErrors=new Map();
 let listingGeneration=0;
@@ -246,7 +249,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
      [...modeChoices.children].forEach((button,index)=>button.setAttribute('aria-pressed',String(index===0)));
      void applyReverse();
     };
-    box.append(heading,reverseRow,modeRow,manualWrap,resultRow,resetButton,reverseStatus);
+    box.append(heading,resetButton,reverseRow,modeRow,manualWrap,resultRow,reverseStatus);
     background.hidden=true;
    }else box.append(reverseControls,reverseStatus);
   }
@@ -523,7 +526,7 @@ function changesFor(r,old){
  return changes;
 }
 async function refresh(){
- if(!product&&rows[0])void loadDetail(rows[0]);
+ if(!product)for(const row of rows)void loadDetail(row);
  if(product){
   listingGeneration++;detailCache.clear();detailErrors.clear();detailPending.clear();
   try{
