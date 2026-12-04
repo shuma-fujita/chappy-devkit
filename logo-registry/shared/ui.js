@@ -5,6 +5,7 @@ import {logoFilename,normalizeLogoMetadata} from './logo-metadata.js?v=20261204-
 const product=document.documentElement.dataset.mode==='product';
 const pickerParams=new URLSearchParams(location.search);
 const pickerMode=product&&pickerParams.get('view')==='picker';
+const editorPickerMode=pickerMode&&pickerParams.get('editor')==='1';
 const base='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
 const types=['horizontal','symbol'],names=['横長ロゴ','シンボルロゴ'];
 const $=id=>document.getElementById(id);
@@ -21,10 +22,12 @@ const mockAssets=new Map();
 const simulatorSessions=new Map();
 // Use the actual Komorebi P154 reverse implementation for reference previews.
 // Neither image bytes nor configuration are saved by this preview.
-const KOMOREBI_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=commons-reverse-shared-20261204';
-let sharedReversePromise=null;
+const KOMOREBI_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=logo-display-shared-20261204';
+let sharedReversePromise=null,sharedReverseUtils=null;
 function loadSharedReverse(){
- if(!sharedReversePromise)sharedReversePromise=import(KOMOREBI_REVERSE_URL).catch(error=>{
+ if(!sharedReversePromise)sharedReversePromise=import(KOMOREBI_REVERSE_URL).then(module=>{
+  sharedReverseUtils=module;return module;
+ }).catch(error=>{
   sharedReversePromise=null;throw error;
  });
  return sharedReversePromise;
@@ -48,13 +51,16 @@ if(pickerMode){
  };
  panel.append(copy);$('search').after(panel);
 }
-function pickerSelect(selection){
+function pickerSelect(selection,settings=null){
  if(!pickerMode||!selection)return;
+ const payload=editorPickerMode&&settings?{
+  ...selection,version:2,logos:{horizontal:settings.horizontal,symbol:settings.symbol}
+ }:selection;
  $('pickerResult').hidden=false;
- $('pickerJson').textContent=JSON.stringify(selection,null,2);
+ $('pickerJson').textContent=JSON.stringify(payload,null,2);
  const origin=pickerTargetOrigin(document.referrer,pickerParams.get('targetOrigin')||'');
  if(window.parent!==window&&origin){
-  try{window.parent.postMessage(selection,origin);notice('親画面へ選択通知を送信しました。JSONもコピーできます。');return}
+  try{window.parent.postMessage(payload,origin);notice('親画面へ選択通知を送信しました。JSONもコピーできます。');return}
   catch{/* Manual JSON fallback. */}
  }
  notice('選択結果を表示しました。JSONをコピーできます。');
@@ -80,87 +86,10 @@ function imageURL(r,type){
 function sourceOK(s){if(!s)return true;try{return ['https:','http:'].includes(new URL(s).protocol)}catch{return false}}
 // Preview-only matte extraction. Reverse color choices still come exclusively
 // from Komorebi's shared reverseCommonsColors() implementation.
-function separateLogoLayer(original,painted,backgroundRGB){
- const w=painted.width||painted.naturalWidth,h=painted.height||painted.naturalHeight;
- if(!w||!h)return null;
- const originalCanvas=document.createElement('canvas'),layer=document.createElement('canvas');
- originalCanvas.width=layer.width=w;originalCanvas.height=layer.height=h;
- const originalCtx=originalCanvas.getContext('2d',{willReadFrequently:true});
- const layerCtx=layer.getContext('2d',{willReadFrequently:true});
- if(!originalCtx||!layerCtx)return null;
- originalCtx.drawImage(original,0,0,w,h);
- layerCtx.drawImage(painted,0,0,w,h);
- const originalData=originalCtx.getImageData(0,0,w,h).data;
- const layerImage=layerCtx.getImageData(0,0,w,h),data=layerImage.data;
- const corners=[0,w-1,w*(h-1),w*h-1].map(index=>[...originalData.slice(index*4,index*4+4)]);
- const transparent=corners.every(pixel=>pixel[3]<32);
- const flatOpaque=corners.every(pixel=>pixel[3]>248&&
-  Math.max(...[0,1,2].map(c=>Math.abs(pixel[c]-corners[0][c])))<=8);
- // A transparent source already is a lossless logo-only layer when unmodified.
- if(original===painted&&transparent)return original;
- // A complex opaque edge isn't safely removable without inspecting its SVG.
- if(!transparent&&!flatOpaque)return null;
- const matte=backgroundRGB==null?
-  (corners[0][0]<<16)|(corners[0][1]<<8)|corners[0][2]:backgroundRGB;
- const bg=[(matte>>16)&255,(matte>>8)&255,matte&255];
- // A full-width opaque background may contain multiple horizontal color bands.
- // Compare the original left/right edges, then use the corresponding transformed
- // row edge color as the matte. This removes reverse-only rectangular stripes
- // without erasing differently colored lettering or using brand-specific rules.
- const rowMattes=new Array(h).fill(null);
- if(!transparent&&original!==painted&&w>=6){
-  const near=(dataA,i,dataB,j,tolerance)=>[0,1,2].every(c=>
-   Math.abs(dataA[i+c]-dataB[j+c])<=tolerance);
-  for(let y=0;y<h;y++){
-   const left=y*w*4,right=(y*w+w-1)*4;
-   if(originalData[left+3]<248||originalData[right+3]<248||
-      !near(originalData,left,originalData,right,8)||
-      !near(data,left,data,right,8))continue;
-   // The edge color must cover a meaningful part of the row, not merely
-   // match two coincidental points of a detailed illustration.
-   let backgroundSamples=0,samples=0;
-   const step=Math.max(1,Math.floor(w/32));
-   for(let x=0;x<w;x+=step){
-    const index=(y*w+x)*4;
-    samples++;
-    if(originalData[index+3]>=248&&near(originalData,index,originalData,left,12))
-     backgroundSamples++;
-   }
-   if(backgroundSamples/samples<0.4)continue;
-   rowMattes[y]=[data[left],data[left+1],data[left+2]];
-  }
- }
- for(let y=0;y<h;y++){
-  const rowBg=rowMattes[y]||bg;
-  for(let x=0;x<w;x++){
-   const i=(y*w+x)*4;
-   let alpha;
-   if(transparent){
-    // Retain original anti-aliased coverage instead of threshold-cutting text.
-    alpha=originalData[i+3]/255;
-   }else{
-    const difference=Math.max(...[0,1,2].map(c=>Math.abs(data[i+c]-rowBg[c])));
-    alpha=difference<=2?0:Math.min(1,difference/32);
-   }
-   if(alpha<=0){
-    data[i]=data[i+1]=data[i+2]=data[i+3]=0;
-    continue;
-   }
-   if(alpha<1){
-    // The legacy reverse is precomposited. Unmatte to avoid edge halos.
-    for(let c=0;c<3;c++)
-     data[i+c]=Math.max(0,Math.min(255,Math.round((data[i+c]-rowBg[c]*(1-alpha))/alpha)));
-   }
-   data[i+3]=Math.round(alpha*255);
-  }
- }
- layerCtx.putImageData(layerImage,0,0);
- return layer;
-}
 function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=false,simulatorId=null){
  root.replaceChildren();
  // Both mock and product search cards use the same single-preview simulator.
- const singleSimulator=reference&&!pickerMode&&!sample;
+ const singleSimulator=reference&&(!pickerMode||editorPickerMode)&&!sample;
  root.classList.toggle('simulator-single',singleSimulator);
  let simState=null;
  if(singleSimulator&&simulatorId){
@@ -194,7 +123,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   const simulatorEnabled=singleSimulator;
   const box=el('div'),p=el(selectable?'button':'div',undefined,selectable?'preview picker-choice':'preview'),info=el('p','未選択','muted');
   if(singleSimulator){box.hidden=i!==(simState?.selected||0);simulatorPanels.push(box)}
-  if(selectable){p.type='button';p.disabled=true;p.setAttribute('aria-label',names[i]+'を選択');p.onclick=onSelect}
+  if(selectable){p.type='button';p.disabled=true;p.setAttribute('aria-label',names[i]+'を選択');p.onclick=()=>onSelect(t)}
   p.dataset.previewBackground='checker';
   if(singleSimulator){
    box.append(p);
@@ -244,8 +173,15 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
    if(!sourceImage)return;
    if(previewBackground){
     if(!sourceLogoLayer){
-     try{sourceLogoLayer=separateLogoLayer(sourceImage,sourceImage,null)}
+     try{sourceLogoLayer=sharedReverseUtils?.separateLogoLayer(sourceImage,sourceImage,null)||null}
      catch{/* Keep the source if browser pixel readback is unavailable. */}
+     if(!sourceLogoLayer&&!sharedReverseUtils){
+      const stillSource=sourceImage;
+      void loadSharedReverse().then(()=>{
+       if(stillSource===sourceImage&&reverseMode==='none'&&previewBackground&&p.isConnected)
+        displayOriginal();
+      }).catch(()=>{});
+     }
     }
     p.replaceChildren(sourceLogoLayer||sourceImage);
    }else p.replaceChildren(sourceImage);
@@ -275,7 +211,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     }
     // Shared Reverse output, with its background removed for both UI modes.
     let layer=null;
-    try{layer=separateLogoLayer(sourceImage,result.image,result.background)}
+    try{layer=algorithms.separateLogoLayer(sourceImage,result.image,result.background)}
     catch{/* Fall back to the shared reverse image if separation fails. */}
     p.replaceChildren(layer||result.image);
     reverseBackground='#'+result.background.toString(16).padStart(6,'0').toUpperCase();
@@ -499,7 +435,13 @@ function card(summary,manage){
  const selection=pickerMode?makeLogoSelection(r.domain):null;
  grid(g,types.map(t=>r.logos[t]?imageURL(r,t):null),
   types.map(t=>r.logos[t]?.source||''),false,r.sample,
-  selection?()=>pickerSelect(selection):null,!manage,summary.id);
+  selection?type=>pickerSelect(selection,editorPickerMode?{
+   selected:type,
+   horizontal:{reverse:simulatorSessions.get(summary.id)?.logos[0].reverseMode||'none',
+    background:simulatorSessions.get(summary.id)?.logos[0].background||'auto'},
+   symbol:{reverse:simulatorSessions.get(summary.id)?.logos[1].reverseMode||'none',
+    background:simulatorSessions.get(summary.id)?.logos[1].background||'auto'}
+  }:null):null,!manage,summary.id);
  c.append(el('p','利用条件：'+(r.rights||'未確認'),'muted'));
  if(!pickerMode&&manage&&writable()&&!r.sample){
   const e=el('button','編集'),d=el('button','削除');
