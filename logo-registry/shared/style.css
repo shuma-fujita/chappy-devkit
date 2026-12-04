@@ -35,7 +35,7 @@ button.picker-choice:disabled{cursor:default;opacity:.7}
 .simulator-manual input[type=text]{width:125px;max-width:100%;font-size:13px}
 .simulator-error{color:#ffbba9;font-size:11px}
 .simulator-background-value{font-size:12px;overflow-wrap:anywhere}
-.simulator-reset{margin-top:12px;width:100%;font-size:13px;border-color:#60748c}
+.simulator-reset{margin:2px 0 8px;width:100%;font-size:13px;border-color:#60748c}
 .preview[data-preview-background=custom]{background:#fff}
 @media(max-width:460px){.simulator-row{flex-wrap:wrap}.simulator-row .preview-reverse{width:100%}.simulator-row .preview-reverse-choice{flex:1}}
 
