@@ -14,12 +14,15 @@ test('mock calls actual P154 reverse functions instead of duplicating algorithms
  assert.match(ui,/algorithms\.reverseBottomCommonsColors/);
  assert.doesNotMatch(ui,/function reverseCommonsColors\s*\(/);
  assert.doesNotMatch(ui,/function reverseBottomCommonsColors\s*\(/);
- assert.match(ui,/if\(!product&&!sample\)/);
+ assert.match(ui,/if\(!product&&!sample&&reference\)/);
+ assert.match(ui,/selection\?\(\)=>pickerSelect\(selection\):null,!manage\)/);
+ assert.match(ui,/function grid\(root,images,links,edit=false,sample=false,onSelect=null,reference=false\)/);
+ assert.match(ui,/grid\(\$\('newlogos'\),\[null,null\],sources,true\)/);
  assert.match(ui,/p\.replaceChildren\(sourceImage\)/);
  assert.match(ui,/p\.replaceChildren\(result\.image\)/);
 });
-test('product and Picker remain on existing UI while mock gets preview',()=>{
- assert.match(mock,/reverse-preview-v1/);
+test('reference cards only: register/edit and management views exclude reverse controls',()=>{
+ assert.match(mock,/reverse-preview-v2/);
  assert.doesNotMatch(prod,/reverse-preview-v1/);
  assert.match(css,/\.preview canvas/);
 });

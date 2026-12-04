@@ -72,7 +72,7 @@ function imageURL(r,type){
  return !product&&mockAssets.has(key)?mockAssets.get(key):fileURL(r,type);
 }
 function sourceOK(s){if(!s)return true;try{return ['https:','http:'].includes(new URL(s).protocol)}catch{return false}}
-function grid(root,images,links,edit=false,sample=false,onSelect=null){
+function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=false){
  root.replaceChildren();
  types.forEach((t,i)=>{
   const selectable=Boolean(onSelect&&images[i]);
@@ -126,7 +126,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null){
     reverseStatus.textContent='共通reverseを実行できません：'+String(error?.message||error).slice(0,140);
    }
   };
-  if(!product&&!sample){
+  if(!product&&!sample&&reference){
    const reverseControls=el('div',undefined,'preview-reverse');
    reverseControls.setAttribute('role','group');
    reverseControls.setAttribute('aria-label',names[i]+'のreverseプレビュー（保存されません）');
@@ -155,19 +155,19 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null){
      sourceImage=image;
      info.textContent=image.naturalWidth+' × '+image.naturalHeight+' px / 比率 '+(image.naturalWidth/image.naturalHeight).toFixed(2);
      if(selectable)p.disabled=false;
-     if(!product&&!sample)void applyReverse();
+     if(!product&&!sample&&reference)void applyReverse();
     };
     image.onerror=()=>{
      if(generation!==loadGeneration||!p.isConnected)return;
      info.textContent='読み込み失敗';
      if(selectable)p.disabled=true;
-     if(!product&&!sample)reverseStatus.textContent='画像を読み込めないためreverseを実行できません。';
+     if(!product&&!sample&&reference)reverseStatus.textContent='画像を読み込めないためreverseを実行できません。';
     };
     image.src=images[i];p.append(image);
    }else{
     p.append(el('span',sample?(i?'FM':'FamilyMart'):'画像なし',sample?'placeholder':'muted'));
     info.textContent=sample?'説明用サンプル':'未選択';
-    if(!product&&!sample)reverseStatus.textContent='画像を選択するとreverseを確認できます。設定・画像は保存されません。';
+    if(!product&&!sample&&reference)reverseStatus.textContent='画像を選択するとreverseを確認できます。設定・画像は保存されません。';
    }
   };
   show();box.append(info);
@@ -268,7 +268,7 @@ function card(summary,manage){
  const selection=pickerMode?makeLogoSelection(r.domain):null;
  grid(g,types.map(t=>r.logos[t]?imageURL(r,t):null),
   types.map(t=>r.logos[t]?.source||''),false,r.sample,
-  selection?()=>pickerSelect(selection):null);
+  selection?()=>pickerSelect(selection):null,!manage);
  c.append(el('p','利用条件：'+(r.rights||'未確認'),'muted'));
  if(!pickerMode&&manage&&writable()&&!r.sample){
   const e=el('button','編集'),d=el('button','削除');
