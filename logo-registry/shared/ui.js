@@ -78,6 +78,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   const selectable=Boolean(onSelect&&images[i]);
   // Reference cards in mock and product; never registration/editing, management or Picker.
   const reversePreviewEnabled=reference&&!sample&&!pickerMode;
+  const simulatorEnabled=reversePreviewEnabled&&!product;
   const box=el('div'),p=el(selectable?'button':'div',undefined,selectable?'preview picker-choice':'preview'),info=el('p','未選択','muted');
   if(selectable){p.type='button';p.disabled=true;p.setAttribute('aria-label',names[i]+'を選択');p.onclick=onSelect}
   // The white/black/checker surface is separate from reverse image conversion.
@@ -99,13 +100,35 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   box.append(el('strong',names[i]),p,background);
   // Hold the untouched source image; toggling normal reverse never edits the original.
   let sourceImage=null,loadGeneration=0,reverseGeneration=0,reverseMode='none';
+  let backgroundMode='auto',manualBackground='#FFFFFF',automaticBackground='#FFFFFF';
+  const validHex=value=>/^#[0-9a-f]{6}$/i.test(value);
+  const sampledBackground=image=>{
+   try{
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=8;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return '#FFFFFF';
+    ctx.drawImage(image,0,0,8,8);
+    const data=ctx.getImageData(0,0,8,8).data,corner=[0,7,56,63];
+    if(corner.every(index=>data[index*4+3]<32))return '#FFFFFF';
+    const rgb=[0,1,2].map(channel=>Math.round(corner.reduce((sum,index)=>sum+data[index*4+channel],0)/4));
+    return '#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+   }catch{return '#FFFFFF'}
+  };
+  let backgroundValue=null,backgroundHexInput=null;
+  const paintBackground=()=>{
+   const color=backgroundMode==='manual'?manualBackground:automaticBackground;
+   p.style.background=color;
+   p.dataset.previewBackground='custom';
+   if(backgroundValue)backgroundValue.textContent=color;
+  };
   const reverseStatus=el('p','','preview-reverse-status');
   const applyReverse=async()=>{
    const generation=++reverseGeneration;
    if(!sourceImage)return;
    if(reverseMode==='none'){
     p.replaceChildren(sourceImage);
-    reverseStatus.textContent='元画像（加工なし）';
+    automaticBackground=sampledBackground(sourceImage);
+    if(simulatorEnabled){paintBackground();reverseStatus.textContent='背景色：'+(backgroundMode==='manual'?'手動指定':'自動判定')+'（保存されません）'}
+    else reverseStatus.textContent='元画像（加工なし）';
     return;
    }
    reverseStatus.textContent='KomorebiのP154共通処理を実行中…';
@@ -120,7 +143,9 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
      return;
     }
     p.replaceChildren(result.image);
-    reverseStatus.textContent='P154と同じ変換結果 · 推定背景 #'+result.background.toString(16).padStart(6,'0').toUpperCase();
+    automaticBackground='#'+result.background.toString(16).padStart(6,'0').toUpperCase();
+    if(simulatorEnabled){paintBackground();reverseStatus.textContent='現行P154共通Reverseで表示中（新画質処理は未実装）'}
+    else reverseStatus.textContent='P154と同じ変換結果 · 推定背景 '+automaticBackground;
    }catch(error){
     if(generation!==reverseGeneration||!p.isConnected)return;
     p.replaceChildren(sourceImage);
@@ -131,7 +156,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
    const reverseControls=el('div',undefined,'preview-reverse');
    reverseControls.setAttribute('role','group');
    reverseControls.setAttribute('aria-label',names[i]+'のreverseプレビュー（保存されません）');
-   for(const [mode,label] of [['none','元画像'],['full','Reverse']]){
+   for(const [mode,label] of simulatorEnabled?[['none','OFF'],['full','ON']]:[['none','元画像'],['full','Reverse']]){
     const button=el('button',label,'preview-reverse-choice');
     button.type='button';
     button.setAttribute('aria-pressed',String(mode==='none'));
@@ -144,7 +169,48 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     reverseControls.append(button);
    }
    reverseStatus.textContent='画像を選択するとreverseを確認できます。設定・画像は保存されません。';
-   box.append(reverseControls,reverseStatus);
+   if(simulatorEnabled){
+    const heading=el('strong','表示シミュレーター','simulator-heading');
+    const reverseLabel=el('span','Reverse','simulator-label');
+    const reverseRow=el('div',undefined,'simulator-row');reverseRow.append(reverseLabel,reverseControls);
+    const modeRow=el('div',undefined,'simulator-row');
+    modeRow.append(el('span','背景色','simulator-label'));
+    const modeChoices=el('div',undefined,'preview-reverse');
+    const manualWrap=el('div',undefined,'simulator-manual');
+    const colorInput=el('input');colorInput.type='color';colorInput.value=manualBackground;colorInput.setAttribute('aria-label',names[i]+'の背景色');
+    backgroundHexInput=el('input');backgroundHexInput.type='text';backgroundHexInput.value=manualBackground;backgroundHexInput.maxLength=7;backgroundHexInput.setAttribute('aria-label',names[i]+'の背景色HEX');
+    const colorError=el('small','','simulator-error');
+    const setManual=color=>{manualBackground=color.toUpperCase();colorInput.value=manualBackground;backgroundHexInput.value=manualBackground;colorError.textContent='';paintBackground()};
+    colorInput.oninput=()=>setManual(colorInput.value);
+    backgroundHexInput.oninput=()=>{
+     if(validHex(backgroundHexInput.value))setManual(backgroundHexInput.value);
+     else colorError.textContent='背景色は #RRGGBB で指定してください';
+    };
+    manualWrap.append(colorInput,backgroundHexInput,colorError);manualWrap.hidden=true;
+    for(const [value,label] of [['auto','自動'],['manual','手動']]){
+     const button=el('button',label,'preview-reverse-choice');button.type='button';
+     button.setAttribute('aria-pressed',String(value==='auto'));
+     button.onclick=()=>{
+      backgroundMode=value;manualWrap.hidden=value!=='manual';
+      for(const option of modeChoices.children)option.setAttribute('aria-pressed',String(option===button));
+      paintBackground();
+     };
+     modeChoices.append(button);
+    }
+    modeRow.append(modeChoices);
+    const resultRow=el('div',undefined,'simulator-row');resultRow.append(el('span','最終背景色','simulator-label'));
+    backgroundValue=el('strong',automaticBackground,'simulator-background-value');resultRow.append(backgroundValue);
+    const resetButton=el('button','条件をリセット','simulator-reset');resetButton.type='button';
+    resetButton.onclick=()=>{
+     reverseMode='none';backgroundMode='auto';manualBackground='#FFFFFF';
+     colorInput.value=manualBackground;backgroundHexInput.value=manualBackground;colorError.textContent='';manualWrap.hidden=true;
+     [...reverseControls.children].forEach((button,index)=>button.setAttribute('aria-pressed',String(index===0)));
+     [...modeChoices.children].forEach((button,index)=>button.setAttribute('aria-pressed',String(index===0)));
+     void applyReverse();
+    };
+    box.append(heading,reverseRow,modeRow,manualWrap,resultRow,resetButton,reverseStatus);
+    background.hidden=true;
+   }else box.append(reverseControls,reverseStatus);
   }
   const show=()=>{
    const generation=++loadGeneration;
@@ -154,6 +220,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     image.onload=()=>{
      if(generation!==loadGeneration||!p.isConnected)return;
      sourceImage=image;
+     if(simulatorEnabled){automaticBackground=sampledBackground(image);paintBackground()}
      info.textContent=image.naturalWidth+' × '+image.naturalHeight+' px / 比率 '+(image.naturalWidth/image.naturalHeight).toFixed(2);
      if(selectable)p.disabled=false;
      if(reversePreviewEnabled)void applyReverse();
