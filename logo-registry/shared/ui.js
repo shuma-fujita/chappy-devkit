@@ -195,25 +195,27 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   const box=el('div'),p=el(selectable?'button':'div',undefined,selectable?'preview picker-choice':'preview'),info=el('p','未選択','muted');
   if(singleSimulator){box.hidden=i!==(simState?.selected||0);simulatorPanels.push(box)}
   if(selectable){p.type='button';p.disabled=true;p.setAttribute('aria-label',names[i]+'を選択');p.onclick=onSelect}
-  // The white/black/checker surface is separate from reverse image conversion.
-  const background=el('div',undefined,'preview-background');
-  background.setAttribute('role','group');
-  background.setAttribute('aria-label',names[i]+'のプレビュー背景');
-  for(const [value,label] of [['checker','市松'],['light','白'],['dark','黒']]){
-   const button=el('button',label,'preview-background-choice');
-   button.type='button';
-   button.setAttribute('aria-pressed',String(value==='checker'));
-   button.onclick=()=>{
-    p.dataset.previewBackground=value;
-    for(const option of background.children)
-     option.setAttribute('aria-pressed',String(option===button));
-   };
-   background.append(button);
-  }
   p.dataset.previewBackground='checker';
-  if(!singleSimulator)box.append(el('strong',names[i]));
-  box.append(p);
-  if(!singleSimulator)box.append(background);
+  if(singleSimulator){
+   box.append(p);
+  }else{
+   // Inspection-only white/black/checker buttons stay in Picker and editors.
+   const background=el('div',undefined,'preview-background');
+   background.setAttribute('role','group');
+   background.setAttribute('aria-label',names[i]+'のプレビュー背景');
+   for(const [value,label] of [['checker','市松'],['light','白'],['dark','黒']]){
+    const button=el('button',label,'preview-background-choice');
+    button.type='button';
+    button.setAttribute('aria-pressed',String(value==='checker'));
+    button.onclick=()=>{
+     p.dataset.previewBackground=value;
+     for(const option of background.children)
+      option.setAttribute('aria-pressed',String(option===button));
+    };
+    background.append(button);
+   }
+   box.append(el('strong',names[i]),p,background);
+  }
   // Hold the untouched source image; switching modes never edits the original.
   let sourceImage=null,loadGeneration=0,reverseGeneration=0;
   let reverseMode=simState?.logos[i].reverseMode||'none';
