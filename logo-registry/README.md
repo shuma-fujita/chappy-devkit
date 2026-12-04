@@ -8,11 +8,11 @@
 ## Komorebi P154 reverseプレビュー（mock検証後、product参照画面にも反映）
 `index.html` の「検索・一覧」参照カードでは「元画像」「Reverse」の2択でプレビュー可能。`mock.html` の「検索・一覧」は、既存Registryの鳥貴族（背景付きSVG）とほけんの窓口（透明背景のSVG）を初期表示し、画像アップロードなしで比較できる。各ブランドでHorizontal / Symbolを単一プレビューで切り替える表示シミュレーター（Reverse ON/OFF、背景色指定なし・6色プリセット・カラーピッカー・HEX入力・条件リセット）を使用する。背景の自動判定や自動/手動切り替えは表示しない。初期化するとReverse OFF・背景色未指定となり、元画像を市松模様の上でそのまま表示する。ほけんの窓口は元画像が透過SVGなので市松が見えるが、鳥貴族はSVG内に黄色の不透明背景があるためそのまま残る。条件リセットボタンは見出し直下に固定し、背景色設定を切り替えても位置が動かない。両ブランドともSymbolは未登録のため、該当タブでは未登録と表示する。新規登録・編集画面と「管理・承認」カードにはreverse操作を置かない。参照カードの登録済み画像について、KomorebiがP154描画で使う公開共通モジュール `komorebi3d/maps/logo-color-reverse.js` を必要時だけ動的にimportし、**同じ変換関数**によるCanvas結果を表示する。Devkitに同じreverseアルゴリズムはコピーしない。
 
-元画像は保持し、選択状態・Canvasプレビュー・mockの背景色設定は保存されない。mockで選んだ背景色は現時点でプレビュー領域の背景にだけ反映するUI検証であり、不透明画像の内部背景置換や新SVG画質処理は未実装。Reverse ONで背景色が未指定の場合は、Komorebi共通Reverseが返す背景色を画像領域だけでなくプレビュー領域全体にも適用する。Reverse OFF・条件リセットで背景色未指定に戻した場合、透明SVGは市松模様を表示する。Logo RegistryのmetadataやKomorebiのGitHub設定も変更されない。変換不能・読み込み失敗は状態表示し元画像へ戻す。mock・productの参照画面は実機PASS済み。Reverse BottomはKomorebi本体の描画で廃止されたため、RegistryのUI・処理からも削除した。Pickerではreverseの操作UIを出さず、選択メッセージは従来のまま。認証・ロゴの登録編集・GitHub保存処理には変更を加えていない。KomorebiがDevkitへ依存することもない。mockで画像を仮登録した後、「検索・一覧」に戻ってプレビューを確認する（mock保存はメモリ内のみ）。Reverse Bottom削除後の実機表示もユーザーSafari実機PASS済み。
+元画像は保持し、選択状態・Canvasプレビュー・mockの背景色設定は保存されない。mockでは画像の内部とプレビュー外側の二重背景を避けるため、Reverse結果からロゴ層を透過分離して背景はプレビュー領域だけに塗る。Reverse色判定自体はKomorebi共通モジュールを使用し、Devkit側に複製しない。元から透明な画像は元のアルファを使って輪郭を保ち、Reverse OFF時はSVG原本を維持する。四隅がほぼ同色の不透明画像は背景の分離を試みるが、複雑な不透明背景など安全に分離できない場合は元の画像／通常Reverseへフォールバックする。手動背景色はReverse ON/OFFの両方でプレビュー全体に適用する。背景未指定でReverse ONなら共通Reverseの背景色を使用し、Reverse OFF・条件リセットでは元画像と市松模様に戻す。これはmock限定のUI・表示方式の検証であり、高品質SVGの直接色変換やKomorebi本体の3D適用は未実装。Logo RegistryのmetadataやKomorebiのGitHub設定も変更されない。変換不能・読み込み失敗は状態表示し元画像へ戻す。mock・productの参照画面は実機PASS済み。Reverse BottomはKomorebi本体の描画で廃止されたため、RegistryのUI・処理からも削除した。Pickerではreverseの操作UIを出さず、選択メッセージは従来のまま。認証・ロゴの登録編集・GitHub保存処理には変更を加えていない。KomorebiがDevkitへ依存することもない。mockで画像を仮登録した後、「検索・一覧」に戻ってプレビューを確認する（mock保存はメモリ内のみ）。Reverse Bottom削除後の実機表示もユーザーSafari実機PASS済み。
 
 ## UIの共通化
 `index.html`（product）と`mock.html`（mock）は、同じ`shared/style.css`と`shared/ui.js`を読み込む。DOM/デザイン/入力欄/ロゴプレビュー/画面操作は共通で、`data-mode`により保存先のみを切り替える。
-- mock：メモリ内のみで追加・編集・削除。再読み込みで初期化。FamilyMartは公式画像ではないサンプル。実APIへの書き込みなし。
+- mock：鳥貴族・ほけんの窓口の公開済みロゴを参照して開始。追加・編集・削除はメモリ内のみで、再読み込みで初期化。実APIへの書き込みなし。
 - product：公開`index.json`から一覧を読み込む。管理者トークンで認証したときだけGitHub mainへ書き込む。
 
 ## 汎用Logo Picker（公開・読み取り専用）
