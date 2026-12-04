@@ -344,6 +344,10 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
    ++reverseGeneration;sourceImage=null;sourceLogoLayer=null;p.replaceChildren();
    if(images[i]){
     const image=el('img');image.alt=names[i];
+    // sandbox="allow-scripts" gives the editor Picker an opaque origin.
+    // Explicit anonymous CORS must be set BEFORE src, or drawImage() taints
+    // the reverse canvas and getImageData() throws SecurityError in Safari.
+    if(editorPickerMode)image.crossOrigin='anonymous';
     image.onload=()=>{
      if(generation!==loadGeneration||!p.isConnected)return;
      sourceImage=image;
