@@ -38,3 +38,16 @@ button.picker-choice:disabled{cursor:default;opacity:.7}
 .simulator-reset{margin-top:12px;width:100%;font-size:13px;border-color:#60748c}
 .preview[data-preview-background=custom]{background:#fff}
 @media(max-width:460px){.simulator-row{flex-wrap:wrap}.simulator-row .preview-reverse{width:100%}.simulator-row .preview-reverse-choice{flex:1}}
+
+/* One mock preview at a time, switching between registered logo types. */
+.logos.simulator-single{grid-template-columns:minmax(0,1fr)}
+.simulator-logo-tabs{display:flex;gap:8px;margin-bottom:12px}
+.simulator-logo-tab{flex:1;font-size:13px;min-width:0}
+.simulator-logo-tab[aria-pressed=true]{background:#27654f;border-color:#80e6c5;color:#fff}
+.simulator-single .preview{height:180px}
+.simulator-single .preview img,.simulator-single .preview canvas{max-height:165px;max-width:95%;object-fit:contain}
+.simulator-swatches{flex-basis:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:2px 0}
+.simulator-swatch{width:34px;height:34px;min-width:34px;border-radius:50%;padding:0;border:1px solid #8494a8}
+.simulator-swatch[aria-pressed=true]{outline:2px solid #80e6c5;outline-offset:2px}
+.simulator-swatch:focus-visible,.simulator-logo-tab:focus-visible{outline:3px solid #80e6c5;outline-offset:2px}
+@media(max-width:460px){.simulator-single .preview{height:170px}.simulator-single .preview img,.simulator-single .preview canvas{max-height:156px}}
