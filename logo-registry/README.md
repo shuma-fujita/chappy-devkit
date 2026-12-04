@@ -10,11 +10,11 @@
 
 初期状態は元画像と背景色指定なし（透過SVGは市松背景）。Reverse ONで背景色が未指定ならKomorebi共通Reverseから返された背景色をプレビュー領域全体に適用し、画像内部の背景はロゴから分離する。元から透明な画像はアルファを使って文字の輪郭を維持。四隅がほぼ同色の不透明画像は、元画像と加工画像の左右端を比較して単色の水平背景帯も透過分離し、白い帯の長方形などが残らないようにする。複雑な不透明背景を安全に分離できない場合は従来画像へフォールバックする。Reverse OFF時の元画像のデザインは維持し、背景色を指定したときだけプレビューの色を変更する。
 
-Reverseの**色判定・色交換はKomorebi正本** `komorebi3d/maps/logo-color-reverse.js` を必要なときだけ動的importして実行し、Devkit内に複製しない。背景を透明レイヤーとして分離する表示部分はLogo RegistryのUIに一本化し、mockとproductで二重実装しない。SVGをベクターのまま直接Reverseする新画質方式とKomorebi本体への背景色設定の適用は今後の別工程。
+Reverseの色判定・色交換とロゴ／背景の分離アルゴリズムは **Komorebiの `komorebi3d/maps/logo-color-reverse.js` が唯一の正本**。Devkitは必要なときに動的importして呼び出し、画像加工アルゴリズムをコピーしない。mock / product / ビル編集用Pickerは同じ `shared/ui.js` を利用する。SVGをベクターのまま直接Reverseする新画質方式は別工程。
 
-シミュレーター操作はプレビュー専用であり、**画像ファイル、metadata.json、Komorebiのlogo-mappings.jsonには保存しない**。登録・編集・「管理・承認」カードにはこの操作を追加しない。Pickerも従来どおり検索・選択専用のままで、reverse設定は通知・保存しない。認証・画像登録編集・GitHub書き込みフローは変更しない。
+通常の検索シミュレーターはプレビュー専用で、**画像ファイル、Registryのmetadata.json、Komorebiのlogo-mappings.jsonには保存しない**。登録・編集・「管理・承認」カードは変更なし。通常の汎用Picker（`?view=picker`）は従来のv1ドメイン選択通知のまま。Komorebiのビル編集がiframeで開く `?view=picker&editor=1` の場合だけ同じシミュレーターを表示し、選択時にhorizontal/symbol別の `reverse`・`background` を含むv2通知を送る。Komorebi側が通知を検証して、明示的にPATで保存した場合だけKomorebiのlogo-mappings.json v2を変更する。Devkitの認証・ロゴ登録編集・GitHub保存フローは変更しない。
 
-mockには実際の公開Registryの鳥貴族（背景付きSVG）とほけんの窓口（透過SVG）を初期表示する。両方ともSymbolは未登録で、選択時はその旨を表示する。ユーザーのSafari実機PASSは、この共通化に先行するmock表示に対する結果であり、**統合後のproduct版は別途実機確認が必要**。
+mockには実際の公開Registryの鳥貴族（背景付きSVG）とほけんの窓口（透過SVG）を初期表示する。両方ともSymbolは未登録で、選択時はその旨を表示する。ユーザーのSafari実機PASSはLogo Registryのmock版・product版に対するもの。ビル編集iframeの設定付きPickerとKomorebiのA/B描画は別途実機確認が必要。
 
 ## UIの共通化
 `index.html`（product）と`mock.html`（mock）は、同じ`shared/style.css`と`shared/ui.js`を読み込む。DOM/デザイン/入力欄/ロゴプレビュー/画面操作は共通で、`data-mode`により保存先のみを切り替える。
@@ -33,6 +33,17 @@ mockには実際の公開Registryの鳥貴族（背景付きSVG）とほけん�
 ```
 
 送信先オリジンは原則 `document.referrer` から求める。参照元を隠す環境では `targetOrigin=https%3A%2F%2Fexample.com` のように明示可能（URLのオリジン部分のみ）。特定できない場合は通知せずJSONコピーに留め、`'*'` で送信しない。呼び出し元は `event.source === iframe.contentWindow` に加え `event.origin` を検証し、`type`・`version`・`domain` の形式を確認すること。GitHub Pagesでは異なるリポジトリでも同じオリジンになり得るため、originだけに依存しない。認証・保存APIは提供しない。
+
+
+### Komorebiビル編集から開く設定付きPicker
+
+`index.html?view=picker&editor=1` は通常Pickerと同じiframe/sandbox/選択通知を利用する。ビル編集であらかじめ紐付いているドメインと設定（`linked` / `display` クエリ）を渡した場合は、そのドメインのプレビューだけ既存設定で初期化する。その他のロゴは初期状態で表示し、選択した画像種別の設定も含めた次の通知を送る。
+
+```json
+{"type":"logo-selected","version":2,"domain":"torikizoku.co.jp","logos":{"horizontal":{"reverse":"full","background":"#E6BD35"},"symbol":{"reverse":"none","background":"auto"}}}
+```
+
+`background: "auto"` は手動指定なしを表す。変更していない画像も含めて2種類の設定を明示する。選択通知は設定保存ではなく、Komorebi側がデータの形式・通知元iframeを検証したうえでGitHub保存する。通常Pickerのv1通知は後方互換で維持し、`allow-same-origin` を追加しない。
 
 ## データ構造
 ```
