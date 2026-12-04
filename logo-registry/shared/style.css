@@ -24,7 +24,7 @@ button.picker-choice:disabled{cursor:default;opacity:.7}
 .preview-reverse-status{min-height:2.8em;margin:7px 0 4px;font-size:12px;line-height:1.5;color:#b9dbc8;overflow-wrap:anywhere}
 @media(max-width:460px){.preview canvas{max-height:95px}}
 
-/* Mock-only search simulator; product retains its existing reference controls. */
+/* Shared search simulator in mock and product; other panels retain image inspection controls. */
 .simulator-heading{display:block;margin:12px 0 8px;font-size:13px}
 .simulator-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px}
 .simulator-label{font-size:12px;color:#b8c6d8;white-space:nowrap}
@@ -39,7 +39,7 @@ button.picker-choice:disabled{cursor:default;opacity:.7}
 .preview[data-preview-background=custom]{background:#fff}
 @media(max-width:460px){.simulator-row{flex-wrap:wrap}.simulator-row .preview-reverse{width:100%}.simulator-row .preview-reverse-choice{flex:1}}
 
-/* One mock preview at a time, switching between registered logo types. */
+/* One preview per search card, switching between registered logo types. */
 .logos.simulator-single{grid-template-columns:minmax(0,1fr)}
 .simulator-logo-tabs{display:flex;gap:8px;margin-bottom:12px}
 .simulator-logo-tab{flex:1;font-size:13px;min-width:0}
@@ -52,7 +52,7 @@ button.picker-choice:disabled{cursor:default;opacity:.7}
 .simulator-swatch:focus-visible,.simulator-logo-tab:focus-visible{outline:3px solid #80e6c5;outline-offset:2px}
 @media(max-width:460px){.simulator-single .preview{height:170px}.simulator-single .preview img,.simulator-single .preview canvas{max-height:156px}}
 
-/* Mock: image-native checkerboard until a background is explicitly selected. */
+/* Keep native transparency on checkerboard until a background is selected. */
 .simulator-background-title{margin-top:12px}
 .simulator-swatch-transparent{background:repeating-conic-gradient(#d8dde3 0% 25%,#fff 0% 50%) 0/12px 12px}
 .simulator-manual{margin-top:6px}
