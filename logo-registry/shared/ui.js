@@ -128,29 +128,35 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   let sourceImage=null,loadGeneration=0,reverseGeneration=0,reverseMode='none';
   // A preview background is an explicit user choice, not a guessed color.
   // Null leaves the source image untouched over the transparency checkerboard.
-  let previewBackground=null;
+  let previewBackground=null,reverseBackground=null;
   const validHex=value=>/^#[0-9a-f]{6}$/i.test(value);
   let backgroundValue=null;
   const paintBackground=()=>{
-   if(previewBackground){
-    p.style.background=previewBackground;
+   // Match the full preview surface to the shared reverse result when no
+   // override is chosen; an untouched transparent image retains checkerboard.
+   const color=previewBackground||(reverseMode==='full'?reverseBackground:null);
+   if(color){
+    p.style.background=color;
     p.dataset.previewBackground='custom';
    }else{
     p.style.removeProperty('background');
     p.dataset.previewBackground='checker';
    }
-   if(backgroundValue)backgroundValue.textContent=previewBackground||'指定なし（市松模様）';
+   if(backgroundValue)backgroundValue.textContent=previewBackground||
+    (reverseMode==='full'&&reverseBackground?'Reverse背景 '+reverseBackground:'指定なし（市松模様）');
   };
   const reverseStatus=el('p','','preview-reverse-status');
   const applyReverse=async()=>{
    const generation=++reverseGeneration;
-   if(!sourceImage)return;
+   reverseBackground=null;
+   if(!sourceImage){if(simulatorEnabled)paintBackground();return}
    if(reverseMode==='none'){
     p.replaceChildren(sourceImage);
     if(simulatorEnabled){paintBackground();reverseStatus.textContent='元画像を表示中（設定は保存されません）'}
     else reverseStatus.textContent='元画像（加工なし）';
     return;
    }
+   if(simulatorEnabled)paintBackground();
    reverseStatus.textContent='KomorebiのP154共通処理を実行中…';
    try{
     const algorithms=await loadSharedReverse();
@@ -159,15 +165,21 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     if(generation!==reverseGeneration||!p.isConnected)return;
     if(!result){
      p.replaceChildren(sourceImage);
+     if(simulatorEnabled)paintBackground();
      reverseStatus.textContent='この画像では変換対象を検出できませんでした（元画像を表示）。';
      return;
     }
     p.replaceChildren(result.image);
-    if(simulatorEnabled){paintBackground();reverseStatus.textContent='現行P154共通Reverseで表示中（新画質処理は未実装）'}
+    if(simulatorEnabled){
+     reverseBackground='#'+result.background.toString(16).padStart(6,'0').toUpperCase();
+     paintBackground();
+     reverseStatus.textContent='現行P154共通Reverseで表示中（新画質処理は未実装）';
+    }
     else reverseStatus.textContent='P154と同じ変換結果 · 推定背景 #'+result.background.toString(16).padStart(6,'0').toUpperCase();
    }catch(error){
     if(generation!==reverseGeneration||!p.isConnected)return;
     p.replaceChildren(sourceImage);
+    if(simulatorEnabled)paintBackground();
     reverseStatus.textContent='共通reverseを実行できません：'+String(error?.message||error).slice(0,140);
    }
   };
@@ -214,8 +226,8 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     for(const color of sampleColors){
      const swatch=el('button',undefined,'simulator-swatch');
      swatch.type='button';swatch.dataset.color=color||'';
-     swatch.title=color||'背景色なし（元画像）';
-     swatch.setAttribute('aria-label',color?'背景色 '+color:'背景色なし（元画像）');
+     swatch.title=color||'背景色指定なし';
+     swatch.setAttribute('aria-label',color?'背景色 '+color:'背景色指定なし');
      if(color)swatch.style.backgroundColor=color;
      else swatch.classList.add('simulator-swatch-transparent');
      swatch.setAttribute('aria-pressed',String(color===null));
