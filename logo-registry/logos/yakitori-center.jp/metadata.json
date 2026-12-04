@@ -1,20 +1,17 @@
 {
   "id": "738921ab-8efe-4f52-accf-3494af6cb051",
-  "folder": "yakitori-center.jp",
   "brand": "やきとりセンター",
   "domain": "yakitori-center.jp",
   "qid": "",
   "rights": "",
   "createdAt": "2026-12-03T12:34:18.490Z",
   "updatedAt": "2026-12-03T12:34:18.490Z",
-  "logos": [
-    {
-      "type": "horizontal",
-      "file": "horizontal.png",
-      "source": "https://www.yakitori-center.jp/assets/images/common/c_hdr_logo.png",
+  "logos": {
+    "horizontal": {
+      "ext": "png",
       "width": 643,
       "height": 97,
-      "ratio": 6.6289
+      "source": "https://www.yakitori-center.jp/assets/images/common/c_hdr_logo.png"
     }
-  ]
+  }
 }

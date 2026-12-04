@@ -1,20 +1,17 @@
 {
   "id": "d25d6c58-04bf-44b5-989d-a5339343fbb8",
-  "folder": "torikizoku.co.jp",
   "brand": "鳥貴族",
   "domain": "torikizoku.co.jp",
   "qid": "",
   "rights": "",
   "createdAt": "2026-12-02T18:54:15.227Z",
   "updatedAt": "2026-12-02T18:54:15.227Z",
-  "logos": [
-    {
-      "type": "horizontal",
-      "file": "horizontal.svg",
-      "source": "",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
       "width": 180,
       "height": 90,
-      "ratio": 2
+      "source": ""
     }
-  ]
+  }
 }

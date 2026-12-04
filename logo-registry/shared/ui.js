@@ -1,13 +1,14 @@
-import * as github from '../js/github.js?v=20261204-index-v2';
-import {checkedLogoExtension,rasterMimeType,isSafeEmbeddedRasterDataUrl,isSafeSvgStyle,validRegistryDomain,compactLogoIndexRecord} from './upload-formats.js?v=20261204-index-v2';
+import * as github from '../js/github.js?v=20261204-metadata-v3';
+import {checkedLogoExtension,rasterMimeType,isSafeEmbeddedRasterDataUrl,isSafeSvgStyle,validRegistryDomain,compactLogoIndexRecord} from './upload-formats.js?v=20261204-metadata-v3';
 import {makeLogoSelection,pickerTargetOrigin} from './picker.js';
+import {logoFilename,normalizeLogoMetadata} from './logo-metadata.js?v=20261204-metadata-v3';
 const product=document.documentElement.dataset.mode==='product';
 const pickerParams=new URLSearchParams(location.search);
 const pickerMode=product&&pickerParams.get('view')==='picker';
 const base='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
 const types=['horizontal','symbol'],names=['横長ロゴ','シンボルロゴ'];
 const $=id=>document.getElementById(id);
-let rows=product?[]:[{id:'demo',brand:'FamilyMart',qid:'Q11247682',domain:'family.co.jp',folder:'demo',rights:'',logos:[],sample:true}];
+let rows=product?[]:[{id:'demo',brand:'FamilyMart',qid:'Q11247682',domain:'family.co.jp',rights:'',logos:{},sample:true}];
 let editing=null,uploads=[null,null],sources=['',''],busy=false;
 const detailCache=new Map(),detailPending=new Map(),detailErrors=new Map();
 let listingGeneration=0;
@@ -55,8 +56,11 @@ $('login').onclick=async()=>{try{$('login').disabled=true;await github.login($('
 $('logout').onclick=()=>{github.logout();authUI();render();notice('ログアウトしました')};
 function tab(id){for(const n of ['search','register','manage'])$(n).hidden=n!==id;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===id)));render()}
 $('nav').onclick=e=>{if(e.target.dataset.tab)tab(e.target.dataset.tab)};
-function fileURL(r,item){return base+'logos/'+encodeURIComponent(r.folder)+'/'+encodeURIComponent(item.file)}
-function imageURL(r,item){return !product&&mockAssets.has(r.folder+'/'+item.file)?mockAssets.get(r.folder+'/'+item.file):fileURL(r,item)}
+function fileURL(r,type){return base+'logos/'+encodeURIComponent(r.domain)+'/'+encodeURIComponent(logoFilename(type,r.logos[type]))}
+function imageURL(r,type){
+ const key=r.domain+'/'+logoFilename(type,r.logos[type]);
+ return !product&&mockAssets.has(key)?mockAssets.get(key):fileURL(r,type);
+}
 function sourceOK(s){if(!s)return true;try{return ['https:','http:'].includes(new URL(s).protocol)}catch{return false}}
 function grid(root,images,links,edit=false,sample=false,onSelect=null){
  root.replaceChildren();
@@ -143,10 +147,9 @@ async function loadDetail(summary){
   if(!validRegistryDomain(summary.domain))throw new Error('不正なドメイン');
   const response=await fetch(base+'logos/'+encodeURIComponent(summary.domain)+'/metadata.json',{cache:'no-store'});
   if(!response.ok)throw new Error('詳細取得 HTTP '+response.status);
-  const record=await response.json();
-  if(record?.id!==summary.id||record.domain!==summary.domain||record.brand!==summary.brand||
-     record.folder!==summary.domain||!Array.isArray(record.logos))
-    throw new Error('詳細と検索インデックスが一致しません');
+  const record=normalizeLogoMetadata(await response.json());
+  if(record.id!==summary.id||record.domain!==summary.domain||record.brand!==summary.brand)
+   throw new Error('詳細と検索インデックスが一致しません');
   if(generation===listingGeneration){detailCache.set(id,record);detailErrors.delete(id);render()}
   return record;
  })().catch(error=>{
@@ -165,7 +168,7 @@ const detailObserver=typeof IntersectionObserver==='function'?
   }
  },{rootMargin:'250px'}):null;
 function card(summary,manage){
- const r=detailCache.get(summary.id)||(Array.isArray(summary.logos)?summary:null);
+ const r=detailCache.get(summary.id)||(summary.sample?summary:null);
  const c=el('article',undefined,'card');
  c.append(el('h2',summary.brand||summary.domain),el('p',[r?.qid,summary.domain].filter(Boolean).join(' · ')));
  if(!r){
@@ -179,17 +182,18 @@ function card(summary,manage){
  }
  const g=el('div',undefined,'logos');c.append(g);
  const selection=pickerMode?makeLogoSelection(r.domain):null;
- grid(g,types.map(t=>{const item=r.logos.find(l=>l.type===t);return item?imageURL(r,item):null}),
-  types.map(t=>r.logos.find(l=>l.type===t)?.source||''),false,r.sample,
+ grid(g,types.map(t=>r.logos[t]?imageURL(r,t):null),
+  types.map(t=>r.logos[t]?.source||''),false,r.sample,
   selection?()=>pickerSelect(selection):null);
  c.append(el('p','利用条件：'+(r.rights||'未確認'),'muted'));
  if(!pickerMode&&manage&&writable()&&!r.sample){
   const e=el('button','編集'),d=el('button','削除');
   e.onclick=()=>edit(r);d.onclick=()=>remove(r);c.append(e,d);
  }else if(!pickerMode&&!manage&&!r.sample){
-  for(const item of r.logos){
-   const b=el('button',(item.type==='horizontal'?'横長':'シンボル')+' URLをコピー');
-   b.onclick=async()=>{const url=fileURL(r,item);try{await navigator.clipboard.writeText(url);notice('URLをコピーしました')}catch{notice(url)}};
+  for(const type of types){
+   if(!r.logos[type])continue;
+   const b=el('button',(type==='horizontal'?'横長':'シンボル')+' URLをコピー');
+   b.onclick=async()=>{const url=fileURL(r,type);try{await navigator.clipboard.writeText(url);notice('URLをコピーしました')}catch{notice(url)}};
    c.append(b);
   }
  }
@@ -212,10 +216,10 @@ function reset(){
 }
 $('cancel').onclick=()=>{reset();tab('search')};
 function edit(r){
- editing=r;uploads=[null,null];sources=types.map(t=>r.logos.find(l=>l.type===t)?.source||'');
+ editing=r;uploads=[null,null];sources=types.map(t=>r.logos[t]?.source||'');
  for(const key of ['brand','qid','domain','rights'])$('form').elements[key].value=r[key]||'';
  $('form').elements.domain.readOnly=true;$('formTitle').textContent='ブランド編集';$('cancel').hidden=false;
- grid($('newlogos'),types.map(t=>{const item=r.logos.find(l=>l.type===t);return item?imageURL(r,item):null}),sources,true);
+ grid($('newlogos'),types.map(t=>r.logos[t]?imageURL(r,t):null),sources,true);
  tab('register');notice('ドメイン変更はフォルダ移動が必要なため、現在は削除して再登録してください。');
 }
 function domainOf(input){
@@ -307,18 +311,24 @@ async function prepareFile(file,progress=()=>{}){
  }
 }
 function changesFor(r,old){
- const changes=[];r.logos=[];
- for(let i=0;i<2;i++){
-  const prev=old?.logos.find(x=>x.type===types[i]),upload=uploads[i];
-  if(upload?.remove){if(prev)changes.push({path:'logos/'+r.folder+'/'+prev.file,content:null});continue}
+ const changes=[];r.logos={};
+ for(let i=0;i<types.length;i++){
+  const type=types[i],prev=old?.logos[type],upload=uploads[i];
+  const previousFile=prev?logoFilename(type,prev):null;
+  if(upload?.remove){
+   if(previousFile)changes.push({path:'logos/'+r.domain+'/'+previousFile,content:null});
+   continue;
+  }
   if(upload?.content!==undefined){
-   const file=types[i]+'.'+upload.ext;
-   if(prev?.file&&prev.file!==file)changes.push({path:'logos/'+r.folder+'/'+prev.file,content:null});
-   changes.push({path:'logos/'+r.folder+'/'+file,content:upload.content,encoding:upload.encoding});
-   r.logos.push({type:types[i],file,source:sources[i],width:upload.width,height:upload.height,ratio:Number((upload.width/upload.height).toFixed(4))});
-  }else if(prev)r.logos.push({...prev,source:sources[i]});
+   const item={ext:upload.ext,width:upload.width,height:upload.height,source:sources[i]};
+   const file=logoFilename(type,item);
+   if(previousFile&&previousFile!==file)
+    changes.push({path:'logos/'+r.domain+'/'+previousFile,content:null});
+   changes.push({path:'logos/'+r.domain+'/'+file,content:upload.content,encoding:upload.encoding});
+   r.logos[type]=item;
+  }else if(prev)r.logos[type]={...prev,source:sources[i]};
  }
- changes.push({path:'logos/'+r.folder+'/metadata.json',content:JSON.stringify(r,null,2)+'\n'});
+ changes.push({path:'logos/'+r.domain+'/metadata.json',content:JSON.stringify(r,null,2)+'\n'});
  return changes;
 }
 async function refresh(){
@@ -352,10 +362,10 @@ $('form').onsubmit=async e=>{
  if(invalid){const name=invalid.closest('label')?.firstChild?.textContent?.trim()||'入力項目';notice('保存できません：'+name+' — '+invalid.validationMessage);invalid.focus();return}
  try{
   const form=Object.fromEntries(new FormData($('form')));form.brand=form.brand.trim();
-  const domain=domainOf(form.domain),id=editing?.id||crypto.randomUUID(),folder=domain;
+  const domain=domainOf(form.domain),id=editing?.id||crypto.randomUUID();
   if(rows.some(r=>r.id!==id&&r.domain===domain))throw new Error('同じドメインが登録済みです');
   if(sources.some(s=>!sourceOK(s)))throw new Error('出典URLが不正です');
-  const r={id,folder,brand:form.brand,domain,qid:form.qid.trim(),rights:form.rights.trim(),createdAt:editing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString(),logos:[]};
+  const r={id,brand:form.brand,domain,qid:form.qid.trim(),rights:form.rights.trim(),createdAt:editing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString(),logos:{}};
   const changes=changesFor(r,editing);busy=true;authUI();notice('GitHubに保存しています…');
   if(product){
    const snapshot=await github.snapshot(),index=await github.readIndex();
@@ -368,15 +378,17 @@ $('form').onsubmit=async e=>{
     }
    index.brands=index.brands.filter(x=>x.id!==id).concat(compactLogoIndexRecord(r));
    changes.push({path:'index.json',content:JSON.stringify(index,null,2)+'\n'});
-   const sha=await github.commitChanges(snapshot,changes,(editing?'Update':'Add')+' logo: '+folder);
+   const sha=await github.commitChanges(snapshot,changes,(editing?'Update':'Add')+' logo: '+domain);
    rows=index.brands;detailCache.set(id,r);notice('保存成功：'+sha.slice(0,8)+'。Pagesへの反映は別途です。');
   }else{
-   for(let i=0;i<2;i++){
-    const previous=editing?.logos.find(x=>x.type===types[i]);
-    const priorURL=previous?imageURL(editing,previous):null;
-    if(previous)mockAssets.delete(folder+'/'+previous.file);
-    if(uploads[i]?.content!==undefined)mockAssets.set(folder+'/'+types[i]+'.'+uploads[i].ext,uploads[i].preview);
-    else if(previous&&!uploads[i]?.remove)mockAssets.set(folder+'/'+previous.file,priorURL);
+   for(let i=0;i<types.length;i++){
+    const type=types[i],previous=editing?.logos[type];
+    const previousFile=previous?logoFilename(type,previous):null;
+    const priorURL=previous?imageURL(editing,type):null;
+    if(previousFile)mockAssets.delete(domain+'/'+previousFile);
+    if(uploads[i]?.content!==undefined)
+     mockAssets.set(domain+'/'+logoFilename(type,{ext:uploads[i].ext}),uploads[i].preview);
+    else if(previous&&!uploads[i]?.remove)mockAssets.set(domain+'/'+previousFile,priorURL);
    }
    rows=rows.filter(x=>x.id!==id).concat(compactLogoIndexRecord(r));detailCache.set(id,r);notice('モックへ仮保存しました')
   }
@@ -393,11 +405,11 @@ async function remove(r){
    const metadata=await github.readMetadata(current.domain);
    if(metadata.id!==r.id||metadata.updatedAt!==r.updatedAt)
     throw new Error('別の操作で更新されています。再読み込みしてください');
-   const changes=metadata.logos.map(x=>({path:'logos/'+metadata.domain+'/'+x.file,content:null}));
+   const changes=Object.entries(metadata.logos).map(([type,item])=>({path:'logos/'+metadata.domain+'/'+logoFilename(type,item),content:null}));
    changes.push({path:'logos/'+metadata.domain+'/metadata.json',content:null});
    index.brands=index.brands.filter(x=>x.id!==r.id);
    changes.push({path:'index.json',content:JSON.stringify(index,null,2)+'\n'});
-   const sha=await github.commitChanges(snapshot,changes,'Delete logo: '+r.folder);rows=index.brands;detailCache.delete(r.id);notice('削除成功：'+sha.slice(0,8));
+   const sha=await github.commitChanges(snapshot,changes,'Delete logo: '+r.domain);rows=index.brands;detailCache.delete(r.id);notice('削除成功：'+sha.slice(0,8));
   }else{rows=rows.filter(x=>x.id!==r.id);detailCache.delete(r.id);notice('モックから削除しました')}
  }catch(e){notice('削除失敗：'+e.message)}finally{busy=false;render()}
 }

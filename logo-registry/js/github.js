@@ -1,5 +1,6 @@
 // GitHub adapter: credentials remain in this module's memory only.
-import {allowedLogoChangePath,validRegistryDomain,compactLogoIndexRecord} from '../shared/upload-formats.js?v=20261204-index-v2';
+import {allowedLogoChangePath,validRegistryDomain,compactLogoIndexRecord} from '../shared/upload-formats.js?v=20261204-metadata-v3';
+import {normalizeLogoMetadata} from '../shared/logo-metadata.js?v=20261204-metadata-v3';
 let token='';
 const root='https://api.github.com/repos/shuma-fujita/chappy-devkit';
 const prefix='logo-registry/';
@@ -37,9 +38,8 @@ export async function readMetadata(domain){
  if(!validRegistryDomain(domain))throw new Error('ドメインが不正です');
  const file=await api('/contents/logo-registry/logos/'+encodeURIComponent(domain)+'/metadata.json?ref=main');
  const bytes=Uint8Array.from(atob(file.content.replace(/\s/g,'')),c=>c.charCodeAt(0));
- const data=JSON.parse(new TextDecoder().decode(bytes));
- if(data?.domain!==domain||data.folder!==domain||!Array.isArray(data.logos))
-  throw new Error('ブランド詳細の形式が不正です');
+ const data=normalizeLogoMetadata(JSON.parse(new TextDecoder().decode(bytes)));
+ if(data.domain!==domain)throw new Error('ブランド詳細のドメインが一致しません');
  return data;
 }
 export async function commitChanges(base,changes,message){

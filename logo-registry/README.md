@@ -32,6 +32,7 @@ logo-registry/
   index.json                  # id・brand・domainだけの検索用インデックス
   shared/
     ui.js                     # 両ページ共通UI
+    logo-metadata.js          # 新旧ロゴ詳細の検証・形式正規化
     style.css                 # 両ページ共通スタイル
   js/
     github.js                 # GitHub APIの認証・Git Data一括コミット
@@ -41,7 +42,22 @@ logo-registry/
       horizontal.svg
       symbol.jpg   # JPG / JPEG も登録可能
 ```
-検索インデックス `index.json` の各レコードは **`id` / `brand` / `domain` の3項目だけ**。ブランドの詳細（QID、権利、日時、ロゴの形式・寸法・出典など）は `logos/<domain>/metadata.json` を正本とする。検索一覧はインデックスのみで絞り込み、画面に見えるブランドの詳細だけ個別取得する。公開ロゴPickerもこの方式を利用する。画像の拡張子は登録した形式を保持する。内部では複数画像を扱える配列形式で管理するが、初期UIでは2枠のみ。
+検索インデックス `index.json` の各レコードは **`id` / `brand` / `domain` の3項目だけ**。ブランドの詳細（QID、権利、日時、ロゴの形式・寸法・出典など）は `logos/<domain>/metadata.json` を正本とする。検索一覧はインデックスのみで絞り込み、画面に見えるブランドの詳細だけ個別取得する。公開ロゴPickerもこの方式を利用する。画像の拡張子は登録した形式を保持する。metadataの `logos` は `horizontal` / `symbol` をキーとするオブジェクトで、各エントリーは `ext` / `width` / `height` / `source` のみ保持する（縦横比は幅÷高さで計算）。ファイル名は `<type>.<ext>` を組み立てるため、`type` / `file` / `ratio` は保存しない。フォルダ名はドメインから一意に決まるためmetadata内の `folder` も保存しない。初期UIの画像枠は2枠。旧配列形式は読み取り互換のみ維持する。
+
+`logos/<domain>/metadata.json` の例：
+
+```json
+{
+  "id": "brand-uuid",
+  "brand": "店舗名",
+  "domain": "example.co.jp",
+  "logos": {
+    "horizontal": {"ext": "svg", "width": 180, "height": 90, "source": ""}
+  }
+}
+```
+
+※上記は主要フィールドの例で、実際のmetadataにはQID・権利・作成／更新日時も含む。
 
 **ドメインが唯一の必須入力項目。** ブランド名・QID・権利情報・出典URLは任意。ドメインを正規化・検証して `logos/<domain>/` を保存先に使い、従来の `no-domain-<UUID>` フォルダは新規作成しない。IDは従来通り自動生成して保持する。インデックスとmetadataは1コミットで整合的に更新する。編集・削除時はGitHub `main` の最新metadataの `updatedAt` と編集開始時の値を照合し、他の操作による更新を誤って上書きしない。
 

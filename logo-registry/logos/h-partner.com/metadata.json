@@ -1,20 +1,17 @@
 {
   "id": "fcc31a3e-3d8b-4b92-8ee9-937db37b7b4e",
-  "folder": "h-partner.com",
   "brand": "ハウスパートナー",
   "domain": "h-partner.com",
   "qid": "",
   "rights": "",
   "createdAt": "2026-12-03T13:41:56.793Z",
   "updatedAt": "2026-12-03T13:41:56.793Z",
-  "logos": [
-    {
-      "type": "horizontal",
-      "file": "horizontal.svg",
-      "source": "https://www.h-partner.com/penguin/resources/image/housepartner/home/logo.svg",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
       "width": 300,
       "height": 68,
-      "ratio": 4.4118
+      "source": "https://www.h-partner.com/penguin/resources/image/housepartner/home/logo.svg"
     }
-  ]
+  }
 }

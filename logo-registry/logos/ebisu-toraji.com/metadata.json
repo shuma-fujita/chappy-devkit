@@ -1,20 +1,17 @@
 {
   "id": "7d56333f-d1a6-48ab-8b4e-aaab4c789831",
-  "folder": "ebisu-toraji.com",
   "brand": "焼肉トラジ",
   "domain": "ebisu-toraji.com",
   "qid": "",
   "rights": "",
   "createdAt": "2026-12-03T12:26:22.561Z",
   "updatedAt": "2026-12-03T12:26:22.561Z",
-  "logos": [
-    {
-      "type": "horizontal",
-      "file": "horizontal.svg",
-      "source": "https://ebisu-toraji.com/wp/wp-content/themes/toraji_renewal2026/assets/img/logo/footer-logo.svg",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
       "width": 218,
       "height": 83,
-      "ratio": 2.6265
+      "source": "https://ebisu-toraji.com/wp/wp-content/themes/toraji_renewal2026/assets/img/logo/footer-logo.svg"
     }
-  ]
+  }
 }

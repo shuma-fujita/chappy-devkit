@@ -1,20 +1,17 @@
 {
   "id": "02e6fdd9-0840-4eca-9e45-1865c93792d4",
-  "folder": "kin-v.jp",
   "brand": "金太郎花太郎",
   "domain": "kin-v.jp",
   "qid": "",
   "rights": "",
   "createdAt": "2026-12-03T10:08:58.615Z",
   "updatedAt": "2026-12-03T10:08:58.615Z",
-  "logos": [
-    {
-      "type": "horizontal",
-      "file": "horizontal.jpg",
-      "source": "https://kin-v.jp/images/logo.jpg",
+  "logos": {
+    "horizontal": {
+      "ext": "jpg",
       "width": 600,
       "height": 93,
-      "ratio": 6.4516
+      "source": "https://kin-v.jp/images/logo.jpg"
     }
-  ]
+  }
 }
