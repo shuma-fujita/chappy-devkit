@@ -8,7 +8,8 @@ const pickerMode=product&&pickerParams.get('view')==='picker';
 const base='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
 const types=['horizontal','symbol'],names=['横長ロゴ','シンボルロゴ'];
 const $=id=>document.getElementById(id);
-let rows=product?[]:[{id:'demo',brand:'FamilyMart',qid:'Q11247682',domain:'family.co.jp',rights:'',logos:{},sample:true}];
+// Show an actual public Registry logo in mock without requiring uploads.
+let rows=product?[]:[{id:'d25d6c58-04bf-44b5-989d-a5339343fbb8',brand:'鳥貴族',domain:'torikizoku.co.jp'}];
 let editing=null,uploads=[null,null],sources=['',''],busy=false;
 const detailCache=new Map(),detailPending=new Map(),detailErrors=new Map();
 let listingGeneration=0;
@@ -74,12 +75,33 @@ function imageURL(r,type){
 function sourceOK(s){if(!s)return true;try{return ['https:','http:'].includes(new URL(s).protocol)}catch{return false}}
 function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=false){
  root.replaceChildren();
+ // Only mock's search reference card uses a single switching preview.
+ const singleSimulator=reference&&!product&&!pickerMode&&!sample;
+ root.classList.toggle('simulator-single',singleSimulator);
+ const simulatorPanels=[],simulatorTabs=[];
+ if(singleSimulator){
+  const tabs=el('div',undefined,'simulator-logo-tabs');
+  tabs.setAttribute('role','group');
+  tabs.setAttribute('aria-label','プレビューするロゴ種別');
+  types.forEach((type,index)=>{
+   const button=el('button',type==='horizontal'?'Horizontal':'Symbol','simulator-logo-tab');
+   button.type='button';
+   button.setAttribute('aria-pressed',String(index===0));
+   button.onclick=()=>{
+    simulatorPanels.forEach((panel,i)=>{panel.hidden=i!==index});
+    simulatorTabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===index)));
+   };
+   simulatorTabs.push(button);tabs.append(button);
+  });
+  root.append(tabs);
+ }
  types.forEach((t,i)=>{
   const selectable=Boolean(onSelect&&images[i]);
   // Reference cards in mock and product; never registration/editing, management or Picker.
   const reversePreviewEnabled=reference&&!sample&&!pickerMode;
   const simulatorEnabled=reversePreviewEnabled&&!product;
   const box=el('div'),p=el(selectable?'button':'div',undefined,selectable?'preview picker-choice':'preview'),info=el('p','未選択','muted');
+  if(singleSimulator){box.hidden=i!==0;simulatorPanels.push(box)}
   if(selectable){p.type='button';p.disabled=true;p.setAttribute('aria-label',names[i]+'を選択');p.onclick=onSelect}
   // The white/black/checker surface is separate from reverse image conversion.
   const background=el('div',undefined,'preview-background');
@@ -97,7 +119,8 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
    background.append(button);
   }
   p.dataset.previewBackground='checker';
-  box.append(el('strong',names[i]),p,background);
+  if(!singleSimulator)box.append(el('strong',names[i]));
+  box.append(p,background);
   // Hold the untouched source image; toggling normal reverse never edits the original.
   let sourceImage=null,loadGeneration=0,reverseGeneration=0,reverseMode='none';
   let backgroundMode='auto',manualBackground='#FFFFFF',automaticBackground='#FFFFFF';
@@ -180,13 +203,27 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     const colorInput=el('input');colorInput.type='color';colorInput.value=manualBackground;colorInput.setAttribute('aria-label',names[i]+'の背景色');
     backgroundHexInput=el('input');backgroundHexInput.type='text';backgroundHexInput.value=manualBackground;backgroundHexInput.maxLength=7;backgroundHexInput.setAttribute('aria-label',names[i]+'の背景色HEX');
     const colorError=el('small','','simulator-error');
-    const setManual=color=>{manualBackground=color.toUpperCase();colorInput.value=manualBackground;backgroundHexInput.value=manualBackground;colorError.textContent='';paintBackground()};
+    const swatches=el('div',undefined,'simulator-swatches');
+    const sampleColors=['#FFFFFF','#252525','#E6BD35','#422212','#9C2636','#283B58'];
+    const setManual=color=>{
+     manualBackground=color.toUpperCase();
+     colorInput.value=manualBackground;backgroundHexInput.value=manualBackground;colorError.textContent='';
+     [...swatches.children].forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.color===manualBackground)));
+     paintBackground();
+    };
+    for(const color of sampleColors){
+     const swatch=el('button',undefined,'simulator-swatch');
+     swatch.type='button';swatch.dataset.color=color;swatch.title=color;
+     swatch.style.backgroundColor=color;swatch.setAttribute('aria-label','背景色 '+color);
+     swatch.setAttribute('aria-pressed',String(color===manualBackground));
+     swatch.onclick=()=>setManual(color);swatches.append(swatch);
+    }
     colorInput.oninput=()=>setManual(colorInput.value);
     backgroundHexInput.oninput=()=>{
      if(validHex(backgroundHexInput.value))setManual(backgroundHexInput.value);
      else colorError.textContent='背景色は #RRGGBB で指定してください';
     };
-    manualWrap.append(colorInput,backgroundHexInput,colorError);manualWrap.hidden=true;
+    manualWrap.append(colorInput,backgroundHexInput,colorError,swatches);manualWrap.hidden=true;
     for(const [value,label] of [['auto','自動'],['manual','手動']]){
      const button=el('button',label,'preview-reverse-choice');button.type='button';
      button.setAttribute('aria-pressed',String(value==='auto'));
@@ -204,6 +241,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     resetButton.onclick=()=>{
      reverseMode='none';backgroundMode='auto';manualBackground='#FFFFFF';
      colorInput.value=manualBackground;backgroundHexInput.value=manualBackground;colorError.textContent='';manualWrap.hidden=true;
+     [...swatches.children].forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.color===manualBackground)));
      [...reverseControls.children].forEach((button,index)=>button.setAttribute('aria-pressed',String(index===0)));
      [...modeChoices.children].forEach((button,index)=>button.setAttribute('aria-pressed',String(index===0)));
      void applyReverse();
@@ -239,6 +277,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
    }
   };
   show();box.append(info);
+  if(singleSimulator&&!images[i])info.textContent='このロゴ種別は未登録です';
   if(edit){
    const up=el('div',undefined,'upload'),input=el('input');input.type='file';// Do not filter the iOS Files picker: validate the chosen file ourselves.
    input.removeAttribute('accept');input.setAttribute('aria-label',names[i]+'を選択');
@@ -484,6 +523,7 @@ function changesFor(r,old){
  return changes;
 }
 async function refresh(){
+ if(!product&&rows[0])void loadDetail(rows[0]);
  if(product){
   listingGeneration++;detailCache.clear();detailErrors.clear();detailPending.clear();
   try{
