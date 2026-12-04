@@ -23,3 +23,18 @@ button.picker-choice:disabled{cursor:default;opacity:.7}
 .preview-reverse-choice[aria-pressed="true"]{background:#27654f;border-color:#80e6c5;color:#fff}
 .preview-reverse-status{min-height:2.8em;margin:7px 0 4px;font-size:12px;line-height:1.5;color:#b9dbc8;overflow-wrap:anywhere}
 @media(max-width:460px){.preview canvas{max-height:95px}}
+
+/* Mock-only search simulator; product retains its existing reference controls. */
+.simulator-heading{display:block;margin:12px 0 8px;font-size:13px}
+.simulator-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px}
+.simulator-label{font-size:12px;color:#b8c6d8;white-space:nowrap}
+.simulator-row .preview-reverse{margin:0;flex:1;justify-content:flex-end}
+.simulator-row .preview-reverse-choice{flex:0 1 88px}
+.simulator-manual{display:flex;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap}
+.simulator-manual input[type=color]{width:48px;height:38px;padding:3px;cursor:pointer}
+.simulator-manual input[type=text]{width:125px;max-width:100%;font-size:13px}
+.simulator-error{color:#ffbba9;font-size:11px}
+.simulator-background-value{font-size:12px;overflow-wrap:anywhere}
+.simulator-reset{margin-top:12px;width:100%;font-size:13px;border-color:#60748c}
+.preview[data-preview-background=custom]{background:#fff}
+@media(max-width:460px){.simulator-row{flex-wrap:wrap}.simulator-row .preview-reverse{width:100%}.simulator-row .preview-reverse-choice{flex:1}}
