@@ -76,6 +76,57 @@ function imageURL(r,type){
  return !product&&mockAssets.has(key)?mockAssets.get(key):fileURL(r,type);
 }
 function sourceOK(s){if(!s)return true;try{return ['https:','http:'].includes(new URL(s).protocol)}catch{return false}}
+// Preview-only matte extraction. Reverse color choices still come exclusively
+// from Komorebi's shared reverseCommonsColors() implementation.
+function separateLogoLayer(original,painted,backgroundRGB){
+ const w=painted.width||painted.naturalWidth,h=painted.height||painted.naturalHeight;
+ if(!w||!h)return null;
+ const originalCanvas=document.createElement('canvas'),layer=document.createElement('canvas');
+ originalCanvas.width=layer.width=w;originalCanvas.height=layer.height=h;
+ const originalCtx=originalCanvas.getContext('2d',{willReadFrequently:true});
+ const layerCtx=layer.getContext('2d',{willReadFrequently:true});
+ if(!originalCtx||!layerCtx)return null;
+ originalCtx.drawImage(original,0,0,w,h);
+ layerCtx.drawImage(painted,0,0,w,h);
+ const originalData=originalCtx.getImageData(0,0,w,h).data;
+ const layerImage=layerCtx.getImageData(0,0,w,h),data=layerImage.data;
+ const corners=[0,w-1,w*(h-1),w*h-1].map(index=>[...originalData.slice(index*4,index*4+4)]);
+ const transparent=corners.every(pixel=>pixel[3]<32);
+ const flatOpaque=corners.every(pixel=>pixel[3]>248&&
+  Math.max(...[0,1,2].map(c=>Math.abs(pixel[c]-corners[0][c])))<=8);
+ // A complex opaque edge isn't safely removable without inspecting its SVG.
+ if(!transparent&&!flatOpaque)return null;
+ const bg=[(backgroundRGB>>16)&255,(backgroundRGB>>8)&255,backgroundRGB&255];
+ for(let i=0;i<data.length;i+=4){
+  let alpha;
+  if(transparent){
+   // Retain original anti-aliased coverage instead of threshold-cutting text.
+   alpha=originalData[i+3]/255;
+  }else{
+   const difference=Math.max(...[0,1,2].map(c=>Math.abs(data[i+c]-bg[c])));
+   alpha=difference<=2?0:Math.min(1,difference/32);
+  }
+  if(alpha<=0){
+   data[i]=data[i+1]=data[i+2]=data[i+3]=0;
+   continue;
+  }
+  if(alpha<1){
+   // The legacy reverse is precomposited. Unmatte to avoid edge halos.
+   for(let c=0;c<3;c++)
+    data[i+c]=Math.max(0,Math.min(255,Math.round((data[i+c]-bg[c]*(1-alpha))/alpha)));
+  }
+  data[i+3]=Math.round(alpha*255);
+ }
+ layerCtx.putImageData(layerImage,0,0);
+ return layer;
+}
+function originalCornerBackground(image){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=2;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return 0;
+ ctx.drawImage(image,0,0,2,2);
+ const pixels=ctx.getImageData(0,0,2,2).data;
+ return (pixels[0]<<16)|(pixels[1]<<8)|pixels[2];
+}
 function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=false){
  root.replaceChildren();
  // Only mock's search reference card uses a single switching preview.
@@ -126,6 +177,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   box.append(p,background);
   // Hold the untouched source image; toggling normal reverse never edits the original.
   let sourceImage=null,loadGeneration=0,reverseGeneration=0,reverseMode='none';
+  let sourceLogoLayer=null;
   // A preview background is an explicit user choice, not a guessed color.
   // Null leaves the source image untouched over the transparency checkerboard.
   let previewBackground=null,reverseBackground=null;
@@ -146,14 +198,25 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     (reverseMode==='full'&&reverseBackground?'Reverse背景 '+reverseBackground:'指定なし（市松模様）');
   };
   const reverseStatus=el('p','','preview-reverse-status');
+  const displayOriginal=()=>{
+   if(!sourceImage)return;
+   if(simulatorEnabled&&previewBackground){
+    if(!sourceLogoLayer){
+     try{sourceLogoLayer=separateLogoLayer(sourceImage,sourceImage,originalCornerBackground(sourceImage))}
+     catch{/* Keep the source if browser pixel readback is unavailable. */}
+    }
+    p.replaceChildren(sourceLogoLayer||sourceImage);
+   }else p.replaceChildren(sourceImage);
+   if(simulatorEnabled)paintBackground();
+  };
   const applyReverse=async()=>{
    const generation=++reverseGeneration;
    reverseBackground=null;
    if(!sourceImage){if(simulatorEnabled)paintBackground();return}
    if(reverseMode==='none'){
-    p.replaceChildren(sourceImage);
-    if(simulatorEnabled){paintBackground();reverseStatus.textContent='元画像を表示中（設定は保存されません）'}
-    else reverseStatus.textContent='元画像（加工なし）';
+    displayOriginal();
+    reverseStatus.textContent=simulatorEnabled?
+     '元画像を表示中（設定は保存されません）':'元画像（加工なし）';
     return;
    }
    if(simulatorEnabled)paintBackground();
@@ -169,17 +232,24 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
      reverseStatus.textContent='この画像では変換対象を検出できませんでした（元画像を表示）。';
      return;
     }
-    p.replaceChildren(result.image);
     if(simulatorEnabled){
+     // Draw artwork and preview background in independent layers.
+     let layer=null;
+     try{layer=separateLogoLayer(sourceImage,result.image,result.background)}
+     catch{/* Fall back to the shared reverse image if separation fails. */}
+     p.replaceChildren(layer||result.image);
      reverseBackground='#'+result.background.toString(16).padStart(6,'0').toUpperCase();
      paintBackground();
-     reverseStatus.textContent='現行P154共通Reverseで表示中（新画質処理は未実装）';
+     reverseStatus.textContent=layer?
+      'Reverseロゴと背景を分離して表示中（新SVG画質処理は未実装）':
+      '背景を分離できない画像のため従来表示を使用中';
+    }else{
+     p.replaceChildren(result.image);
+     reverseStatus.textContent='P154と同じ変換結果 · 推定背景 #'+result.background.toString(16).padStart(6,'0').toUpperCase();
     }
-    else reverseStatus.textContent='P154と同じ変換結果 · 推定背景 #'+result.background.toString(16).padStart(6,'0').toUpperCase();
    }catch(error){
     if(generation!==reverseGeneration||!p.isConnected)return;
-    p.replaceChildren(sourceImage);
-    if(simulatorEnabled)paintBackground();
+    displayOriginal();
     reverseStatus.textContent='共通reverseを実行できません：'+String(error?.message||error).slice(0,140);
    }
   };
@@ -221,7 +291,9 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     const setBackground=color=>{
      previewBackground=color;
      colorInput.value=color||'#FFFFFF';backgroundHexInput.value=color||'';
-     colorError.textContent='';syncSwatches();paintBackground();
+     colorError.textContent='';syncSwatches();
+     if(reverseMode==='none')displayOriginal();
+     else paintBackground();
     };
     for(const color of sampleColors){
      const swatch=el('button',undefined,'simulator-swatch');
@@ -239,7 +311,9 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
      const value=backgroundHexInput.value.trim().toUpperCase();
      if(!value){setBackground(null);return}
      if(validHex(value)){
-      previewBackground=value;colorInput.value=value;syncSwatches();paintBackground();
+      previewBackground=value;colorInput.value=value;syncSwatches();
+      if(reverseMode==='none')displayOriginal();
+      else paintBackground();
       colorError.textContent='';
      }else colorError.textContent='背景色は #RRGGBB で指定してください';
     };
@@ -261,7 +335,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   }
   const show=()=>{
    const generation=++loadGeneration;
-   ++reverseGeneration;sourceImage=null;p.replaceChildren();
+   ++reverseGeneration;sourceImage=null;sourceLogoLayer=null;p.replaceChildren();
    if(images[i]){
     const image=el('img');image.alt=names[i];
     image.onload=()=>{
