@@ -5,10 +5,10 @@
 ## 概要
 ブランド名・ドメインでロゴを検索し、横長ロゴとシンボルロゴを登録・編集・削除する独立ツール。Wikidata QID、出典URL（画像ごと）、権利情報は任意項目。権利欄が空欄なら「未確認」と表示。画像はSVG/PNG/WebP/JPG/JPEG/AVIF、各5MB以下。AVIFはISO BMFFのftypに含まれるavifブランドとブラウザの画像デコードを確認し、変換せず元の形式で保存する。ブラウザがAVIFを表示できない場合は画像選択欄の下にエラーを出す。JPG/JPEGはJPEGシグネチャとブラウザのデコード結果を検証し、変換せず元の拡張子で保存する。プレビュー背景は白・黒・市松から個別に切り替えられ、画像データ自体は変更しない。
 
-## Komorebi P154 reverseプレビュー（mock先行）
-`mock.html`の「検索・一覧」参照カードでは「元画像」「Reverse」「Reverse Bottom」を選択可能。新規登録・編集画面と「管理・承認」カードにはreverse操作を置かない。参照カードの登録済み画像について、KomorebiがP154描画で使う公開共通モジュール `komorebi3d/maps/logo-color-reverse.js` を必要時だけ動的にimportし、**同じ変換関数**によるCanvas結果を表示する。Devkitに同じreverseアルゴリズムはコピーしない。
+## Komorebi P154 reverseプレビュー（mock検証後、product参照画面にも反映）
+`mock.html` / `index.html` の「検索・一覧」参照カードでは「元画像」「Reverse」「Reverse Bottom」を選択可能。新規登録・編集画面と「管理・承認」カードにはreverse操作を置かない。参照カードの登録済み画像について、KomorebiがP154描画で使う公開共通モジュール `komorebi3d/maps/logo-color-reverse.js` を必要時だけ動的にimportし、**同じ変換関数**によるCanvas結果を表示する。Devkitに同じreverseアルゴリズムはコピーしない。
 
-元画像は保持し、選択状態・Canvasプレビューは保存されない。Logo RegistryのmetadataやKomorebiのGitHub設定も変更されない。変換不能・読み込み失敗は状態表示し元画像へ戻す。現段階ではmock限定であり、product/PICKERの操作・メッセージ・認証・保存には影響させない。KomorebiがDevkitへ依存することもない。mockで画像を仮登録した後、「検索・一覧」に戻ってプレビューを確認する（mock保存はメモリ内のみ）。実機表示は別途確認。
+元画像は保持し、選択状態・Canvasプレビューは保存されない。Logo RegistryのmetadataやKomorebiのGitHub設定も変更されない。変換不能・読み込み失敗は状態表示し元画像へ戻す。mockの実機PASSを受けproductの参照画面に展開した。Pickerではreverseの操作UIを出さず、選択メッセージは従来のまま。認証・ロゴの登録編集・GitHub保存処理には変更を加えていない。KomorebiがDevkitへ依存することもない。mockで画像を仮登録した後、「検索・一覧」に戻ってプレビューを確認する（mock保存はメモリ内のみ）。productへの展開後の実機表示は別途確認。
 
 ## UIの共通化
 `index.html`（product）と`mock.html`（mock）は、同じ`shared/style.css`と`shared/ui.js`を読み込む。DOM/デザイン/入力欄/ロゴプレビュー/画面操作は共通で、`data-mode`により保存先のみを切り替える。

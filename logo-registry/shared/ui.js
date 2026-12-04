@@ -13,7 +13,7 @@ let editing=null,uploads=[null,null],sources=['',''],busy=false;
 const detailCache=new Map(),detailPending=new Map(),detailErrors=new Map();
 let listingGeneration=0;
 const mockAssets=new Map();
-// Use the actual Komorebi P154 reverse implementation when a mock preview needs it.
+// Use the actual Komorebi P154 reverse implementation for reference previews.
 // Neither image bytes nor configuration are saved by this preview.
 const KOMOREBI_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=commons-reverse-shared-20261204';
 let sharedReversePromise=null;
@@ -76,6 +76,8 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
  root.replaceChildren();
  types.forEach((t,i)=>{
   const selectable=Boolean(onSelect&&images[i]);
+  // Reference cards in mock and product; never registration/editing, management or Picker.
+  const reversePreviewEnabled=reference&&!sample&&!pickerMode;
   const box=el('div'),p=el(selectable?'button':'div',undefined,selectable?'preview picker-choice':'preview'),info=el('p','未選択','muted');
   if(selectable){p.type='button';p.disabled=true;p.setAttribute('aria-label',names[i]+'を選択');p.onclick=onSelect}
   // The white/black/checker surface is separate from reverse image conversion.
@@ -126,7 +128,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     reverseStatus.textContent='共通reverseを実行できません：'+String(error?.message||error).slice(0,140);
    }
   };
-  if(!product&&!sample&&reference){
+  if(reversePreviewEnabled){
    const reverseControls=el('div',undefined,'preview-reverse');
    reverseControls.setAttribute('role','group');
    reverseControls.setAttribute('aria-label',names[i]+'のreverseプレビュー（保存されません）');
@@ -155,19 +157,19 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
      sourceImage=image;
      info.textContent=image.naturalWidth+' × '+image.naturalHeight+' px / 比率 '+(image.naturalWidth/image.naturalHeight).toFixed(2);
      if(selectable)p.disabled=false;
-     if(!product&&!sample&&reference)void applyReverse();
+     if(reversePreviewEnabled)void applyReverse();
     };
     image.onerror=()=>{
      if(generation!==loadGeneration||!p.isConnected)return;
      info.textContent='読み込み失敗';
      if(selectable)p.disabled=true;
-     if(!product&&!sample&&reference)reverseStatus.textContent='画像を読み込めないためreverseを実行できません。';
+     if(reversePreviewEnabled)reverseStatus.textContent='画像を読み込めないためreverseを実行できません。';
     };
     image.src=images[i];p.append(image);
    }else{
     p.append(el('span',sample?(i?'FM':'FamilyMart'):'画像なし',sample?'placeholder':'muted'));
     info.textContent=sample?'説明用サンプル':'未選択';
-    if(!product&&!sample&&reference)reverseStatus.textContent='画像を選択するとreverseを確認できます。設定・画像は保存されません。';
+    if(reversePreviewEnabled)reverseStatus.textContent='画像を選択するとreverseを確認できます。設定・画像は保存されません。';
    }
   };
   show();box.append(info);
