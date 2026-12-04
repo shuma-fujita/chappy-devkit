@@ -20,11 +20,11 @@ function editorInitialSettings(){
    const item=value[type];
    if(item===undefined)continue;
    if(!item||typeof item!=='object'||Array.isArray(item)||
-      Object.keys(item).some(k=>!['reverse','background'].includes(k))||
-      item.reverse!==undefined&&!['none','full'].includes(item.reverse)||
+      Object.keys(item).some(k=>!['reversed','background'].includes(k))||
+      item.reversed!==undefined&&typeof item.reversed!=='boolean'||
       item.background!==undefined&&item.background!=='auto'&&
        !(typeof item.background==='string'&&/^#[0-9a-f]{6}$/i.test(item.background)))return null;
-   output[type]={reverse:item.reverse||'none',
+   output[type]={reversed:item.reversed===true,
     background:item.background==='auto'?null:item.background||null};
   }
   return output;
@@ -122,7 +122,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   if(!simState){
    const preset=editorPickerMode&&simulatorDomain===linkedPickerDomain?linkedPickerSettings:null;
    simState={selected:0,logos:types.map(type=>({
-    reverseMode:preset?.[type]?.reverse||'none',
+    reversed:preset?.[type]?.reversed===true,
     background:preset?.[type]?.background||null
    }))};
    simulatorSessions.set(simulatorId,simState);
@@ -176,7 +176,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   }
   // Hold the untouched source image; switching modes never edits the original.
   let sourceImage=null,loadGeneration=0,reverseGeneration=0;
-  let reverseMode=simState?.logos[i].reverseMode||'none';
+  let reversed=simState?.logos[i].reversed===true;
   let sourceLogoLayer=null;
   // A preview background is an explicit user choice, not a guessed color.
   // Null leaves the source image untouched over the transparency checkerboard.
@@ -186,7 +186,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   const paintBackground=()=>{
    // Match the full preview surface to the shared reverse result when no
    // override is chosen; an untouched transparent image retains checkerboard.
-   const color=previewBackground||(reverseMode==='full'?reverseBackground:null);
+   const color=previewBackground||(reversed?reverseBackground:null);
    if(color){
     p.style.background=color;
     p.dataset.previewBackground='custom';
@@ -195,7 +195,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     p.dataset.previewBackground='checker';
    }
    if(backgroundValue)backgroundValue.textContent=previewBackground||
-    (reverseMode==='full'&&reverseBackground?'Reverse背景 '+reverseBackground:'指定なし（市松模様）');
+    (reversed&&reverseBackground?'Reverse背景 '+reverseBackground:'指定なし（市松模様）');
   };
   const reverseStatus=el('p','','preview-reverse-status');
   const displayOriginal=()=>{
@@ -207,7 +207,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
      if(!sourceLogoLayer&&!sharedReverseUtils){
       const stillSource=sourceImage;
       void loadSharedReverse().then(()=>{
-       if(stillSource===sourceImage&&reverseMode==='none'&&previewBackground&&p.isConnected)
+       if(stillSource===sourceImage&&!reversed&&previewBackground&&p.isConnected)
         displayOriginal();
       }).catch(()=>{});
      }
@@ -220,7 +220,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
    const generation=++reverseGeneration;
    reverseBackground=null;
    if(!sourceImage){paintBackground();return}
-   if(reverseMode==='none'){
+   if(!reversed){
     displayOriginal();
     reverseStatus.textContent='元画像を表示中（設定は保存されません）';
     return;
@@ -258,13 +258,13 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
    const reverseControls=el('div',undefined,'preview-reverse');
    reverseControls.setAttribute('role','group');
    reverseControls.setAttribute('aria-label',names[i]+'のreverseプレビュー（保存されません）');
-   for(const [mode,label] of [['none','OFF'],['full','ON']]){
+   for(const [value,label] of [[false,'OFF'],[true,'ON']]){
     const button=el('button',label,'preview-reverse-choice');
     button.type='button';
-    button.setAttribute('aria-pressed',String(mode===reverseMode));
+    button.setAttribute('aria-pressed',String(value===reversed));
     button.onclick=()=>{
-     reverseMode=mode;
-     if(simState)simState.logos[i].reverseMode=mode;
+     reversed=value;
+     if(simState)simState.logos[i].reversed=value;
      for(const control of reverseControls.children)
       control.setAttribute('aria-pressed',String(control===button));
      void applyReverse();
@@ -295,7 +295,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
      if(simState)simState.logos[i].background=color;
      colorInput.value=color||'#FFFFFF';backgroundHexInput.value=color||'';
      colorError.textContent='';syncSwatches();
-     if(reverseMode==='none')displayOriginal();
+     if(!reversed)displayOriginal();
      else paintBackground();
     };
     for(const color of sampleColors){
@@ -317,7 +317,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
       previewBackground=value;
       if(simState)simState.logos[i].background=value;
       colorInput.value=value;syncSwatches();
-      if(reverseMode==='none')displayOriginal();
+      if(!reversed)displayOriginal();
       else paintBackground();
       colorError.textContent='';
      }else colorError.textContent='背景色は #RRGGBB で指定してください';
@@ -330,8 +330,8 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     const resetButton=el('button','条件をリセット','simulator-reset');
     resetButton.type='button';
     resetButton.onclick=()=>{
-     reverseMode='none';
-     if(simState)simState.logos[i].reverseMode='none';
+     reversed=false;
+     if(simState)simState.logos[i].reversed=false;
      setBackground(null);
      [...reverseControls.children].forEach((button,index)=>button.setAttribute('aria-pressed',String(index===0)));
      void applyReverse();
@@ -470,9 +470,9 @@ function card(summary,manage){
   types.map(t=>r.logos[t]?.source||''),false,r.sample,
   selection?type=>pickerSelect(selection,editorPickerMode?{
    selected:type,
-   horizontal:{reverse:simulatorSessions.get(summary.id)?.logos[0].reverseMode||'none',
+   horizontal:{reversed:simulatorSessions.get(summary.id)?.logos[0].reversed===true,
     background:simulatorSessions.get(summary.id)?.logos[0].background||'auto'},
-   symbol:{reverse:simulatorSessions.get(summary.id)?.logos[1].reverseMode||'none',
+   symbol:{reversed:simulatorSessions.get(summary.id)?.logos[1].reversed===true,
     background:simulatorSessions.get(summary.id)?.logos[1].background||'auto'}
   }:null):null,!manage,summary.id,r.domain);
  c.append(el('p','利用条件：'+(r.rights||'未確認'),'muted'));
