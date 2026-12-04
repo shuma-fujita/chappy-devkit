@@ -47,7 +47,7 @@ const mockAssets=new Map();
 const simulatorSessions=new Map();
 // Use the actual Komorebi P154 reverse implementation for reference previews.
 // Neither image bytes nor configuration are saved by this preview.
-const KOMOREBI_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=svg-vector-preview-v1-20261205';
+const KOMOREBI_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=svg-vector-preview-v2-20261205';
 let sharedReversePromise=null,sharedReverseUtils=null;
 function loadSharedReverse(){
  if(!sharedReversePromise)sharedReversePromise=import(KOMOREBI_REVERSE_URL).then(module=>{
@@ -198,8 +198,36 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     (reversed&&reverseBackground?'Reverse背景 '+reverseBackground:'指定なし（市松模様）');
   };
   const reverseStatus=el('p','','preview-reverse-status');
+  const isVector=()=>!!sourceImage&&/\.svg(?:[?#]|$)/i.test(sourceImage.src);
+  const displayVector=async(generation)=>{
+   const source=sourceImage;
+   try{
+    const algorithms=await loadSharedReverse();
+    const response=await fetch(source.src,{credentials:'omit'});
+    if(!response.ok)throw new Error('SVG fetch failed');
+    const vector=algorithms.reverseSvgColors(validateSVG(await response.text()),{reversed});
+    if(!vector)throw new Error('未対応のSVG構造');
+    const image=el('img');image.alt=source.alt;
+    image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector.svg);
+    await image.decode();
+    if(generation!==reverseGeneration||!p.isConnected)return;
+    p.replaceChildren(image);
+    reverseBackground=vector.background===null?null:'#'+vector.background.toString(16).padStart(6,'0').toUpperCase();
+    paintBackground();
+    reverseStatus.textContent=reversed?'SVG直接Reverse（ベクター表示）':'SVG直接背景分離（ベクター表示）';
+   }catch(error){
+    if(generation!==reverseGeneration||!p.isConnected)return;
+    p.replaceChildren(source);paintBackground();
+    reverseStatus.textContent='SVG直接処理未対応：元SVGを表示（Canvas不使用）';
+   }
+  };
   const displayOriginal=()=>{
    if(!sourceImage)return;
+   if(isVector()){
+    p.replaceChildren(sourceImage);paintBackground();
+    if(previewBackground)void displayVector(++reverseGeneration);
+    return;
+   }
    if(previewBackground){
     if(!sourceLogoLayer){
      try{sourceLogoLayer=sharedReverseUtils?.separateLogoLayer(sourceImage,sourceImage,null)||null}
@@ -230,27 +258,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
    try{
     const algorithms=await loadSharedReverse();
     if(generation!==reverseGeneration||!p.isConnected)return;
-    // Keep vector output in an image element, never inline untrusted XML.
-    if(!editorPickerMode&&/\.svg(?:[?#]|$)/i.test(sourceImage.src)){
-     try{
-      const response=await fetch(sourceImage.src,{credentials:'omit'});
-      if(!response.ok)throw new Error('SVG fetch failed');
-      const raw=await response.text();
-      const vector=algorithms.reverseSvgColors(validateSVG(raw));
-      if(vector){
-       const image=el('img');image.alt=sourceImage.alt;
-       image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector.svg);
-       await image.decode();
-       if(generation!==reverseGeneration||!p.isConnected)return;
-       p.replaceChildren(image);
-       reverseBackground='#'+vector.background.toString(16).padStart(6,'0').toUpperCase();
-       paintBackground();
-       reverseStatus.textContent='SVG直接Reverse（ベクター表示）';
-       return;
-      }
-     }catch{/* Unsupported SVG or fetch failure: retain the raster preview. */}
-    }
-    if(generation!==reverseGeneration||!p.isConnected)return;
+    if(isVector()){await displayVector(generation);return;}
     const result=algorithms.reverseCommonsColors(sourceImage);
     if(generation!==reverseGeneration||!p.isConnected)return;
     if(!result){
