@@ -17,6 +17,8 @@ let editing=null,uploads=[null,null],sources=['',''],busy=false;
 const detailCache=new Map(),detailPending=new Map(),detailErrors=new Map();
 let listingGeneration=0;
 const mockAssets=new Map();
+// Preview choices are session-only; preserve them while product details load lazily.
+const simulatorSessions=new Map();
 // Use the actual Komorebi P154 reverse implementation for reference previews.
 // Neither image bytes nor configuration are saved by this preview.
 const KOMOREBI_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=commons-reverse-shared-20261204';
@@ -155,11 +157,19 @@ function separateLogoLayer(original,painted,backgroundRGB){
  layerCtx.putImageData(layerImage,0,0);
  return layer;
 }
-function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=false){
+function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=false,simulatorId=null){
  root.replaceChildren();
  // Both mock and product search cards use the same single-preview simulator.
  const singleSimulator=reference&&!pickerMode&&!sample;
  root.classList.toggle('simulator-single',singleSimulator);
+ let simState=null;
+ if(singleSimulator&&simulatorId){
+  simState=simulatorSessions.get(simulatorId);
+  if(!simState){
+   simState={selected:0,logos:types.map(()=>({reverseMode:'none',background:null}))};
+   simulatorSessions.set(simulatorId,simState);
+  }
+ }
  const simulatorPanels=[],simulatorTabs=[];
  if(singleSimulator){
   const tabs=el('div',undefined,'simulator-logo-tabs');
@@ -168,8 +178,9 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   types.forEach((type,index)=>{
    const button=el('button',type==='horizontal'?'Horizontal':'Symbol','simulator-logo-tab');
    button.type='button';
-   button.setAttribute('aria-pressed',String(index===0));
+   button.setAttribute('aria-pressed',String(index===(simState?.selected||0)));
    button.onclick=()=>{
+    if(simState)simState.selected=index;
     simulatorPanels.forEach((panel,i)=>{panel.hidden=i!==index});
     simulatorTabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===index)));
    };
@@ -182,7 +193,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   // Search references only; registration/editing, management and Picker remain unchanged.
   const simulatorEnabled=singleSimulator;
   const box=el('div'),p=el(selectable?'button':'div',undefined,selectable?'preview picker-choice':'preview'),info=el('p','未選択','muted');
-  if(singleSimulator){box.hidden=i!==0;simulatorPanels.push(box)}
+  if(singleSimulator){box.hidden=i!==(simState?.selected||0);simulatorPanels.push(box)}
   if(selectable){p.type='button';p.disabled=true;p.setAttribute('aria-label',names[i]+'を選択');p.onclick=onSelect}
   // The white/black/checker surface is separate from reverse image conversion.
   const background=el('div',undefined,'preview-background');
@@ -201,13 +212,15 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   }
   p.dataset.previewBackground='checker';
   if(!singleSimulator)box.append(el('strong',names[i]));
-  box.append(p,background);
-  // Hold the untouched source image; toggling normal reverse never edits the original.
-  let sourceImage=null,loadGeneration=0,reverseGeneration=0,reverseMode='none';
+  box.append(p);
+  if(!singleSimulator)box.append(background);
+  // Hold the untouched source image; switching modes never edits the original.
+  let sourceImage=null,loadGeneration=0,reverseGeneration=0;
+  let reverseMode=simState?.logos[i].reverseMode||'none';
   let sourceLogoLayer=null;
   // A preview background is an explicit user choice, not a guessed color.
   // Null leaves the source image untouched over the transparency checkerboard.
-  let previewBackground=null,reverseBackground=null;
+  let previewBackground=simState?.logos[i].background||null,reverseBackground=null;
   const validHex=value=>/^#[0-9a-f]{6}$/i.test(value);
   let backgroundValue=null;
   const paintBackground=()=>{
@@ -281,9 +294,10 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
    for(const [mode,label] of [['none','OFF'],['full','ON']]){
     const button=el('button',label,'preview-reverse-choice');
     button.type='button';
-    button.setAttribute('aria-pressed',String(mode==='none'));
+    button.setAttribute('aria-pressed',String(mode===reverseMode));
     button.onclick=()=>{
      reverseMode=mode;
+     if(simState)simState.logos[i].reverseMode=mode;
      for(const control of reverseControls.children)
       control.setAttribute('aria-pressed',String(control===button));
      void applyReverse();
@@ -297,9 +311,9 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     reverseRow.append(el('span','Reverse','simulator-label'),reverseControls);
     const backgroundHeading=el('div','背景色','simulator-label simulator-background-title');
     const manualWrap=el('div',undefined,'simulator-manual');
-    const colorInput=el('input');colorInput.type='color';colorInput.value='#FFFFFF';
+    const colorInput=el('input');colorInput.type='color';colorInput.value=previewBackground||'#FFFFFF';
     colorInput.setAttribute('aria-label',names[i]+'の背景色を選択');
-    const backgroundHexInput=el('input');backgroundHexInput.type='text';backgroundHexInput.value='';
+    const backgroundHexInput=el('input');backgroundHexInput.type='text';backgroundHexInput.value=previewBackground||'';
     backgroundHexInput.placeholder='#RRGGBB';backgroundHexInput.maxLength=7;
     backgroundHexInput.setAttribute('aria-label',names[i]+'の背景色HEX');
     const colorError=el('small','','simulator-error');
@@ -311,6 +325,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     };
     const setBackground=color=>{
      previewBackground=color;
+     if(simState)simState.logos[i].background=color;
      colorInput.value=color||'#FFFFFF';backgroundHexInput.value=color||'';
      colorError.textContent='';syncSwatches();
      if(reverseMode==='none')displayOriginal();
@@ -323,7 +338,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
      swatch.setAttribute('aria-label',color?'背景色 '+color:'背景色指定なし');
      if(color)swatch.style.backgroundColor=color;
      else swatch.classList.add('simulator-swatch-transparent');
-     swatch.setAttribute('aria-pressed',String(color===null));
+     swatch.setAttribute('aria-pressed',String(color===previewBackground));
      swatch.onclick=()=>setBackground(color);
      swatches.append(swatch);
     }
@@ -332,7 +347,9 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
      const value=backgroundHexInput.value.trim().toUpperCase();
      if(!value){setBackground(null);return}
      if(validHex(value)){
-      previewBackground=value;colorInput.value=value;syncSwatches();
+      previewBackground=value;
+      if(simState)simState.logos[i].background=value;
+      colorInput.value=value;syncSwatches();
       if(reverseMode==='none')displayOriginal();
       else paintBackground();
       colorError.textContent='';
@@ -341,12 +358,14 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     manualWrap.append(swatches,colorInput,backgroundHexInput,colorError);
     const resultRow=el('div',undefined,'simulator-row');
     resultRow.append(el('span','選択中の背景','simulator-label'));
-    backgroundValue=el('strong','指定なし（市松模様）','simulator-background-value');
+    backgroundValue=el('strong',previewBackground||'指定なし（市松模様）','simulator-background-value');
     resultRow.append(backgroundValue);
     const resetButton=el('button','条件をリセット','simulator-reset');
     resetButton.type='button';
     resetButton.onclick=()=>{
-     reverseMode='none';setBackground(null);
+     reverseMode='none';
+     if(simState)simState.logos[i].reverseMode='none';
+     setBackground(null);
      [...reverseControls.children].forEach((button,index)=>button.setAttribute('aria-pressed',String(index===0)));
      void applyReverse();
     };
@@ -478,7 +497,7 @@ function card(summary,manage){
  const selection=pickerMode?makeLogoSelection(r.domain):null;
  grid(g,types.map(t=>r.logos[t]?imageURL(r,t):null),
   types.map(t=>r.logos[t]?.source||''),false,r.sample,
-  selection?()=>pickerSelect(selection):null,!manage);
+  selection?()=>pickerSelect(selection):null,!manage,summary.id);
  c.append(el('p','利用条件：'+(r.rights||'未確認'),'muted'));
  if(!pickerMode&&manage&&writable()&&!r.sample){
   const e=el('button','編集'),d=el('button','削除');
@@ -626,6 +645,7 @@ function changesFor(r,old){
  return changes;
 }
 async function refresh(){
+ if(product)simulatorSessions.clear();
  if(!product)for(const row of rows)void loadDetail(row);
  if(product){
   listingGeneration++;detailCache.clear();detailErrors.clear();detailPending.clear();
