@@ -97,7 +97,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   }
   p.dataset.previewBackground='checker';
   box.append(el('strong',names[i]),p,background);
-  // Hold the untouched source image. All reverse modes start from that same image.
+  // Hold the untouched source image; toggling normal reverse never edits the original.
   let sourceImage=null,loadGeneration=0,reverseGeneration=0,reverseMode='none';
   const reverseStatus=el('p','','preview-reverse-status');
   const applyReverse=async()=>{
@@ -112,8 +112,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
    try{
     const algorithms=await loadSharedReverse();
     if(generation!==reverseGeneration||!p.isConnected)return;
-    const result=(reverseMode==='full'
-     ?algorithms.reverseCommonsColors:algorithms.reverseBottomCommonsColors)(sourceImage);
+    const result=algorithms.reverseCommonsColors(sourceImage);
     if(generation!==reverseGeneration||!p.isConnected)return;
     if(!result){
      p.replaceChildren(sourceImage);
@@ -132,7 +131,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
    const reverseControls=el('div',undefined,'preview-reverse');
    reverseControls.setAttribute('role','group');
    reverseControls.setAttribute('aria-label',names[i]+'のreverseプレビュー（保存されません）');
-   for(const [mode,label] of [['none','元画像'],['full','Reverse'],['bottom','Reverse Bottom']]){
+   for(const [mode,label] of [['none','元画像'],['full','Reverse']]){
     const button=el('button',label,'preview-reverse-choice');
     button.type='button';
     button.setAttribute('aria-pressed',String(mode==='none'));
