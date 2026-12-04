@@ -214,6 +214,11 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     p.replaceChildren(image);
     vectorResult=true;vectorCutout=vector.transparentCutout===true;
     reverseBackground=vector.background===null?null:'#'+vector.background.toString(16).padStart(6,'0').toUpperCase();
+    // The SVG already contains the masked background inside its viewBox.
+    // Extend only the outside of the image box, leaving its transparent holes
+    // untouched. The preview clips the spread to its own bounds.
+    if(reversed&&vectorCutout&&reverseBackground)
+     image.style.boxShadow='0 0 0 100vmax '+reverseBackground;
     paintBackground();
     reverseStatus.textContent=reversed?'SVG直接Reverse（ベクター表示）':'SVG直接背景分離（ベクター表示）';
    }catch(error){
