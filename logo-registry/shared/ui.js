@@ -94,9 +94,13 @@ function separateLogoLayer(original,painted,backgroundRGB){
  const transparent=corners.every(pixel=>pixel[3]<32);
  const flatOpaque=corners.every(pixel=>pixel[3]>248&&
   Math.max(...[0,1,2].map(c=>Math.abs(pixel[c]-corners[0][c])))<=8);
+ // A transparent source already is a lossless logo-only layer when unmodified.
+ if(original===painted&&transparent)return original;
  // A complex opaque edge isn't safely removable without inspecting its SVG.
  if(!transparent&&!flatOpaque)return null;
- const bg=[(backgroundRGB>>16)&255,(backgroundRGB>>8)&255,backgroundRGB&255];
+ const matte=backgroundRGB==null?
+  (corners[0][0]<<16)|(corners[0][1]<<8)|corners[0][2]:backgroundRGB;
+ const bg=[(matte>>16)&255,(matte>>8)&255,matte&255];
  for(let i=0;i<data.length;i+=4){
   let alpha;
   if(transparent){
@@ -119,13 +123,6 @@ function separateLogoLayer(original,painted,backgroundRGB){
  }
  layerCtx.putImageData(layerImage,0,0);
  return layer;
-}
-function originalCornerBackground(image){
- const canvas=document.createElement('canvas');canvas.width=canvas.height=2;
- const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return 0;
- ctx.drawImage(image,0,0,2,2);
- const pixels=ctx.getImageData(0,0,2,2).data;
- return (pixels[0]<<16)|(pixels[1]<<8)|pixels[2];
 }
 function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=false){
  root.replaceChildren();
@@ -202,7 +199,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
    if(!sourceImage)return;
    if(simulatorEnabled&&previewBackground){
     if(!sourceLogoLayer){
-     try{sourceLogoLayer=separateLogoLayer(sourceImage,sourceImage,originalCornerBackground(sourceImage))}
+     try{sourceLogoLayer=separateLogoLayer(sourceImage,sourceImage,null)}
      catch{/* Keep the source if browser pixel readback is unavailable. */}
     }
     p.replaceChildren(sourceLogoLayer||sourceImage);
