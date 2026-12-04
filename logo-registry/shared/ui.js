@@ -6,6 +6,31 @@ const product=document.documentElement.dataset.mode==='product';
 const pickerParams=new URLSearchParams(location.search);
 const pickerMode=product&&pickerParams.get('view')==='picker';
 const editorPickerMode=pickerMode&&pickerParams.get('editor')==='1';
+const linkedPickerDomain=editorPickerMode?pickerParams.get('linked'):'';
+function editorInitialSettings(){
+ if(!editorPickerMode||!linkedPickerDomain)return null;
+ const raw=pickerParams.get('display')||'';
+ if(raw.length>1000)return null;
+ try{
+  const value=JSON.parse(raw);
+  if(!value||typeof value!=='object'||Array.isArray(value)||
+     Object.keys(value).some(k=>!['horizontal','symbol'].includes(k)))return null;
+  const output={};
+  for(const type of ['horizontal','symbol']){
+   const item=value[type];
+   if(item===undefined)continue;
+   if(!item||typeof item!=='object'||Array.isArray(item)||
+      Object.keys(item).some(k=>!['reverse','background'].includes(k))||
+      item.reverse!==undefined&&!['none','full'].includes(item.reverse)||
+      item.background!==undefined&&item.background!=='auto'&&
+       !(typeof item.background==='string'&&/^#[0-9a-f]{6}$/i.test(item.background)))return null;
+   output[type]={reverse:item.reverse||'none',
+    background:item.background==='auto'?null:item.background||null};
+  }
+  return output;
+ }catch{return null}
+}
+const linkedPickerSettings=editorInitialSettings();
 const base='https://shuma-fujita.github.io/chappy-devkit/logo-registry/';
 const types=['horizontal','symbol'],names=['横長ロゴ','シンボルロゴ'];
 const $=id=>document.getElementById(id);
@@ -86,7 +111,7 @@ function imageURL(r,type){
 function sourceOK(s){if(!s)return true;try{return ['https:','http:'].includes(new URL(s).protocol)}catch{return false}}
 // Preview-only matte extraction. Reverse color choices still come exclusively
 // from Komorebi's shared reverseCommonsColors() implementation.
-function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=false,simulatorId=null){
+function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=false,simulatorId=null,simulatorDomain=null){
  root.replaceChildren();
  // Both mock and product search cards use the same single-preview simulator.
  const singleSimulator=reference&&(!pickerMode||editorPickerMode)&&!sample;
@@ -95,7 +120,11 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
  if(singleSimulator&&simulatorId){
   simState=simulatorSessions.get(simulatorId);
   if(!simState){
-   simState={selected:0,logos:types.map(()=>({reverseMode:'none',background:null}))};
+   const preset=editorPickerMode&&simulatorDomain===linkedPickerDomain?linkedPickerSettings:null;
+   simState={selected:0,logos:types.map(type=>({
+    reverseMode:preset?.[type]?.reverse||'none',
+    background:preset?.[type]?.background||null
+   }))};
    simulatorSessions.set(simulatorId,simState);
   }
  }
@@ -441,7 +470,7 @@ function card(summary,manage){
     background:simulatorSessions.get(summary.id)?.logos[0].background||'auto'},
    symbol:{reverse:simulatorSessions.get(summary.id)?.logos[1].reverseMode||'none',
     background:simulatorSessions.get(summary.id)?.logos[1].background||'auto'}
-  }:null):null,!manage,summary.id);
+  }:null):null,!manage,summary.id,r.domain);
  c.append(el('p','利用条件：'+(r.rights||'未確認'),'muted'));
  if(!pickerMode&&manage&&writable()&&!r.sample){
   const e=el('button','編集'),d=el('button','削除');
