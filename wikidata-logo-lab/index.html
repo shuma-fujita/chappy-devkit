@@ -346,11 +346,11 @@ async function loadSignConfigs(){
 }
 function renderSignPreview(row,metric){
  const style=signConfigs?.[row.qid],custom=style?.customFacade?.();
- const experimental=row.reverseBottom||row.reverseUrl||row.edgeCleanup||row.experimentalBackground!=null;
+ const experimental=row.reverseUrl||row.edgeCleanup||row.experimentalBackground!=null;
  // Logo-only preview: the 3D fascia bands and spacing belong to Komorebi.
  const label=custom?'Komorebi個社設定（ロゴのみ）':style?'Komorebi個社設定（ロゴのみ）':experimental?'実験':signConfigs?'汎用処理の実験':'実験（個社設定取得不可）';
- const background=hex(custom?.backgroundColor??style?.background??row.reverseBottom?.color??row.experimentalBackground??metric.proposal??0xffffff);
- const source=style?.['reverse-bottom']?row.reverseBottom?.url:style?.reverse?row.reverseUrl:row.edgeCleanup?.url||row.url;
+ const background=hex(custom?.backgroundColor??style?.background??row.experimentalBackground??metric.proposal??0xffffff);
+ const source=style?.reverse?row.reverseUrl:row.edgeCleanup?.url||row.url;
  const img='<img src="'+escape(source||row.url)+'" alt="">';
  return '<div><div class="sample" style="background:'+escape(background)+'">'+img+'</div><div class="caption">'+escape(label)+'</div></div>';
 }
@@ -388,7 +388,7 @@ async function resolve(row){
  const page=Object.values(info.query?.pages||{}).find(x=>x.imageinfo?.length);const url=page?.imageinfo?.[0]?.thumburl||page?.imageinfo?.[0]?.url;
  if(!url)throw Error('Commons画像URLなし');
  const parsed=new URL(url);if(parsed.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(parsed.hostname))throw Error('画像ホスト不正');
- row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);try{row.palette=extractPalette(img)}catch(error){row.paletteError=error.message;}const reverseBottomResult=signConfigs?.[row.qid]?.['reverse-bottom']?(await loadSharedReverse()).reverseBottomCommonsColors(img):null;row.reverseBottom=reverseBottomResult?{url:reverseBottomResult.image.toDataURL('image/png'),color:reverseBottomResult.background}:null;row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signConfigs?.[row.qid]?.background??null;row.experimentalBackground=null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;row.edgeComparison=row.edgeCleanup?inspectEdgeCleanupComparison(img,row.edgeCleanup.url,row.fixedBackground??0xffffff):null;row.edgeArtifacts=row.edgeCleanup?inspectEdgeArtifacts(img,row.fixedBackground??0xffffff):null;if(signConfigs?.[row.qid]?.reverse){const reversed=await reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
+ row.url=parsed.href;const img=await loadImage(row.url);row.width=img.naturalWidth;row.height=img.naturalHeight;row.metrics=analyze(img);try{row.palette=extractPalette(img)}catch(error){row.paletteError=error.message;}row.whiteDiagnostic=row.qid==='Q11302679'?inspectWhitePixels(img):null;const signStyle=SIGN_STYLE_OVERRIDES[row.qid];row.fixedBackground=signConfigs?.[row.qid]?.background??null;row.experimentalBackground=null;row.edgeCleanup=signStyle?.edgeCleanup?cleanupLogoEdges(img):null;row.edgeComparison=row.edgeCleanup?inspectEdgeCleanupComparison(img,row.edgeCleanup.url,row.fixedBackground??0xffffff):null;row.edgeArtifacts=row.edgeCleanup?inspectEdgeArtifacts(img,row.fixedBackground??0xffffff):null;if(signConfigs?.[row.qid]?.reverse){const reversed=await reverseAlphaLayers(img);if(reversed){row.reverseUrl=reversed.image.toDataURL('image/png');row.reverseBackground=reversed.background;row.reverseDiagnostic=reversed.diagnostic||null;}}row.state='ok';
  }catch(e){row.state='error';row.error=e.message}
 }
 function diagnosticText(d,qid){

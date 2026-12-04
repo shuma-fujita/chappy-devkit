@@ -8,7 +8,7 @@
 ## Komorebi P154 reverseプレビュー（mock検証後、product参照画面にも反映）
 `mock.html` / `index.html` の「検索・一覧」参照カードでは「元画像」「Reverse」の2択でプレビュー可能。新規登録・編集画面と「管理・承認」カードにはreverse操作を置かない。参照カードの登録済み画像について、KomorebiがP154描画で使う公開共通モジュール `komorebi3d/maps/logo-color-reverse.js` を必要時だけ動的にimportし、**同じ変換関数**によるCanvas結果を表示する。Devkitに同じreverseアルゴリズムはコピーしない。
 
-元画像は保持し、選択状態・Canvasプレビューは保存されない。Logo RegistryのmetadataやKomorebiのGitHub設定も変更されない。変換不能・読み込み失敗は状態表示し元画像へ戻す。mock・productの参照画面は実機PASS済み。Reverse BottomはKomorebi本体の描画で廃止されたため、RegistryのUI・処理からも削除した。Pickerではreverseの操作UIを出さず、選択メッセージは従来のまま。認証・ロゴの登録編集・GitHub保存処理には変更を加えていない。KomorebiがDevkitへ依存することもない。mockで画像を仮登録した後、「検索・一覧」に戻ってプレビューを確認する（mock保存はメモリ内のみ）。Reverse Bottom削除後の実機表示は別途確認。
+元画像は保持し、選択状態・Canvasプレビューは保存されない。Logo RegistryのmetadataやKomorebiのGitHub設定も変更されない。変換不能・読み込み失敗は状態表示し元画像へ戻す。mock・productの参照画面は実機PASS済み。Reverse BottomはKomorebi本体の描画で廃止されたため、RegistryのUI・処理からも削除した。Pickerではreverseの操作UIを出さず、選択メッセージは従来のまま。認証・ロゴの登録編集・GitHub保存処理には変更を加えていない。KomorebiがDevkitへ依存することもない。mockで画像を仮登録した後、「検索・一覧」に戻ってプレビューを確認する（mock保存はメモリ内のみ）。Reverse Bottom削除後の実機表示もユーザーSafari実機PASS済み。
 
 ## UIの共通化
 `index.html`（product）と`mock.html`（mock）は、同じ`shared/style.css`と`shared/ui.js`を読み込む。DOM/デザイン/入力欄/ロゴプレビュー/画面操作は共通で、`data-mode`により保存先のみを切り替える。
