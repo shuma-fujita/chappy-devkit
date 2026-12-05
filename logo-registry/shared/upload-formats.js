@@ -75,6 +75,10 @@ export function isSafeSvgStyle(css){
     if(!hexColor.test(value))return false;
    }else if(name==='stroke-width'){
     if(!strokeWidth.test(value))return false;
+   }else if(name==='opacity'){
+    if(!/^(?:0(?:\.\d+)?|1(?:\.0+)?|\.\d+)$/.test(value))return false;
+   }else if(name==='fill-rule'){
+    if(!['nonzero','evenodd'].includes(value))return false;
    }else return false;
   }
   remaining=remaining.slice(close+1).trim();
