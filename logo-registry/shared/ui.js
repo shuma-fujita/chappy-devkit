@@ -1,4 +1,4 @@
-import * as github from '../js/github.js?v=20261204-metadata-v3';
+import * as github from '../js/github.js?v=20261205-svg-css-v4';
 import {checkedLogoExtension,rasterMimeType,isSafeEmbeddedRasterDataUrl,isSafeSvgStyle,validRegistryDomain,compactLogoIndexRecord} from './upload-formats.js?v=20261204-metadata-v3';
 import {makeLogoSelection,pickerTargetOrigin} from './picker.js';
 import {logoFilename,normalizeLogoMetadata} from './logo-metadata.js?v=20261204-metadata-v3';
