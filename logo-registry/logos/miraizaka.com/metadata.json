@@ -1,0 +1,17 @@
+{
+  "id": "bdd5fbec-96ca-4a91-b348-7e6145929be5",
+  "brand": "ミライザカ",
+  "domain": "miraizaka.com",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-05T09:14:53.867Z",
+  "updatedAt": "2026-12-05T09:14:53.867Z",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
+      "width": 300,
+      "height": 55,
+      "source": "https://miraizaka.com/wp-content/themes/miraizaka_renew/assets/img/miraizaka_logo.svg"
+    }
+  }
+}
