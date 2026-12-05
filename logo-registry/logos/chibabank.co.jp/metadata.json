@@ -1,0 +1,17 @@
+{
+  "id": "45da43f2-839a-4fdc-ab40-e97e18b0d063",
+  "brand": "千葉銀行",
+  "domain": "chibabank.co.jp",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-05T09:32:42.712Z",
+  "updatedAt": "2026-12-05T09:32:42.712Z",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
+      "width": 135,
+      "height": 40,
+      "source": "https://www.chibabank.co.jp/"
+    }
+  }
+}
