@@ -47,7 +47,7 @@ const mockAssets=new Map();
 const simulatorSessions=new Map();
 // Use the actual Komorebi P154 reverse implementation for reference previews.
 // Neither image bytes nor configuration are saved by this preview.
-const KOMOREBI_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=svg-vector-preview-v4-20261205';
+const KOMOREBI_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=svg-area-color-v1-20261206';
 let sharedReversePromise=null,sharedReverseUtils=null;
 function loadSharedReverse(){
  if(!sharedReversePromise)sharedReversePromise=import(KOMOREBI_REVERSE_URL).then(module=>{
@@ -205,7 +205,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
     const algorithms=await loadSharedReverse();
     const response=await fetch(source.src,{credentials:'omit'});
     if(!response.ok)throw new Error('SVG fetch failed');
-    const vector=algorithms.reverseSvgColors(validateSVG(await response.text()),{reversed,background:previewBackground});
+    const vector=algorithms.reverseSvgColors(validateSVG(await response.text()),{reversed,background:previewBackground,image:source});
     if(!vector)throw new Error('未対応のSVG構造');
     const image=el('img');image.alt=source.alt;
     image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector.svg);
