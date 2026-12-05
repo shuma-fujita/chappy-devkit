@@ -105,3 +105,6 @@ SVGは許可要素・属性の制限を行い、スクリプト・外部参照�
 
 ## 検証区分
 ソースの構文チェックは行ったが、GitHub認証・実画像アップロード・コミット・GitHub Pages配信・iOS Safariの実機PASSは未実施。これらの確認前に本番運用を保証しない。Komorebiは本ツールに依存しない。
+
+### SVGマスク・ドロップシャドウ
+アップロードではマスクの座標系と `mask-type:alpha` / `mask-type:luminance` のインライン指定、SVG内部参照のフィルター、`feFlood`・`feColorMatrix`・`feOffset`・`feGaussianBlur`・`feComposite`・`feBlend` の限定した描画属性を許可する。任意のインラインCSS・外部参照・外部画像フィルターは許可しない。SVG直接Reverseの対応範囲は拡張しない。

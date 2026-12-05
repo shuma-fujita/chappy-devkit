@@ -1,5 +1,5 @@
 import * as github from '../js/github.js?v=20261205-svg-css-v4';
-import {checkedLogoExtension,rasterMimeType,isSafeEmbeddedRasterDataUrl,isSafeSvgStyle,validRegistryDomain,compactLogoIndexRecord} from './upload-formats.js?v=20261204-metadata-v3';
+import {checkedLogoExtension,rasterMimeType,isSafeEmbeddedRasterDataUrl,isSafeSvgStyle,SVG_FILTER_ELEMENTS,safeSvgEffectAttribute,validRegistryDomain,compactLogoIndexRecord} from './upload-formats.js?v=20261205-svg-effects-v1';
 import {makeLogoSelection,pickerTargetOrigin} from './picker.js';
 import {logoFilename,normalizeLogoMetadata} from './logo-metadata.js?v=20261204-metadata-v3';
 const product=document.documentElement.dataset.mode==='product';
@@ -558,7 +558,7 @@ function validateSVG(text){
  if(/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))throw new Error('外部定義付きのSVGには対応していません');
  const xml=new DOMParser().parseFromString(text,'image/svg+xml');
  if(xml.querySelector('parsererror'))throw new Error('SVGの形式が不正です');
- const tags=new Set(['style','svg','g','path','rect','circle','ellipse','polygon','polyline','line','text','tspan','defs','clipPath','mask','linearGradient','radialGradient','stop','title','desc','use','pattern','image']);
+ const tags=new Set(['style','svg','g','path','rect','circle','ellipse','polygon','polyline','line','text','tspan','defs','clipPath','mask','linearGradient','radialGradient','stop','title','desc','use','pattern','image',...SVG_FILTER_ELEMENTS]);
  const attrs=/^(xmlns|viewBox|width|height|x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|d|points|fill|fill-rule|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|stroke-opacity|fill-opacity|opacity|transform|preserveAspectRatio|id|offset|stop-color|stop-opacity|gradientUnits|gradientTransform|patternUnits|patternContentUnits|patternTransform|clip-path|mask|font-size|font-family|font-weight|text-anchor|href|version|class)$/;
  const xlinkNS='http://www.w3.org/1999/xlink';
  let strippedMetadata=false;
@@ -568,6 +568,8 @@ function validateSVG(text){
    return;
   }
   if(e.namespaceURI!=='http://www.w3.org/2000/svg'||!tags.has(e.localName))throw new Error('SVGの要素が許可されていません: '+e.localName);
+  if(SVG_FILTER_ELEMENTS.includes(e.localName)&&e.localName!=='filter'&&e.parentElement?.localName!=='filter')
+   throw new Error('SVGフィルターの構造が不正です');
   const refs=[...e.attributes].filter(a=>a.name==='href'||a.name==='xlink:href');
   if(e.localName==='image'&&refs.length!==1)throw new Error('SVG画像の参照指定が不正です');
   for(const a of [...e.attributes]){
@@ -579,6 +581,11 @@ function validateSVG(text){
    // or embedded SVG/HTML. Check the actual PNG/JPEG/WebP signature too.
    if(e.localName==='image'&&(a.name==='href'||(a.name==='xlink:href'&&a.namespaceURI===xlinkNS))){
     if(!isSafeEmbeddedRasterDataUrl(a.value))throw new Error('SVGの埋め込み画像が許可されていません');
+    continue;
+   }
+   const effect=safeSvgEffectAttribute(e.localName,a.name,a.value);
+   if(effect!==null){
+    if(!effect||a.namespaceURI!==null)throw new Error('SVGの属性が許可されていません: '+a.name);
     continue;
    }
    if((a.name==='class'&&!/^[a-zA-Z_][\w-]*(?:\s+[a-zA-Z_][\w-]*)*$/.test(a.value))||!attrs.test(a.name)||/javascript:|data:|https?:|url\s*\(\s*(?!#)/i.test(a.value)||(a.name==='href'&&!/^#[a-zA-Z0-9_-]+$/.test(a.value)))

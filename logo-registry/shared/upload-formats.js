@@ -98,3 +98,33 @@ export function compactLogoIndexRecord(record){
   throw new Error('ロゴ検索インデックスの識別情報が不正です');
  return {id:record.id,brand:record.brand,domain:record.domain};
 }
+
+// Self-contained SVG masks and a bounded drop-shadow filter subset.
+export const SVG_FILTER_ELEMENTS=Object.freeze(['filter','feFlood','feColorMatrix','feOffset','feGaussianBlur','feComposite','feBlend']);
+export function safeSvgEffectAttribute(tag,name,value){
+ const number=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+ const numeric=(v,min,max)=>number.test(v)&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max;
+ const tokens=v=>v.trim().split(/[\s,]+/);
+ const identifier=v=>/^[A-Za-z_][A-Za-z0-9_.-]{0,127}$/.test(v);
+ const primitives=SVG_FILTER_ELEMENTS.slice(1);
+ switch(name){
+  case 'style':return tag==='mask'&&/^\s*mask-type\s*:\s*(?:alpha|luminance)\s*;?\s*$/.test(value);
+  case 'maskUnits':case 'maskContentUnits':return tag==='mask'&&/^(?:userSpaceOnUse|objectBoundingBox)$/.test(value);
+  case 'mask-type':return tag==='mask'&&/^(?:alpha|luminance)$/.test(value);
+  case 'filter':return /^(?:none|url\(#[-A-Za-z0-9_.:]+\))$/.test(value);
+  case 'filterUnits':case 'primitiveUnits':return tag==='filter'&&/^(?:userSpaceOnUse|objectBoundingBox)$/.test(value);
+  case 'color-interpolation-filters':return (tag==='filter'||primitives.includes(tag))&&/^(?:auto|sRGB|linearRGB)$/.test(value);
+  case 'flood-opacity':return tag==='feFlood'&&numeric(value,0,1);
+  case 'flood-color':return tag==='feFlood'&&/^(?:#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|black|white|red|green|blue|transparent)$/.test(value);
+  case 'in':return ['feColorMatrix','feOffset','feGaussianBlur','feComposite','feBlend'].includes(tag)&&identifier(value);
+  case 'in2':return ['feComposite','feBlend'].includes(tag)&&identifier(value);
+  case 'result':return primitives.includes(tag)&&identifier(value);
+  case 'type':return tag==='feColorMatrix'&&value==='matrix';
+  case 'values':{const list=tokens(value);return tag==='feColorMatrix'&&list.length===20&&list.every(v=>numeric(v,-1000,1000))}
+  case 'dx':case 'dy':return tag==='feOffset'&&numeric(value,-2048,2048);
+  case 'stdDeviation':{const list=tokens(value);return tag==='feGaussianBlur'&&list.length<=2&&list.every(v=>numeric(v,0,64))}
+  case 'operator':return tag==='feComposite'&&/^(?:over|in|out|atop|xor)$/.test(value);
+  case 'mode':return tag==='feBlend'&&/^(?:normal|multiply|screen|darken|lighten)$/.test(value);
+  default:return null;
+ }
+}
