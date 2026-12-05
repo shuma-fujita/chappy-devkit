@@ -1,0 +1,17 @@
+{
+  "id": "cc1a4b93-7a3c-4e06-93d2-136f20598bba",
+  "brand": "メガネドラッグ",
+  "domain": "meganedrug.com",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-05T10:16:13.167Z",
+  "updatedAt": "2026-12-05T10:16:13.167Z",
+  "logos": {
+    "horizontal": {
+      "ext": "png",
+      "width": 410,
+      "height": 74,
+      "source": "https://www.meganedrug.com/wp/wp-content/themes/meganedrug/static/img/common/logo.png"
+    }
+  }
+}
