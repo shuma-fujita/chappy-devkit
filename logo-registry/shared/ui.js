@@ -534,7 +534,7 @@ function render(){
   (!pickerMode||makeLogoSelection(r.domain))).reverse();
  $('results').replaceChildren(...(found.length?found.map(r=>card(r,false)):
   [el('p',pickerMode?'選択可能なロゴがありません':'該当なし')]));
- if(!pickerMode)$('queue').replaceChildren(...rows.filter(r=>!r.sample).map(r=>card(r,true)));
+ if(!pickerMode)$('queue').replaceChildren(...rows.filter(r=>!r.sample).reverse().map(r=>card(r,true)));
  authUI();
 }
 $('query').oninput=render;
