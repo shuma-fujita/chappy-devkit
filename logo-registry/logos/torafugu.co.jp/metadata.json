@@ -1,0 +1,17 @@
+{
+  "id": "1b5e73c7-547a-4221-8ea1-bf1ca1229b75",
+  "brand": "とらふぐ亭",
+  "domain": "torafugu.co.jp",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-05T10:09:44.908Z",
+  "updatedAt": "2026-12-05T10:09:44.908Z",
+  "logos": {
+    "horizontal": {
+      "ext": "png",
+      "width": 1200,
+      "height": 496,
+      "source": "https://www.torafugu.co.jp/assets/img/logo.svg"
+    }
+  }
+}
