@@ -531,7 +531,7 @@ function render(){
  if(detailObserver)detailObserver.disconnect();
  const q=$('query').value.toLocaleLowerCase().trim();
  const found=rows.filter(r=>(r.brand+' '+r.domain).toLocaleLowerCase().includes(q)&&
-  (!pickerMode||makeLogoSelection(r.domain)));
+  (!pickerMode||makeLogoSelection(r.domain))).reverse();
  $('results').replaceChildren(...(found.length?found.map(r=>card(r,false)):
   [el('p',pickerMode?'選択可能なロゴがありません':'該当なし')]));
  if(!pickerMode)$('queue').replaceChildren(...rows.filter(r=>!r.sample).map(r=>card(r,true)));
