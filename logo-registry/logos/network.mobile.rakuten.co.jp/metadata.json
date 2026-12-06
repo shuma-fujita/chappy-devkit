@@ -1,0 +1,17 @@
+{
+  "id": "1ff9660c-1d68-48aa-9e50-21b8dd3e7e16",
+  "brand": "楽天モバイル",
+  "domain": "network.mobile.rakuten.co.jp",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-06T10:35:09.444Z",
+  "updatedAt": "2026-12-06T10:35:09.444Z",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
+      "width": 152,
+      "height": 45,
+      "source": "https://network.mobile.rakuten.co.jp/assets/img/common/logo-rmobile-1line-230829.svg"
+    }
+  }
+}

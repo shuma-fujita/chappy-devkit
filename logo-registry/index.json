@@ -105,6 +105,11 @@
       "id": "cc884f32-5c11-439f-946a-16cda428aad6",
       "brand": "みずほ銀行",
       "domain": "mizuhobank.co.jp"
+    },
+    {
+      "id": "1ff9660c-1d68-48aa-9e50-21b8dd3e7e16",
+      "brand": "楽天モバイル",
+      "domain": "network.mobile.rakuten.co.jp"
     }
   ]
 }
