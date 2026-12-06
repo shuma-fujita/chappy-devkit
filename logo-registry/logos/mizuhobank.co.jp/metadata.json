@@ -1,0 +1,17 @@
+{
+  "id": "cc884f32-5c11-439f-946a-16cda428aad6",
+  "brand": "みずほ銀行",
+  "domain": "mizuhobank.co.jp",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-06T10:19:59.655Z",
+  "updatedAt": "2026-12-06T10:19:59.656Z",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
+      "width": 300,
+      "height": 40,
+      "source": "https://www.mizuhobank.co.jp/common2024/images/logo_bk_header.svg"
+    }
+  }
+}
