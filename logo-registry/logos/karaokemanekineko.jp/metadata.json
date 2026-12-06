@@ -1,0 +1,17 @@
+{
+  "id": "9c05b332-bb9f-405a-ac5d-6c7a79cd2606",
+  "brand": "カラオケまねきねこ",
+  "domain": "karaokemanekineko.jp",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-06T11:07:30.329Z",
+  "updatedAt": "2026-12-06T11:07:30.329Z",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
+      "width": 345,
+      "height": 125,
+      "source": "https://www.karaokemanekineko.jp/wp-content/themes/omaneki-web/assets/img/omaneki_logo.svg"
+    }
+  }
+}

@@ -110,6 +110,11 @@
       "id": "1ff9660c-1d68-48aa-9e50-21b8dd3e7e16",
       "brand": "楽天モバイル",
       "domain": "network.mobile.rakuten.co.jp"
+    },
+    {
+      "id": "9c05b332-bb9f-405a-ac5d-6c7a79cd2606",
+      "brand": "カラオケまねきねこ",
+      "domain": "karaokemanekineko.jp"
     }
   ]
 }
