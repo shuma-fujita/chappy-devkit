@@ -5,13 +5,13 @@
   "qid": "",
   "rights": "",
   "createdAt": "2026-12-05T14:17:53.930Z",
-  "updatedAt": "2026-12-05T14:17:53.930Z",
+  "updatedAt": "2026-12-06T12:53:22.827Z",
   "logos": {
     "horizontal": {
-      "ext": "svg",
-      "width": 150,
-      "height": 133,
-      "source": "https://www.utahiro.com/dcms_media/other/logo.svg"
+      "ext": "png",
+      "width": 1200,
+      "height": 630,
+      "source": "https://www.utahiro.com/dcms_media/image/ogp.png"
     }
   }
 }
