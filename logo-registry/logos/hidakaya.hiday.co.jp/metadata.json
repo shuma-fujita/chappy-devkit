@@ -5,13 +5,19 @@
   "qid": "",
   "rights": "",
   "createdAt": "2026-12-06T11:16:41.831Z",
-  "updatedAt": "2026-12-06T11:16:41.831Z",
+  "updatedAt": "2026-12-06T11:17:09.244Z",
   "logos": {
     "horizontal": {
       "ext": "png",
       "width": 218,
       "height": 50,
       "source": "https://hidakaya.hiday.co.jp/img/sitelogo.png"
+    },
+    "symbol": {
+      "ext": "jpg",
+      "width": 138,
+      "height": 72,
+      "source": "https://hidakaya.hiday.co.jp/img/index/tmenu02_bg.jpg"
     }
   }
 }
