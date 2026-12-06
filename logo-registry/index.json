@@ -125,6 +125,11 @@
       "id": "fa516dd5-0816-4f19-91a5-02a41b388f45",
       "brand": "吉野家",
       "domain": "yoshinoya.com"
+    },
+    {
+      "id": "e1294a65-0107-4406-b9b7-0000179de58a",
+      "brand": "KFC",
+      "domain": "kfc.co.jp"
     }
   ]
 }

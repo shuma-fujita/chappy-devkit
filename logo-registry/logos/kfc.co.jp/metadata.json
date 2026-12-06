@@ -1,0 +1,17 @@
+{
+  "id": "e1294a65-0107-4406-b9b7-0000179de58a",
+  "brand": "KFC",
+  "domain": "kfc.co.jp",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-06T12:38:50.638Z",
+  "updatedAt": "2026-12-06T12:38:50.638Z",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
+      "width": 60,
+      "height": 60,
+      "source": "https://www.kfc.co.jp/images/footer/kfc-logo.svg"
+    }
+  }
+}
