@@ -1,0 +1,23 @@
+{
+  "id": "da9c9842-4f67-46bc-8e69-f52d868681f4",
+  "brand": "東横イン",
+  "domain": "toyoko-inn.co.jp",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-08T14:06:16.618Z",
+  "updatedAt": "2026-12-08T14:06:16.618Z",
+  "logos": {
+    "horizontal": {
+      "ext": "png",
+      "width": 310,
+      "height": 75,
+      "source": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRD7MFabRW39S0LxtRfaYgi-OTdt5_UpkGtRw"
+    },
+    "symbol": {
+      "ext": "svg",
+      "width": 159,
+      "height": 150,
+      "source": "https://www.toyoko-inn.co.jp/images/common/logo_toyoko-inn.svg"
+    }
+  }
+}
