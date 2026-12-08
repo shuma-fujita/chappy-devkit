@@ -5,19 +5,13 @@
   "qid": "",
   "rights": "",
   "createdAt": "2026-12-08T14:06:16.618Z",
-  "updatedAt": "2026-12-08T14:06:16.618Z",
+  "updatedAt": "2026-12-08T14:11:01.161Z",
   "logos": {
     "horizontal": {
       "ext": "png",
       "width": 310,
       "height": 75,
       "source": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRD7MFabRW39S0LxtRfaYgi-OTdt5_UpkGtRw"
-    },
-    "symbol": {
-      "ext": "svg",
-      "width": 159,
-      "height": 150,
-      "source": "https://www.toyoko-inn.co.jp/images/common/logo_toyoko-inn.svg"
     }
   }
 }
