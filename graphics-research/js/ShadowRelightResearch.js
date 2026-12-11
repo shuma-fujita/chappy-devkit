@@ -13,6 +13,7 @@ export function createShadowResearch(canvas){
  const program=(v,f)=>{const p=keep('Program',gl.createProgram());gl.attachShader(p,shader(gl.VERTEX_SHADER,v));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));return p;};
  const vs=`#version 300 es
  in vec3 aPosition,aNormal;uniform mat4 uMatrix;uniform vec3 uOffset;out vec3 n;out vec3 world;
+ invariant gl_Position;
  void main(){world=aPosition+uOffset;n=aNormal;gl_Position=uMatrix*vec4(world,1.);}`;
  const common=`precision highp float;in vec3 n,world;uniform vec3 uBase;uniform float uEmission,uFog;
  ${LIGHTING_GLSL}
@@ -23,9 +24,18 @@ export function createShadowResearch(canvas){
  float fog=clamp(length(world.xz)*uFog,0.,.75);
  return vec4(mix(lit,vec3(.76,.84,.9),fog),1.);
  }`;
+ const baselineVs=vs.replace('invariant gl_Position;','');
  const forward=program(vs,`#version 300 es
  ${common}
  uniform vec2 uVisibility;out vec4 color;void main(){color=shade(uVisibility);}`);
+ const baselineForward=program(baselineVs,`#version 300 es
+ ${common}
+ uniform vec2 uVisibility;out vec4 color;void main(){color=shade(uVisibility);}`);
+ const variantSource=`#version 300 es
+ ${common}
+ layout(location=0)out vec4 a;layout(location=1)out vec4 b;layout(location=2)out vec4 c;layout(location=3)out vec4 d;
+ void main(){a=shade(vec2(1,1));b=shade(vec2(0,1));c=shade(vec2(1,0));d=shade(vec2(0,0));}`;
+ const baselineVariants=program(baselineVs,variantSource);
  const variants=program(vs,`#version 300 es
  ${common}
  layout(location=0)out vec4 a;layout(location=1)out vec4 b;layout(location=2)out vec4 c;layout(location=3)out vec4 d;
@@ -37,8 +47,11 @@ export function createShadowResearch(canvas){
  const quad=program(`#version 300 es
  void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`,`#version 300 es
  precision highp float;uniform sampler2D uImage;out vec4 c;void main(){c=texelFetch(uImage,ivec2(gl_FragCoord.xy),0);}`);
+ const diagnosticQuad=program(`#version 300 es
+ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`,`#version 300 es
+ precision highp float;uniform vec4 uColor;out vec4 c;void main(){c=uColor;}`);
  const loc=(p,n)=>gl.getUniformLocation(p,n);
- const locations=new Map([forward,variants].map(p=>[p,{p:gl.getAttribLocation(p,'aPosition'),n:gl.getAttribLocation(p,'aNormal'),matrix:loc(p,'uMatrix'),offset:loc(p,'uOffset'),base:loc(p,'uBase'),emission:loc(p,'uEmission'),fog:loc(p,'uFog'),visibility:loc(p,'uVisibility'),...lightingLocations(gl,p)}]));
+ const locations=new Map([forward,variants,baselineForward,baselineVariants].map(p=>[p,{p:gl.getAttribLocation(p,'aPosition'),n:gl.getAttribLocation(p,'aNormal'),matrix:loc(p,'uMatrix'),offset:loc(p,'uOffset'),base:loc(p,'uBase'),emission:loc(p,'uEmission'),fog:loc(p,'uFog'),visibility:loc(p,'uVisibility'),...lightingLocations(gl,p)}]));
  const mesh=(x,y,z)=>{
   const pos=[],norm=[];
   const corners=[[-x,0,-z],[x,0,-z],[x,y,-z],[-x,y,-z],[-x,0,z],[x,0,z],[x,y,z],[-x,y,z]];
@@ -76,29 +89,37 @@ export function createShadowResearch(canvas){
  gl.drawBuffers([0,1,2,3].map(i=>gl.COLOR_ATTACHMENT0+i));check();
  gl.bindFramebuffer(gl.FRAMEBUFFER,t.out);t.color=texture();gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.color,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.RENDERBUFFER,t.depth);gl.drawBuffers([gl.COLOR_ATTACHMENT0]);check();
  }
- function render({mode='forward',yaw=.7,pitch=.5,sun=true,moon=true,fog=.008,emission=true,count=120}={}){
+ function render({mode='forward',yaw=.7,pitch=.5,sun=true,moon=true,fog=.008,emission=true,count=120,shadowEnabled=true,invariant=true,diagnostic=false}={}){
  const w=canvas.width,h=canvas.height;allocate(w,h);const t=target,m=matrix(yaw,pitch,w/h),items=objects.slice(0,1+count);
  const lighting={ambient:{color:'#bac8df',intensity:.35},directional:{color:'#fff0d5',intensity:sun?.8:0,direction:normalize([.6,.8,.4])},reflected:{color:'#a7c4ff',intensity:moon?.35:0,direction:normalize([-.6,.6,.3])}};
+ const forwardProgram=invariant?forward:baselineForward,variantProgram=invariant?variants:baselineVariants;
  let draws=0;const shadowSample={shadowCasters:0,shadowCacheHits:0,shadowCacheMisses:0,shadowDraws:0,drawVertices:0};const start=performance.now();
  const bind=p=>{gl.useProgram(p);const l=locations.get(p);gl.uniformMatrix4fv(l.matrix,false,m);bindLighting(gl,l,lighting);gl.uniform1f(l.fog,fog);return l;};
  const draw=(l)=>{for(const o of items){gl.uniform3fv(l.offset,o.position);gl.uniform3fv(l.base,o.base);gl.uniform1f(l.emission,emission?o.emission:0);for(const [a,b] of [[l.p,o.geometry.p],[l.n,o.geometry.n]]){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,0,0);}gl.drawArrays(gl.TRIANGLES,0,o.geometry.vertexCount);draws++;}};
  gl.bindFramebuffer(gl.FRAMEBUFFER,mode==='variants'?t.f:t.out);gl.viewport(0,0,w,h);gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.depthMask(true);gl.stencilMask(255);gl.clearStencil(0);gl.clearColor(.65,.8,.9,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
- let l=bind(mode==='variants'?variants:forward);if(mode==='forward')gl.uniform2f(l.visibility,1,1);draw(l);
- let bits=0;for(const [i,s] of [lighting.directional,lighting.reflected].entries())if(s.intensity){shadows.markVolumes(items,m,s,i,shadowSample);bits|=64<<i;}
+ let l=bind(mode==='variants'?variantProgram:forwardProgram);if(mode==='forward')gl.uniform2f(l.visibility,1,1);draw(l);
+ let bits=0;for(const [i,s] of [lighting.directional,lighting.reflected].entries())if(shadowEnabled&&s.intensity){shadows.markVolumes(items,m,s,i,shadowSample);bits|=64<<i;}
  gl.disable(gl.BLEND);gl.depthMask(false);gl.enable(gl.STENCIL_TEST);gl.stencilMask(0);
  if(mode==='variants'){
  gl.bindFramebuffer(gl.FRAMEBUFFER,t.out);gl.disable(gl.DEPTH_TEST);gl.useProgram(quad);gl.uniform1i(loc(quad,'uImage'),0);
  for(const mask of [0,64,128,192]){if((mask&bits)!==mask)continue;gl.stencilFunc(gl.EQUAL,mask,192);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t.tex[mask>>6]);gl.drawArrays(gl.TRIANGLES,0,3);draws++;}
  }else{
- gl.depthFunc(gl.EQUAL);l=bind(forward);
+ gl.depthFunc(gl.EQUAL);l=bind(forwardProgram);
  for(const mask of [64,128,192]){if((mask&bits)!==mask)continue;gl.stencilFunc(gl.EQUAL,mask,192);gl.uniform2f(l.visibility,mask&64?0:1,mask&128?0:1);draw(l);}
  }
  gl.disable(gl.STENCIL_TEST);gl.stencilMask(255);gl.depthMask(true);gl.depthFunc(gl.LESS);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,t.out);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);
  // Default canvas may be multisampled: presentation via fullscreen texture,
  // not blit into a multisampled default framebuffer.
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.DEPTH_TEST);gl.useProgram(quad);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t.color);gl.uniform1i(loc(quad,'uImage'),0);gl.drawArrays(gl.TRIANGLES,0,3);draws++;
- return {mode,objects:items.length,drawsExcludingShadowPass:draws,shadowDraws:shadowSample.shadowDraws,totalDraws:draws+shadowSample.shadowDraws,shadowCacheMisses:shadowSample.shadowCacheMisses,cpuMs:performance.now()-start,nominalBytes:w*h*24,glError:gl.getError()};
+ return {mode,shadowEnabled,invariant,objects:items.length,drawsExcludingShadowPass:draws,shadowDraws:shadowSample.shadowDraws,totalDraws:draws+shadowSample.shadowDraws,shadowCacheMisses:shadowSample.shadowCacheMisses,cpuMs:performance.now()-start,nominalBytes:w*h*24,glError:gl.getError()};
+ }
+ // Diagnostic pass paints the two stencil bits as RGB values without modifying depth/stencil.
+ // Call only after copying the actual output; this replaces the output color.
+ function maskPixels(){
+ gl.bindFramebuffer(gl.FRAMEBUFFER,target.out);gl.viewport(0,0,target.w,target.h);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.enable(gl.STENCIL_TEST);gl.stencilMask(0);gl.useProgram(diagnosticQuad);
+ for(const mask of [0,64,128,192]){gl.stencilFunc(gl.EQUAL,mask,192);gl.uniform4f(loc(diagnosticQuad,'uColor'),mask&64?1:0,mask&128?1:0,0,1);gl.drawArrays(gl.TRIANGLES,0,3);}
+ gl.disable(gl.STENCIL_TEST);gl.stencilMask(255);return pixels();
  }
  function pixels(){gl.bindFramebuffer(gl.FRAMEBUFFER,target.out);const a=new Uint8Array(target.w*target.h*4);gl.readPixels(0,0,target.w,target.h,gl.RGBA,gl.UNSIGNED_BYTE,a);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return a;}
- return {render,pixels,dispose(){releaseTarget();shadows.dispose();for(const [k,v] of owned.reverse())gl['delete'+k](v);}};
+ return {render,pixels,maskPixels,dispose(){releaseTarget();shadows.dispose();for(const [k,v] of owned.reverse())gl['delete'+k](v);}};
 }
