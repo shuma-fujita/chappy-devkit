@@ -15,7 +15,7 @@
 ~~~bash
 node osm-facade-diagnostics/facade-diagnostics.mjs \
   --tile ./tile_0_0_20261123090844.json \
-  --ref <Komorebiの40文字コミットSHA> \
+  --ref <komorebi-worldの40文字コミットSHA> \
   --name "星乃珈琲店" --name "ローソン" --name "鳥貴族" \
   --output table
 ~~~
@@ -30,8 +30,8 @@ node osm-facade-diagnostics/facade-diagnostics.mjs \
 ~~~bash
 node osm-facade-diagnostics/facade-diagnostics.mjs \
   --tile /path/to/tile.json \
-  --selector /path/to/komorebi/komorebi3d/maps/entrance-wall-selection.js \
-  --tile-grid /path/to/komorebi/komorebi3d/maps/tile-grid.js \
+  --selector /path/to/komorebi-world/komorebi3d/maps/entrance-wall-selection.js \
+  --tile-grid /path/to/komorebi-world/komorebi3d/maps/tile-grid.js \
   --building-id way/123456 --output json
 ~~~
 

@@ -18,3 +18,5 @@ node --test osm-facade-diagnostics/tests/*.test.mjs
 ```
 
 まずKomorebi最新mainの[開発ルール](https://github.com/shuma-fujita/komorebi/tree/main/docs/rules)を読む。過去のSafari実機報告と静的検証は分け、旧コミットの結果を現行コードのPASS率として扱わない。**Komorebi本体への変更やdevkit依存は作らない。**
+
+現行の `--ref` は `shuma-fujita/komorebi-world` の固定SHAを指定する。旧Komorebiの検証記録は履歴として維持する。

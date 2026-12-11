@@ -32,3 +32,5 @@ Komorebi本体のソース・OSMデータを変更しない。devkitをKomorebi�
 - 白黒マスクは**白へ変換すると判定された領域**を示す。最終的な見た目とは異なる。
 - 不透明背景のロゴは従来方式へフォールバックし、Alpha方式の詳細集計は表示しない。
 - 診断はブラウザ上で実行し、Komorebi本体やCommonsの画像を変更しない。実機表示のPASSを代替しない。
+
+現行の地図・個社設定は komorebi-world/main、Reverse共通モジュールは komorebi-world の固定SHA `c235e5e3f67e6a377457597ae648a5fb8dc90c90` を参照する。保存キー・読み取り専用方針は変更しない。

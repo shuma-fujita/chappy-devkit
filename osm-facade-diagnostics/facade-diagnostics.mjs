@@ -11,7 +11,7 @@ import {inspectFacadeSigns,auditFacadeSegmentation} from './facade-naturalness-a
 import {pathToFileURL} from 'node:url';
 import {fileURLToPath} from 'node:url';
 
-const GITHUB_RAW='https://raw.githubusercontent.com/shuma-fujita/komorebi/';
+const GITHUB_RAW='https://raw.githubusercontent.com/shuma-fujita/komorebi-world/';
 const SHA=/^[0-9a-f]{40}$/i;
 const names=['name:ja','name','brand:ja','brand','name:en','brand:en'];
 const firstName=tags=>names.map(k=>tags?.[k]).find(v=>typeof v==='string'&&v.trim())||'';
@@ -34,7 +34,7 @@ export function parseArgs(argv){
   else opts[key.slice(2).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=value;
  }
  if(!opts.tile)throw Error('--tile is required: local OSM JSON or a published HTTPS URL');
- if(!opts.ref&&!opts.selector)throw Error('Provide --ref <Komorebi SHA> or --selector <local JS path>');
+ if(!opts.ref&&!opts.selector)throw Error('Provide --ref <World SHA> or --selector <local JS path>');
  if(!opts.name.length&&!opts.buildingId.length)throw Error('Provide --name or --building-id');
  return opts;
 }
@@ -239,7 +239,7 @@ export async function runDiagnostic(opts){
   origin=grid.tileCenterWgs84(map.tile);
  }
  const result=diagnoseTile(map,selector,{...opts,origin});
- result.source={tile:opts.tile,komorebi_ref:opts.ref||'local-selector',selector:selectorLocation,
+ result.source={tile:opts.tile,komorebi_ref:opts.ref||'local-selector',repository:opts.selector?'local-selector':'shuma-fujita/komorebi-world',selector:selectorLocation,
   projection:origin?'exact tileCenterWgs84':'approximate local anchor; rankings may differ on large tiles'};
  return result;
 }
@@ -247,8 +247,8 @@ function usage(){return [
  'Read-only diagnostic of real OSM facade logo/door choices (devkit only).',
  '',
  'node osm-facade-diagnostics/facade-diagnostics.mjs --tile tile.json --ref <40-character-Komor​​ebi-SHA> --name 星乃珈琲店',
- 'node osm-facade-diagnostics/facade-diagnostics.mjs --tile https://shuma-fujita.github.io/komorebi/.../tile.json --ref <SHA> --name ローソン --name 鳥貴族',
- 'node osm-facade-diagnostics/facade-diagnostics.mjs --tile tile.json --selector ../komorebi/komorebi3d/maps/entrance-wall-selection.js --building-id 123456',
+ 'node osm-facade-diagnostics/facade-diagnostics.mjs --tile https://raw.githubusercontent.com/shuma-fujita/komorebi-world/<SHA>/komorebi3d/maps/data/tiles-2km-geofabrik/<tile-file>.json --ref <SHA> --name ローソン --name 鳥貴族',
+ 'node osm-facade-diagnostics/facade-diagnostics.mjs --tile tile.json --selector ../komorebi-world/komorebi3d/maps/entrance-wall-selection.js --building-id 123456',
  '',
  'Reads data and source only. Does not run inside Komorebi, edit code, or write files.',
  'Use a pinned SHA for reproducibility. --output json (default) or table.'

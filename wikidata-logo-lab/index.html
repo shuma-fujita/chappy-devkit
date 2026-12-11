@@ -11,7 +11,7 @@
 <script>
 'use strict';
 // Reuse the production P154 reverse algorithms; only the alpha-layer study below is experimental.
-const COMMON_REVERSE_URL='https://shuma-fujita.github.io/komorebi/komorebi3d/maps/logo-color-reverse.js?v=commons-reverse-shared-20261204';
+const COMMON_REVERSE_URL='https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@c235e5e3f67e6a377457597ae648a5fb8dc90c90/komorebi3d/maps/logo-color-reverse.js';
 let reverseModulePromise=null;
 function loadSharedReverse(){
  if(!reverseModulePromise)reverseModulePromise=import(COMMON_REVERSE_URL).catch(error=>{
@@ -19,7 +19,7 @@ function loadSharedReverse(){
  });
  return reverseModulePromise;
 }
-const BASE='https://raw.githubusercontent.com/shuma-fujita/komorebi/main/komorebi3d/maps/data/tiles-2km-geofabrik/';
+const BASE='https://raw.githubusercontent.com/shuma-fujita/komorebi-world/main/komorebi3d/maps/data/tiles-2km-geofabrik/';
 const WIKIDATA='https://www.wikidata.org/w/api.php?origin=*&format=json&action=wbgetentities&props=claims&ids=';
 const COMMONS='https://commons.wikimedia.org/w/api.php?origin=*&format=json&action=query&prop=imageinfo&iiprop=url&iiurlwidth=512&titles=';
 const $=id=>document.getElementById(id),grid=$('grid'),status=$('status');let rows=[];
@@ -323,7 +323,7 @@ function inspectWhitePixels(image){
 // Devkit owns experiments only. Production QID styling is loaded from Komorebi main.
 const SIGN_STYLE_OVERRIDES=Object.freeze({Q11302679:{edgeCleanup:true}});
 let signConfigs=null,signConfigError='';
-const SIGN_SOURCE='https://raw.githubusercontent.com/shuma-fujita/komorebi/main/komorebi3d/objects/buildings/logos/';
+const SIGN_SOURCE='https://raw.githubusercontent.com/shuma-fujita/komorebi-world/main/komorebi3d/objects/buildings/logos/';
 async function loadSignConfigs(){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000),blobs=[];
  try{
