@@ -12,7 +12,7 @@ Komorebiなどの開発で必要に応じて使う**独立した補助ツール�
 | [usage-monitor](usage-monitor/README.md) | 確認できた利用を記録・可視化 | [利用観測の根拠](usage-monitor/docs/README.md)・[モニター](usage-monitor/dashboard/README.md) |
 | [logo-registry](logo-registry/README.md) | ブランドロゴの検索・登録・管理（共通UI・GitHub保存） | [プロダクト版](logo-registry/index.html) / [モック版](logo-registry/mock.html) |
 | [graphics-research](graphics-research/README.md) | 影・描画バッファ・性能の独立研究 | [研究ページ](graphics-research/index.html) / [検証結果](graphics-research/validation/README.md) |
-| [controller-research](controller-research/README.md) | Playの実機タッチ操作の受動計測 | [記録画面](controller-research/index.html) / [検証状況](controller-research/validation/README.md) |
+| [controller-research](controller-research/README.md) | Playのカメラ操作調整・慣性発動診断 | [調整・診断画面](controller-research/index.html) / [検証状況](controller-research/validation/README.md) |
 
 ## 運用ルール
 
