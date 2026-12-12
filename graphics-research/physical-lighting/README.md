@@ -30,3 +30,6 @@ Engine固定SHA 973b8d8351a3ff8e5c430fcbdc148461e1118e31 の単一散乱を比�
 
 
 [HDRメッシュ合成研究](hdr-mesh-blend-lab.html): 64×48 RGBA32F二面・単一共有depth/stencil renderbuffer、色のみコピー後に非自己重複の平面三角形メッシュをshader合成。CPU画素参照との比較、遮蔽・順序・stencil書込と消去・swap後の深度保持。各context18条件。製品のz-fail影体積・任意メッシュ内の重複fragment・性能は別検証。
+
+
+[HDR影体積・性能研究](hdr-shadow-blend-lab.html): 共有depth/stencilで閉じた箱のz-fail（前面DECR_WRAP、背面INCR_WRAP）、重複体積・独立2光源・透明/加算との合成。正投影の合成模型64×48、各context14条件CPU比較。320×240/640×480/1280×720と基礎解像度で1/4/16合成、各5回gl.finish込み。GPU単独時間・製品FPSではない。製品影体積生成・近面クリップ・自己重複透明メッシュ未検証。性能用にも参照/診断テクスチャを確保するためHDR公称36B/px以外の研究領域あり。

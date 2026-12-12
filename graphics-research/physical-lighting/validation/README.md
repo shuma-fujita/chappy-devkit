@@ -79,3 +79,11 @@ Play cf8eeec / World f319fdb / Engine 341f350 のiPhone実機で画面B・Render
 ### HDRメッシュ合成 v1
 
 共有深度ステンシルと実三角形の合成研究を追加。JS構文確認、実GPU未検証。製品変更なし。
+
+### HDRメッシュ合成 v1 実機結果
+
+ユーザー提供 hdr-mesh-blend.json。WebGL1/2各18/18、計110592画素、誤差記録0（量子化あり）、GPUエラーなし、EXT_float_blendなし。共有depth/stencil、平面メッシュの遮蔽・順序・消去PASS。製品影体積と性能は未検証。
+
+### HDR影体積・性能 v1
+
+閉じた箱のz-failと複数解像度負荷測定を追加。JS構文確認、実機未検証、製品変更なし。
