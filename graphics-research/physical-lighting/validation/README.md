@@ -63,3 +63,11 @@ v2で計算開始無反応の実機報告。原因未確定。旧モジュール
 ### HDR描画先互換性
 
 Play cf8eeec / World f319fdb / Engine 341f350 のiPhone実機で画面B・Renderer Aが `HDR A requires float blending`。物理計算・適用1回成功、HDRは旧物理表示へ復帰。外観FAIL、観測者外観は未評価。独立互換性検査を追加、実機未確認。
+
+### HDR描画先互換性 実機結果
+
+ユーザー提供 hdr-target-compatibility.json。WebGL1/2同結果。RGBA32Fは描画・深度・ステンシルPASS、加算・alphaはGL error 1282でFAIL。倍率1/.003各10/10保存PASS。RGBA16F基本5/5 PASS、倍率1/.003/.0001の精度は6/7/5件（各10条件）PASS。全域の単一倍率半精度採用は保留。RGBA32Fのシェーダー合成を次に検証。
+
+### HDRシェーダー合成 v1
+
+初期実装、JS構文とCPU合成例確認。実GPU未検証、製品変更なし。

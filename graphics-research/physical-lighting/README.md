@@ -24,3 +24,6 @@ Engine固定SHA 973b8d8351a3ff8e5c430fcbdc148461e1118e31 の単一散乱を比�
 
 
 [HDR描画先互換性研究](hdr-target-lab.html): WebGL1/2のRGBA32F/16F実描画・加算・alpha・depth/stencil・格納倍率別の相対精度。4×4、RGBA8相対誤差符号化、暫定0.2%許容。拡張有無と実際の描画結果を分離。製品変更なし、実機未確認。全光量域を半精度単一倍率で保存できるとは仮定しない。
+
+
+[HDRシェーダー合成研究](hdr-blend-lab.html): RGBA32F ping-pong、標準blend無効、加算・alpha順序・部分領域・64回加算をCPU Float32参照と全8×8画素比較。倍率1/.003、各context42条件、相対誤差0.2%。矩形uniform層の実験で、実メッシュ・深度・ステンシル・製品性能は未検証。
