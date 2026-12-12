@@ -20,4 +20,4 @@ JSON schemaVersion 1: iframeのtimeOriginを基準とするイベント時刻、
 
 カメラ感度は標準1.00の倍率（0.25〜1.75、0.05刻み）。コピーするJSONの cameraSensitivity も倍率。Play調整口への送信時だけ基準係数0.0055 rad/pxを掛け、角度の理論値にも同じ変換を適用する。他のパラメータの単位・値は変更しない。
 
-研究用初期値・リセット値は threshold=180, decay=1.02, stopSpeed=10, maxSpeed=300, windowMs=200, idleMs=200, cameraSensitivity=1。各スライダーの中央に一致させ、接続時に研究用iframeだけへ適用する。通常Playの標準設定は変更しない。windowMsは離す直前の速度推定窓、idleMsは最終移動イベントからの経過時間による慣性禁止条件。
+研究用初期値・リセット値は threshold=180, decay=1, stopSpeed=10, maxSpeed=300, windowMs=100, idleMs=100, cameraSensitivity=1。各スライダーの中央に一致させ、接続時に研究用iframeだけへ適用する。初期値は通常Playの標準設定と一致する。研究中の変更は通常Playへ永続化しない。windowMsは離す直前の速度推定窓、idleMsは最終移動イベントからの経過時間による慣性禁止条件。

@@ -1,14 +1,14 @@
 const $=id=>document.getElementById(id),frame=$('play');
 const specs=[
  ['threshold','慣性発生速度閾値',0,360,5,'px/s'],
- ['decay','減衰係数',.12,1.92,.01,'/s'],
+ ['decay','減衰係数',.12,1.88,.01,'/s'],
  ['stopSpeed','慣性停止速度',1,19,1,'px/s'],
  ['maxSpeed','慣性初速上限',50,550,10,'px/s'],
- ['windowMs','速度算出時間幅',20,380,5,'ms'],
- ['idleMs','静止判定時間',20,380,5,'ms'],
+ ['windowMs','速度算出時間幅',20,180,5,'ms'],
+ ['idleMs','静止判定時間',20,180,5,'ms'],
  ['cameraSensitivity','カメラ感度（標準1.00）',.25,1.75,.05,'倍']
 ];
-const RESEARCH_DEFAULTS=Object.freeze({threshold:180,decay:1.02,stopSpeed:10,maxSpeed:300,windowMs:200,idleMs:200,cameraSensitivity:1});
+const RESEARCH_DEFAULTS=Object.freeze({threshold:180,decay:1,stopSpeed:10,maxSpeed:300,windowMs:100,idleMs:100,cameraSensitivity:1});
 let api=null,defaults=null,values=null,timer=0,attempts=0;
 // UI and exported JSON use a dimensionless multiplier; Play bridge uses rad/px.
 const CAMERA_BASE=.0055;
