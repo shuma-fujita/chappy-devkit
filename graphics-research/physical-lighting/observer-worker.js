@@ -2,7 +2,7 @@ import {createPhysicalEnvironment} from 'https://cdn.jsdelivr.net/gh/shuma-fujit
 import {prepareSkyRadiance,sampleSkyRadiance} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@973b8d8351a3ff8e5c430fcbdc148461e1118e31/engine/graphics/renderer/PhysicalSky.js';
 import {evaluateDiffuseIrradiance} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@973b8d8351a3ff8e5c430fcbdc148461e1118e31/engine/graphics/renderer/DiffuseIrradiance.js';
 import {linearLightRgb} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@973b8d8351a3ff8e5c430fcbdc148461e1118e31/engine/graphics/renderer/LightingBackend.js';
-import {meter,targetGain,adapt,display} from './observer-model.js';
+import {meter,targetGain,adapt,display,humanState,humanChecks} from './observer-model.js';
 const exposure=.003, W=160,H=100, materials=[[.9,.9,.9],[.18,.18,.18],[.03,.03,.03],[.65,.05,.04],[.04,.55,.08],[.04,.08,.65]];
 self.onmessage=({data:{moonGain}})=>{try{
  const env=createPhysicalEnvironment(), frames=[];
@@ -18,10 +18,10 @@ self.onmessage=({data:{moonGain}})=>{try{
  const L=meter(samples),gain=targetGain(L);
  const pixels=Float32Array.from(samples.flat());
  const probes={zenith:sampleSkyRadiance(sky,[0,1,0]),grayUp:reflected([0,1,0],materials[1]),whiteUp:reflected([0,1,0],materials[0]),graySide:reflected([0,0,1],materials[1])};
- frames.push({minutes,L,gain,pixels,probes});self.postMessage({progress:minutes});
+ frames.push({minutes,L,gain,human:humanState(L),pixels,probes});self.postMessage({progress:minutes});
  }
  const day=frames.find(f=>f.minutes===720),night=frames[0];
  const transitions=[['day-to-night',day.gain,night.gain],['night-to-day',night.gain,day.gain]].map(([name,a,b])=>({name,initial:a,target:b,samples:[0,.1,.5,1,2,5,10,30].map(t=>({t,gain:adapt(a,b,t)}))}));
  const checks={uniformMeter:Math.abs(meter([[2,2,2],[2,2,2]])-2)<1e-10,scaleInvariant:Math.abs(meter([[1,2,3],[2,3,4]])*10-meter([[10,20,30],[20,30,40]]))<1e-9,outlier:Math.abs(meter([...Array.from({length:99},()=>[1,1,1]),[1e8,1e8,1e8]])-1)<1e-9,zeroDt:Math.abs(adapt(2,8,0)-2)<1e-10,finite:frames.every(f=>Number.isFinite(f.gain)&&f.pixels.every(Number.isFinite)),monotonic:transitions.every(s=>s.samples.every((p,i)=>!i||(s.target>=s.initial?p.gain>=s.samples[i-1].gain:p.gain<=s.samples[i-1].gain)))};
- self.postMessage({engineSha:'973b8d8351a3ff8e5c430fcbdc148461e1118e31',worldSha:'d4d9201b2f6293a7ffb9771685830ce27245dfbd',moonGain,width:W,height:H,frames,transitions,checks},frames.map(f=>f.pixels.buffer));
+ self.postMessage({engineSha:'973b8d8351a3ff8e5c430fcbdc148461e1118e31',worldSha:'d4d9201b2f6293a7ffb9771685830ce27245dfbd',moonGain,humanChecks:humanChecks(),width:W,height:H,frames,transitions,checks},frames.map(f=>f.pixels.buffer));
  }catch(e){self.postMessage({error:String(e)});}};
