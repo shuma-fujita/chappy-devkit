@@ -21,3 +21,6 @@ Engine固定SHA 973b8d8351a3ff8e5c430fcbdc148461e1118e31 の単一散乱を比�
 [統合3D v2](integrated-lab-v2.html): 光源別のHDR寄与と同一順応状態における除去差分、太陽高度、朝6:00〜6:40・夕16:30〜17:15の1分間隔、固定視野スイープ、視線3方向、目標状態間の解析的時間応答を記録。実際のRAF履歴ではない。星の人工光量・大気減衰なし、月相なしは継続。GPU未検証。
 
 [GPU HDR研究](hdr-gpu-lab.html): CPUレイキャストの同一Float32入力をWebGL1浮動小数テクスチャで読み、v3の色順応係数・露出・色覚をuniformで受け、HDR曲線・色域収容・sRGBをfragment shaderで計算。RGBA8 readPixelsでCPU比較（許容2階調）。合成330条件と10時刻、正午太陽方向・地面・空、月高度正の場合の月方向を検証。GPU submit/readは別計測、GPU単独時間ではない。製品A/B未検証。
+
+
+[HDR描画先互換性研究](hdr-target-lab.html): WebGL1/2のRGBA32F/16F実描画・加算・alpha・depth/stencil・格納倍率別の相対精度。4×4、RGBA8相対誤差符号化、暫定0.2%許容。拡張有無と実際の描画結果を分離。製品変更なし、実機未確認。全光量域を半精度単一倍率で保存できるとは仮定しない。

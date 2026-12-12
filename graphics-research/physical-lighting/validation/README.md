@@ -59,3 +59,7 @@ v2で計算開始無反応の実機報告。原因未確定。旧モジュール
 ### GPU HDR v1
 
 初期実装。構文確認のみ。実機・GLSLコンパイル・GPU一致未確認。製品変更なし。
+
+### HDR描画先互換性
+
+Play cf8eeec / World f319fdb / Engine 341f350 のiPhone実機で画面B・Renderer Aが `HDR A requires float blending`。物理計算・適用1回成功、HDRは旧物理表示へ復帰。外観FAIL、観測者外観は未評価。独立互換性検査を追加、実機未確認。
