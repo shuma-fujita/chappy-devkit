@@ -2,7 +2,7 @@ import {createPhysicalEnvironment} from 'https://cdn.jsdelivr.net/gh/shuma-fujit
 import {prepareSkyRadiance,sampleSkyRadiance} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@973b8d8351a3ff8e5c430fcbdc148461e1118e31/engine/graphics/renderer/PhysicalSky.js';
 import {evaluateDiffuseIrradiance} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@973b8d8351a3ff8e5c430fcbdc148461e1118e31/engine/graphics/renderer/DiffuseIrradiance.js';
 import {linearLightRgb} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@973b8d8351a3ff8e5c430fcbdc148461e1118e31/engine/graphics/renderer/LightingBackend.js';
-import {meter,targetGain,adapt,display,humanState,humanChecks} from './observer-model.js';
+import {meter,targetGain,adapt,display,humanState,humanChecks} from './observer-model.js?v=observer-v2b';
 const exposure=.003, W=160,H=100, materials=[[.9,.9,.9],[.18,.18,.18],[.03,.03,.03],[.65,.05,.04],[.04,.55,.08],[.04,.08,.65]];
 self.onmessage=({data:{moonGain}})=>{try{
  const env=createPhysicalEnvironment(), frames=[];
