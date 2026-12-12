@@ -32,11 +32,11 @@ function refresh(){
   const body=$('diagnostic-rows');body.replaceChildren();
   for(const r of data.slice(-20).reverse()){
    const tr=document.createElement('tr');
-   for(const v of [r.overlap?'あり':'なし',r.speed==null?'—':r.speed.toFixed(0),r.idleMs==null?'—':r.idleMs.toFixed(0)+'ms',names[r.reason]??r.reason]){
+   for(const v of [r.overlap?'あり':'なし',r.speed==null?'—':r.speed.toFixed(0),r.idleMs==null?'—':r.idleMs.toFixed(0)+'ms',r.rawSameTime==null?'—':r.rawSameTime+'/'+r.moves,names[r.reason]??r.reason]){
     const td=document.createElement('td');td.textContent=v;tr.append(td);
    }body.append(tr);
   }
-  $('diagnostic-json').value=JSON.stringify({schemaVersion:1,source:'Play research diagnostics',rows:data},null,2);
+  $('diagnostic-json').value=JSON.stringify({schemaVersion:2,source:'Play research diagnostics',rows:data},null,2);
  }catch(e){currentApi=null;$('diagnostic-status').textContent='診断接続失敗：'+e.message;$('copy-diagnostics').disabled=true;$('clear-diagnostics').disabled=true;}
 }
 frame.addEventListener('load',()=>{lastSignature='';refresh();});setInterval(refresh,500);refresh();
