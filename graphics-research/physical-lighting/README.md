@@ -27,3 +27,6 @@ Engine固定SHA 973b8d8351a3ff8e5c430fcbdc148461e1118e31 の単一散乱を比�
 
 
 [HDRシェーダー合成研究](hdr-blend-lab.html): RGBA32F ping-pong、標準blend無効、加算・alpha順序・部分領域・64回加算をCPU Float32参照と全8×8画素比較。倍率1/.003、各context42条件、相対誤差0.2%。矩形uniform層の実験で、実メッシュ・深度・ステンシル・製品性能は未検証。
+
+
+[HDRメッシュ合成研究](hdr-mesh-blend-lab.html): 64×48 RGBA32F二面・単一共有depth/stencil renderbuffer、色のみコピー後に非自己重複の平面三角形メッシュをshader合成。CPU画素参照との比較、遮蔽・順序・stencil書込と消去・swap後の深度保持。各context18条件。製品のz-fail影体積・任意メッシュ内の重複fragment・性能は別検証。

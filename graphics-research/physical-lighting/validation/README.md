@@ -71,3 +71,11 @@ Play cf8eeec / World f319fdb / Engine 341f350 のiPhone実機で画面B・Render
 ### HDRシェーダー合成 v1
 
 初期実装、JS構文とCPU合成例確認。実GPU未検証、製品変更なし。
+
+### HDRシェーダー合成 v1 実機結果
+
+ユーザー提供 hdr-shader-blend.json。WebGL1/2各42/42、計5376画素、誤差記録0（16bit量子化）、GPUエラーなし、EXT_float_blendなし。64回加算のsubmit+readはWebGL1 9/7ms、WebGL2 6/6ms（倍率1/.003、CPU参照計算含む、8×8）。製品性能未評価。
+
+### HDRメッシュ合成 v1
+
+共有深度ステンシルと実三角形の合成研究を追加。JS構文確認、実GPU未検証。製品変更なし。
