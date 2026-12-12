@@ -1,5 +1,24 @@
 const $=id=>document.getElementById(id),frame=$('play');
-let lastSignature='',currentApi=null;
+let lastSignature='',currentApi=null,childPanel=null,childLatest=null,childReset=null;
+function showLatest(text){$('diagnostic-latest').textContent=text;if(childLatest)childLatest.textContent=text;}
+function mountChildControls(){
+ const doc=frame.contentDocument,surface=doc?.getElementById('play-surface');
+ if(!surface)return false;
+ if(childPanel?.ownerDocument===doc&&childPanel.isConnected)return true;
+ childPanel?.remove();
+ const panel=doc.createElement('div'),latest=doc.createElement('span'),button=doc.createElement('button');
+ panel.id='controller-research-diagnostic-controls';
+ Object.assign(panel.style,{position:'absolute',top:'4px',right:'4px',zIndex:'30',display:'flex',alignItems:'center',gap:'5px',maxWidth:'95%',padding:'3px',borderRadius:'7px',background:'rgba(20,35,25,.88)',color:'#fff',font:'11px system-ui',pointerEvents:'none'});
+ latest.textContent='最新ログ：未記録';latest.style.pointerEvents='none';
+ button.type='button';button.textContent='履歴クリア';button.disabled=true;
+ Object.assign(button.style,{flex:'none',padding:'6px 8px',minHeight:'44px',border:'1px solid #91a68b',borderRadius:'6px',background:'#fff',color:'#304b38',font:'12px system-ui',touchAction:'none',userSelect:'none',webkitUserSelect:'none',webkitTouchCallout:'none',pointerEvents:'auto'});
+ function reset(){if(button.disabled||!currentApi)return;currentApi.clearDiagnostics();lastSignature='';refresh();}
+ button.addEventListener('pointerdown',e=>{if(e.cancelable)e.preventDefault();e.stopPropagation();if(e.button===0)reset();});
+ button.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault();e.stopPropagation();},{passive:false});
+ button.addEventListener('mousedown',e=>e.preventDefault());
+ button.addEventListener('click',e=>{e.stopPropagation();if(e.detail===0)reset();});
+ panel.append(latest,button);surface.append(panel);childPanel=panel;childLatest=latest;childReset=button;return true;
+}
 function classify(r){
  const a=r.samples,b=a?.at(-1),s=r.settings;
  if(r.type!=='pointerup')return {reason:r.type,speed:null,idleMs:null};
@@ -19,16 +38,18 @@ const names={active:'発動',samples:'サンプル不足',time:'時刻不整合'
 function refresh(){
  try{
   const api=frame.contentWindow.komorebiControllerResearch;
-  if(typeof api?.diagnostics!=='function'){currentApi=null;$('diagnostic-status').textContent='診断口未接続';$('copy-diagnostics').disabled=true;$('clear-diagnostics').disabled=true;return;}
+  if(typeof api?.diagnostics!=='function'){currentApi=null;$('diagnostic-status').textContent='診断口未接続';$('copy-diagnostics').disabled=true;if(childReset)childReset.disabled=true;return;}
   if(api!==currentApi){currentApi=api;lastSignature='';}
+  if(!mountChildControls())return;
   const rows=api.diagnostics(),sig=rows.length+':'+(rows.at(-1)?.seq??0);
   if(sig===lastSignature)return;lastSignature=sig;
   const data=rows.map(r=>({...r,...classify(r)}));
+  const newest=data.at(-1);showLatest(newest?'最新 #'+newest.seq+' '+(newest.overlap?'同時':'単独')+' '+(names[newest.reason]??newest.reason)+(newest.speed==null?'':' '+newest.speed.toFixed(0)+'px/s'):'最新ログ：未記録');
   const singles=data.filter(r=>r.type==='pointerup'),both=singles.filter(r=>r.overlap),solo=singles.filter(r=>!r.overlap);
   const summary=a=>a.filter(r=>r.initialSpeed>0).length+'/'+a.length;
   $('diagnostic-summary').textContent='慣性診断 ｜ 同時 '+summary(both)+' ｜ 単独 '+summary(solo);
   $('diagnostic-status').textContent='発動数 / 指を離した回数（直近150件以内）。自機は接触の重複を示す。';
-  $('copy-diagnostics').disabled=!data.length;$('clear-diagnostics').disabled=false;
+  $('copy-diagnostics').disabled=!data.length;if(childReset)childReset.disabled=false;
   const body=$('diagnostic-rows');body.replaceChildren();
   for(const r of data.slice(-20).reverse()){
    const tr=document.createElement('tr');
@@ -36,25 +57,9 @@ function refresh(){
     const td=document.createElement('td');td.textContent=v;tr.append(td);
    }body.append(tr);
   }
+  $('diagnostics-body').scrollTop=0;
   $('diagnostic-json').value=JSON.stringify({schemaVersion:2,source:'Play research diagnostics',rows:data},null,2);
- }catch(e){currentApi=null;$('diagnostic-status').textContent='診断接続失敗：'+e.message;$('copy-diagnostics').disabled=true;$('clear-diagnostics').disabled=true;}
+ }catch(e){currentApi=null;$('diagnostic-status').textContent='診断接続失敗：'+e.message;$('copy-diagnostics').disabled=true;if(childReset)childReset.disabled=true;}
 }
-frame.addEventListener('load',()=>{lastSignature='';refresh();});setInterval(refresh,500);refresh();
-// Keep focus inside the running game iframe: suppress native touch/mouse focus.
-const resetButton=$('clear-diagnostics');
-function resetHistory(){
- if(resetButton.disabled||!currentApi)return;
- currentApi.clearDiagnostics();lastSignature='';refresh();
-}
-resetButton.addEventListener('pointerdown',e=>{
- if(e.cancelable)e.preventDefault();
- if(e.pointerType!=='touch'&&e.button===0)resetHistory();
-});
-resetButton.addEventListener('touchstart',e=>{
- if(e.cancelable)e.preventDefault();
- resetHistory();
-},{passive:false});
-resetButton.addEventListener('mousedown',e=>e.preventDefault());
-// Keyboard and accessibility activation.
-resetButton.addEventListener('click',e=>{if(e.detail===0)resetHistory();});
+frame.addEventListener('load',()=>{childPanel=null;childLatest=null;childReset=null;lastSignature='';refresh();});setInterval(refresh,500);refresh();
 $('copy-diagnostics').addEventListener('click',async()=>{refresh();const f=$('diagnostic-json');try{await navigator.clipboard.writeText(f.value);$('diagnostic-status').textContent='診断ログをコピーしました';}catch{f.focus();f.select();f.setSelectionRange(0,f.value.length);try{if(document.execCommand('copy')){$('diagnostic-status').textContent='診断ログをコピーしました';return;}}catch{}$('diagnostic-status').textContent='選択した診断ログを手動でコピーしてください';}});

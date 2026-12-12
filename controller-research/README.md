@@ -10,4 +10,4 @@ Playの同一オリジンiframeでカメラ操作の実機調整・慣性診断�
 
 慣性計算時刻を performance.now() に変更したPlayに対応。start/t/lastEvent/samples.t は受信時刻、rawStart/rawEnd/rawLastEvent は元イベント時刻。sameTime/reverseTime/maxGap は受信時刻、rawSameTime/rawReverseTime/rawMaxGap は元時刻の集計。元時刻重複数を画面にも表示。実機で改善を確認する。
 
-履歴クリアは折りたたみ外のヘッダーに常時表示。タッチ開始時に既定のフォーカス移動を抑止し履歴だけを消す。ゲームiframeの再読み込み・入力リセット・設定変更は行わない。同時タッチでの操作継続は実機確認が必要。
+履歴クリアはDevkitがPlay iframe内のゲーム面右上に注入する最新ログ付き操作バーに配置。親ページへのフォーカス移動を避け、入力領域の兄弟要素として履歴だけを消す。親の診断欄にも最新結果を常時表示し、一覧は新しい順・更新時先頭表示。通常Playのファイル変更なし。同時タッチの実機確認が必要。
