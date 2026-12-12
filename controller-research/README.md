@@ -13,3 +13,7 @@ JSON schemaVersion 1: iframeのtimeOriginを基準とするイベント時刻、
 ## WebViewスクロール対策
 
 親ページを固定し、iframe内のルートでスクロール連鎖を抑止する。Playの mountGameScrollGuard と同様、ゲーム領域から始まった touch.identifier の touchmove のみ non-passive listener で preventDefault する。記録の有無にかかわらず有効。子ページのパネルスクロールは禁止しない。iframe再接続時にリスナーを解除する。Play本体のファイル変更なし。
+
+## カメラ操作調整
+
+同一オリジンの研究用iframeでPlayの明示的な実行時調整口に接続。7項目をスライダーで即時反映し、標準値に戻す・JSONコピーが可能。調整値は現在のiframeセッションだけに適用し、永続化やGitHub更新は行わない。折りたたんでゲーム操作を試せる。既存のログ記録・スクロール対策は維持する。PlayにDevkitへのimport依存は追加しない。接続には対応するPlay公開版が必要。

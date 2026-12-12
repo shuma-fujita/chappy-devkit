@@ -1,0 +1,41 @@
+const $=id=>document.getElementById(id),frame=$('play');
+const specs=[
+ ['threshold','慣性発生速度閾値',0,400,5,'px/s'],
+ ['decay','減衰係数',.5,10,.01,'/s'],
+ ['stopSpeed','慣性停止速度',5,100,5,'px/s'],
+ ['maxSpeed','慣性初速上限',300,3000,50,'px/s'],
+ ['windowMs','速度算出時間幅',20,200,5,'ms'],
+ ['idleMs','静止判定時間',20,200,5,'ms'],
+ ['cameraSensitivity','カメラ感度',.001,.015,.0001,'rad/px']
+];
+let api=null,defaults=null,values=null,timer=0,attempts=0;
+const controls=new Map();
+function enable(on){for(const {input} of controls.values())input.disabled=!on;$('reset-tuning').disabled=!on;$('copy-tuning').disabled=!on;}
+function render(){
+ for(const [k,{input,out,unit}] of controls){input.value=values[k];out.textContent=values[k]+' '+unit;}
+ $('config').value=JSON.stringify(values,null,2);
+ const angle=Math.max(0,Math.min(values.maxSpeed,500-values.threshold)-values.stopSpeed)/values.decay*values.cameraSensitivity*180/Math.PI;
+ $('estimate').textContent='500px/s時の水平慣性回転：約'+angle.toFixed(1)+'°（理論値）';
+}
+function apply(next){try{values=api.set(next);render();$('tuning-status').textContent='反映済み（このゲーム画面のみ）';}catch(e){$('tuning-status').textContent='反映失敗：'+e.message;}}
+for(const [k,name,min,max,step,unit] of specs){
+ const label=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output');
+ label.htmlFor='tune-'+k;label.append(document.createTextNode(name),out);
+ Object.assign(input,{id:'tune-'+k,type:'range',min,max,step,disabled:true});
+ input.addEventListener('input',()=>apply({[k]:Number(input.value)}));
+ $('sliders').append(label,input);controls.set(k,{input,out,unit});
+}
+function connect(){
+ clearInterval(timer);api=null;defaults=null;values=null;enable(false);$('config').value='';$('estimate').textContent='';attempts=0;
+ $('tuning-status').textContent='調整口接続待機中';
+ function check(){
+  try{const candidate=frame.contentWindow.komorebiControllerResearch;if(candidate){api=candidate;defaults=candidate.get();values={...defaults};render();enable(true);$('tuning-status').textContent='接続済み・即時反映';clearInterval(timer);return;}}catch(e){$('tuning-status').textContent='接続失敗：'+e.message;clearInterval(timer);return;}
+  if(++attempts>=80){clearInterval(timer);$('tuning-status').textContent='調整口未検出。Play公開版を確認してページを再読み込みしてください。';}
+ }
+ timer=setInterval(check,250);check();
+}
+frame.addEventListener('load',connect);connect();
+$('reset-tuning').addEventListener('click',()=>{if(api)apply(defaults);});
+$('copy-tuning').addEventListener('click',async()=>{
+ const field=$('config');try{await navigator.clipboard.writeText(field.value);$('tuning-status').textContent='設定値をコピーしました';}catch{field.focus();field.select();field.setSelectionRange(0,field.value.length);try{if(document.execCommand('copy')){$('tuning-status').textContent='設定値をコピーしました';return;}}catch{}$('tuning-status').textContent='選択したJSONを手動でコピーしてください';}
+});
