@@ -6,18 +6,22 @@ const specs=[
  ['maxSpeed','慣性初速上限',300,3000,50,'px/s'],
  ['windowMs','速度算出時間幅',20,200,5,'ms'],
  ['idleMs','静止判定時間',20,200,5,'ms'],
- ['cameraSensitivity','カメラ感度',.001,.015,.0001,'rad/px']
+ ['cameraSensitivity','カメラ感度（標準1.00）',.25,2.5,.05,'倍']
 ];
 let api=null,defaults=null,values=null,timer=0,attempts=0;
+// UI and exported JSON use a dimensionless multiplier; Play bridge uses rad/px.
+const CAMERA_BASE=.0055;
+function fromPlay(raw){return {...raw,cameraSensitivity:Number((raw.cameraSensitivity/CAMERA_BASE).toFixed(8))};}
+function toPlay(next){return Object.hasOwn(next,'cameraSensitivity')?{...next,cameraSensitivity:next.cameraSensitivity*CAMERA_BASE}:next;}
 const controls=new Map();
 function enable(on){for(const {input} of controls.values())input.disabled=!on;$('reset-tuning').disabled=!on;$('copy-tuning').disabled=!on;}
 function render(){
- for(const [k,{input,out,unit}] of controls){input.value=values[k];out.textContent=values[k]+' '+unit;}
+ for(const [k,{input,out,unit}] of controls){input.value=values[k];out.textContent=(k==='cameraSensitivity'?values[k].toFixed(2):values[k])+' '+unit;}
  $('config').value=JSON.stringify(values,null,2);
- const angle=Math.max(0,Math.min(values.maxSpeed,500-values.threshold)-values.stopSpeed)/values.decay*values.cameraSensitivity*180/Math.PI;
+ const angle=Math.max(0,Math.min(values.maxSpeed,500-values.threshold)-values.stopSpeed)/values.decay*CAMERA_BASE*values.cameraSensitivity*180/Math.PI;
  $('estimate').textContent='500px/s時の水平慣性回転：約'+angle.toFixed(1)+'°（理論値）';
 }
-function apply(next){try{values=api.set(next);render();$('tuning-status').textContent='反映済み（このゲーム画面のみ）';}catch(e){$('tuning-status').textContent='反映失敗：'+e.message;}}
+function apply(next){try{values=fromPlay(api.set(toPlay(next)));render();$('tuning-status').textContent='反映済み（このゲーム画面のみ）';}catch(e){$('tuning-status').textContent='反映失敗：'+e.message;}}
 for(const [k,name,min,max,step,unit] of specs){
  const label=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output');
  label.htmlFor='tune-'+k;label.append(document.createTextNode(name),out);
@@ -29,7 +33,7 @@ function connect(){
  clearInterval(timer);api=null;defaults=null;values=null;enable(false);$('config').value='';$('estimate').textContent='';attempts=0;
  $('tuning-status').textContent='調整口接続待機中';
  function check(){
-  try{const candidate=frame.contentWindow.komorebiControllerResearch;if(candidate){api=candidate;defaults=candidate.get();values={...defaults};render();enable(true);$('tuning-status').textContent='接続済み・即時反映';clearInterval(timer);return;}}catch(e){$('tuning-status').textContent='接続失敗：'+e.message;clearInterval(timer);return;}
+  try{const candidate=frame.contentWindow.komorebiControllerResearch;if(candidate){api=candidate;defaults=fromPlay(candidate.get());values={...defaults};render();enable(true);$('tuning-status').textContent='接続済み・即時反映';clearInterval(timer);return;}}catch(e){$('tuning-status').textContent='接続失敗：'+e.message;clearInterval(timer);return;}
   if(++attempts>=80){clearInterval(timer);$('tuning-status').textContent='調整口未検出。Play公開版を確認してページを再読み込みしてください。';}
  }
  timer=setInterval(check,250);check();
