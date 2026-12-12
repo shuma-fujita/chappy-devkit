@@ -40,5 +40,21 @@ function refresh(){
  }catch(e){currentApi=null;$('diagnostic-status').textContent='診断接続失敗：'+e.message;$('copy-diagnostics').disabled=true;$('clear-diagnostics').disabled=true;}
 }
 frame.addEventListener('load',()=>{lastSignature='';refresh();});setInterval(refresh,500);refresh();
-$('clear-diagnostics').addEventListener('click',()=>{currentApi?.clearDiagnostics();lastSignature='';refresh();});
+// Keep focus inside the running game iframe: suppress native touch/mouse focus.
+const resetButton=$('clear-diagnostics');
+function resetHistory(){
+ if(resetButton.disabled||!currentApi)return;
+ currentApi.clearDiagnostics();lastSignature='';refresh();
+}
+resetButton.addEventListener('pointerdown',e=>{
+ if(e.cancelable)e.preventDefault();
+ if(e.pointerType!=='touch'&&e.button===0)resetHistory();
+});
+resetButton.addEventListener('touchstart',e=>{
+ if(e.cancelable)e.preventDefault();
+ resetHistory();
+},{passive:false});
+resetButton.addEventListener('mousedown',e=>e.preventDefault());
+// Keyboard and accessibility activation.
+resetButton.addEventListener('click',e=>{if(e.detail===0)resetHistory();});
 $('copy-diagnostics').addEventListener('click',async()=>{refresh();const f=$('diagnostic-json');try{await navigator.clipboard.writeText(f.value);$('diagnostic-status').textContent='診断ログをコピーしました';}catch{f.focus();f.select();f.setSelectionRange(0,f.value.length);try{if(document.execCommand('copy')){$('diagnostic-status').textContent='診断ログをコピーしました';return;}}catch{}$('diagnostic-status').textContent='選択した診断ログを手動でコピーしてください';}});

@@ -9,3 +9,5 @@ Playの同一オリジンiframeでカメラ操作の実機調整・慣性診断�
 親ページ固定・iframe内スクロール連鎖抑止・ゲーム領域限定touchmove抑止を維持。PlayはDevkitに依存せず、研究用iframe限定の調整口を公開する。
 
 慣性計算時刻を performance.now() に変更したPlayに対応。start/t/lastEvent/samples.t は受信時刻、rawStart/rawEnd/rawLastEvent は元イベント時刻。sameTime/reverseTime/maxGap は受信時刻、rawSameTime/rawReverseTime/rawMaxGap は元時刻の集計。元時刻重複数を画面にも表示。実機で改善を確認する。
+
+履歴クリアは折りたたみ外のヘッダーに常時表示。タッチ開始時に既定のフォーカス移動を抑止し履歴だけを消す。ゲームiframeの再読み込み・入力リセット・設定変更は行わない。同時タッチでの操作継続は実機確認が必要。
