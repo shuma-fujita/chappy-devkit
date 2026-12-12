@@ -9,3 +9,7 @@ Play起動完了後、指を離して記録開始し、普段どおり操作す�
 JSON schemaVersion 1: iframeのtimeOriginを基準とするイベント時刻、観測時刻、pointerId、CSS px座標、接触幅・高さ・圧力、開始時の領域矩形・viewport・DPR、resize、操作領域と同時指数による推定ラベルを記録する。圧力等はブラウザが報告した値であり実測圧力の保証なし。candidateは既存の1移動/2カメラ制限を近似するだけで、内部状態・実際の動作・意図の正解ではない。タップは事後に軌跡から分析する。開始前の指、無効化やリセット、失われたイベントは完全には判定できない。終了時のopenPointersは不完全な軌跡として扱う。
 
 分析画面・判定アルゴリズムは実測後に検討する。左右位置を分類特徴に使わず、操作開始後の時間窓で評価する。iframeによる画面寸法・操作感の変化も確認する。
+
+## WebViewスクロール対策
+
+親ページを固定し、iframe内のルートでスクロール連鎖を抑止する。Playの mountGameScrollGuard と同様、ゲーム領域から始まった touch.identifier の touchmove のみ non-passive listener で preventDefault する。記録の有無にかかわらず有効。子ページのパネルスクロールは禁止しない。iframe再接続時にリスナーを解除する。Play本体のファイル変更なし。

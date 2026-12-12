@@ -1,4 +1,4 @@
-// Passive observation only: no cancellation, pointer capture, or modification of Play.
+// Recorder observes passively. A separate game-only scroll guard mirrors Play's WebView guard.
 const $=id=>document.getElementById(id);
 const frame=$('play'), start=$('start'), stop=$('stop'), save=$('export'), status=$('status');
 const LIMIT=200000;
@@ -34,6 +34,29 @@ function event(e){
  add(row);
  if(type==='pointerup'||type==='pointercancel'||type==='lostpointercapture')active.delete(id);
 }
+// Keep the parent page fixed; stop scroll chaining at the child viewport.
+// Like Play mountGameScrollGuard, cancel only gestures originating on game pads.
+function mountResearchScrollGuard(){
+ const ids=new Set();
+ const on=(target,name,fn,passive=true)=>{
+  target.addEventListener(name,fn,{capture:true,passive});
+  listeners.push(()=>target.removeEventListener(name,fn,true));
+ };
+ const root=doc.documentElement, body=doc.body;
+ const old=[root.style.overscrollBehavior,body.style.overscrollBehavior];
+ root.style.overscrollBehavior='none';body.style.overscrollBehavior='none';
+ listeners.push(()=>{root.style.overscrollBehavior=old[0];body.style.overscrollBehavior=old[1];ids.clear();});
+ for(const id of ['pad','camera-pad']){
+  const pad=doc.getElementById(id);
+  on(pad,'touchstart',e=>{for(const t of e.changedTouches)ids.add(t.identifier);});
+ }
+ on(doc,'touchmove',e=>{
+  if(e.cancelable&&Array.from(e.changedTouches).some(t=>ids.has(t.identifier)))e.preventDefault();
+ },false);
+ const end=e=>{for(const t of e.changedTouches)ids.delete(t.identifier);};
+ on(doc,'touchend',end);on(doc,'touchcancel',end);
+ on(win,'blur',()=>ids.clear());on(win,'pagehide',()=>ids.clear());
+}
 function attach(){
  finish('iframe再読み込み');for(const remove of listeners.splice(0))remove();ready=false;
  try{
@@ -44,6 +67,7 @@ function attach(){
   listen(win,'pagehide',()=>finish('Playページ終了'));
   listen(win,'blur',()=>finish('Playフォーカス喪失'));
   listen(win,'resize',()=>{if(running)add({type:'resize',t:win.performance.now(),geometry:geometry()});});
+  mountResearchScrollGuard();
   ready=true;reason='接続済み';
  }catch(e){reason='接続失敗：'+e.message;}
  show();
