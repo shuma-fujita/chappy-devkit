@@ -36,3 +36,6 @@ Engine固定SHA 973b8d8351a3ff8e5c430fcbdc148461e1118e31 の単一散乱を比�
 
 
 [HDR合成集約研究](hdr-batch-blend-lab.html): 連続する画面矩形が互いに非重複の場合だけ同じHDR snapshotから描画、全体順序と共有depth/stencilの読み取りを保持。個別合成と集約の各CPU参照比較（64×48、各context10条件）、4解像度3パターン各7回交互同期計測。既知矩形の合成模型、製品投影境界・点スプライト・自己重複・状態変更を跨ぐ集約は未検証。
+
+
+[HDR性能再測定](hdr-batch-timing-lab.html): v1の描画とCPU参照を保持。各方式30フレーム×2ブロック、各ブロック10回ウォームアップ、ABBA順、実出力1画素の同期読戻し込みCPU時間（表示用パスも含む）。対応時のみEXT_disjoint_timer_query系で描画部分のGPU時間を別集計、disjoint/timeoutは無効。平均・中央値・P95、全サンプル、ブロック別出力画素を保存。製品FPSではない。実機未確認。
