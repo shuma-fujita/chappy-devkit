@@ -31,8 +31,8 @@ const $=id=>document.getElementById(id),angles=[-90,-60,-30,-18,-12,-6,-3,-2,-1,
 
 // Compact candidate: same tangent-relative cosine and sqrt-height coordinates
 // as the existing physical LUT, with denser samples near the horizon.
-// Store signed linear RGB normalized by vacuum peak; no display colors.
-const source=models[1],top=source.table.topHeightM,normalization=Math.max(...source.vacuum);
+// Store nonnegative linear RGB normalized by vacuum peak; no display colors.
+const source=models[0],top=source.table.topHeightM,normalization=Math.max(...source.vacuum);
 const tangent=h=>-Math.sqrt(Math.max(0,1-(R/(R+h))**2));
 const width=96,height=24;
 const data=new Float32Array(width*height*3);
@@ -50,7 +50,7 @@ function compact(h,mu){
  const at=(a,b,k)=>data[(b*width+a)*3+k];
  return [0,1,2].map(k=>((1-v)*((1-u)*at(i,j,k)+u*at(i+1,j,k))+v*((1-u)*at(i,j+1,k)+u*at(i+1,j+1,k)))*normalization);
 }
-function displayFinal(rgb){const x=rgb.map(v=>v*.1),peak=Math.max(...x);return x.map(v=>clamp(srgb(v/(1+.75*peak))));}
+function displaySP2(rgb){return skyDisplayRgb(rgb.map(v=>v*.003)).map(clamp);}
 const luminance=v=>.2126*v[0]+.7152*v[1]+.0722*v[2];
 function validate(){
  let n=0,maxDisplay=0,maxY=0,sumY=0;
@@ -59,7 +59,7 @@ function validate(){
   for(let i=0;i<181;i++){
    const mu=m+(1-m)*(i/180)**2,a=source.lut.sample(h,mu),b=compact(h,mu);
    const err=Math.abs(luminance(a)-luminance(b))/luminance(source.vacuum);
-   const x=displayFinal(a),y=displayFinal(b);
+   const x=displaySP2(a),y=displaySP2(b);
    maxDisplay=Math.max(maxDisplay,...x.map((v,k)=>Math.abs(v-y[k])*255));maxY=Math.max(maxY,err);sumY+=err;n++;
   }
  }
@@ -67,7 +67,7 @@ function validate(){
 }
 const validation=validate();
 function renderCompact(a,h){
- const mu=Math.sin(a*rad),rgb=compact(h,mu),blocked=mu<tangent(h)-1e-12,display=displayFinal(rgb);
+ const mu=Math.sin(a*rad),rgb=compact(h,mu),blocked=mu<tangent(h)-1e-12,display=displaySP2(rgb);
  const gain=Number($('halo').value),light=clamp(luminance(rgb)/luminance(source.vacuum));
  $('haloValue').textContent=gain.toFixed(2);
  const canvas=$('preview'),ctx=canvas.getContext('2d'),w=canvas.width,H=canvas.height;
@@ -100,10 +100,10 @@ function render(){
  const color=v=>'rgb('+v.map(x=>Math.round(x*255)).join(',')+')';
  $('selected').replaceChildren(...selected.map((s,i)=>{const d=document.createElement('div');d.className='sample';const dot=document.createElement('div');dot.className='disc';dot.style.background=s.blocked?'transparent':color(s.displayRgb);const label=document.createElement('div');label.textContent=(i?'最終版':'SP2')+' / '+(s.blocked?'地球に遮蔽':'相対Y '+s.relativeY.toExponential(3));d.append(dot,label);return d;}));
  $('rows').replaceChildren(...rows.map(row=>{const tr=document.createElement('tr');const cell=x=>{const t=document.createElement('td');t.textContent=x;return t;};tr.append(cell(row.angle+'°'));for(const s of row.models){const td=cell(s.blocked?'遮蔽':s.relativeY.toExponential(3));if(!s.blocked){const dot=document.createElement('span');dot.className='swatch';dot.style.background=color(s.displayRgb);td.prepend(dot);}tr.append(td);}return tr;}));
- output.compact={selected:renderCompact(a,h),validation};
+ output.compact={source:'SP2',selected:renderCompact(a,h),validation};
  $('json').value=JSON.stringify(output,null,2);$('status').textContent='計算済み / 時計・緯度・経度に非依存';
 }
 for(const id of ['height','angle','halo'])$(id).addEventListener('input',render);
 $('save').onclick=()=>{const blob=new Blob([JSON.stringify(output,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='solar-altitude-research.json';a.click();URL.revokeObjectURL(url);};
-$('saveLut').onclick=()=>{const obj={schema:1,width,height,radiusM:R,topHeightM:top,normalization,coordinates:'sqrt tangent-relative cosine, sqrt height',layout:'row-major RGB float32 normalized by vacuum peak',vacuumRgb:source.vacuum,source:{rangeNm:[360,830],bands:24,atmosphereEngine:'94f1cb772e7f382b4cb98ccc397029da43278cc2',transferEngine:'973b8d8351a3ff8e5c430fcbdc148461e1118e31'},validation,data:Array.from(data)};const url=URL.createObjectURL(new Blob([JSON.stringify(obj)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='solar-transfer-compact.json';a.click();URL.revokeObjectURL(url);};
+$('saveLut').onclick=()=>{const obj={schema:1,width,height,radiusM:R,topHeightM:top,normalization,coordinates:'sqrt tangent-relative cosine, sqrt height',layout:'row-major RGB float32 normalized by vacuum peak',vacuumRgb:source.vacuum,source:{rangeNm:[440,680],bands:24,display:'skyDisplayRgb, exposure .003',atmosphereEngine:'973b8d8351a3ff8e5c430fcbdc148461e1118e31',transferEngine:'973b8d8351a3ff8e5c430fcbdc148461e1118e31'},validation,data:Array.from(data)};const url=URL.createObjectURL(new Blob([JSON.stringify(obj)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='solar-transfer-sp2-compact.json';a.click();URL.revokeObjectURL(url);};
 render();
