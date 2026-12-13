@@ -1,15 +1,22 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>空の色分布研究</title>
-<style>body{font:15px system-ui;background:#111d17;color:#d5e5d8;max-width:880px;margin:auto;padding:14px}a{color:#a3dcb8}button,input{font:inherit}button{padding:8px;margin:3px;background:#34563e;color:white;border:1px solid #789783;border-radius:6px}label{display:block;margin:8px 0}input[type=range]{width:100%;accent-color:#83b795}section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}canvas{width:100%;height:auto;touch-action:none}h2{font-size:15px;margin:6px 0}small{color:#a7bbae}#sample{white-space:pre-wrap;font-variant-numeric:tabular-nums}progress{width:100%}</style>
-<h1>空の色分布研究</h1><p>現行軽量モデルとSP2由来の太陽散乱を比較。製品とは独立した研究ページ。</p>
+<style>body{font:15px system-ui;background:#111d17;color:#d5e5d8;max-width:880px;margin:auto;padding:14px}a{color:#a3dcb8}button,input{font:inherit}button{padding:8px;margin:3px;background:#34563e;color:white;border:1px solid #789783;border-radius:6px}label{display:block;margin:8px 0}input[type=range]{width:100%;accent-color:#83b795}section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}canvas{width:100%;height:auto;touch-action:none}h2{font-size:15px;margin:6px 0}small{color:#a7bbae}#sample{white-space:pre-wrap;font-variant-numeric:tabular-nums}progress{width:100%}.fusion{grid-column:1/-1;max-width:420px;width:100%;justify-self:center}.tune{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}.tune label{font-size:13px;margin:3px 0}output{font-variant-numeric:tabular-nums}#sample{font-size:13px}</style>
+<h1>空の色分布研究</h1><p>現行軽量モデル・SP2由来の太陽散乱・融合候補を比較。製品とは独立した研究ページ。</p>
 <label>観測高度 (m) <input id="height" type="number" min="0" max="100000" step="any" value="0"></label>
 <label>相対方位角 <output id="azValue">0°</output><input id="az" type="range" min="0" max="180" value="0"></label>
 <button id="run">色分布を取得</button><button id="cancel" disabled>中止</button><button id="save" disabled>JSON保存</button>
 <progress id="progress" max="181" value="0"></progress><p id="status" role="status">未実行</p>
-<section><div><h2>現行（SP1系）</h2><canvas id="current" width="340" height="340"></canvas></div><div><h2>SP2由来（太陽のみ）</h2><canvas id="sp2" width="340" height="340"></canvas></div></section>
-<small>円周：太陽仰角（上 −90°・横 0°・下 +90°）／半径：視線仰角（中心 0°・外周 90°）。タッチで両図の同じ条件を選択。</small>
-<p id="sample">取得後に色を比較できます。</p><p><small>SP2固定物理コード、440–680nm・24帯域・32分割、64×32テーブル補間、露出0.003・旧表示変換。太陽距離1AU、太陽方位固定。月光・恒星・円盤・ハロー・地物なし。SP2の完全な画面再現ではありません。取得値は高度・方位角ごとの5,611点であり、製品用LUTではありません。</small></p><a href="index.html">研究入口</a>
+<section><div><h2>現行（SP1系）</h2><canvas id="current" width="340" height="340"></canvas></div><div><h2>SP2由来（太陽のみ）</h2><canvas id="sp2" width="340" height="340"></canvas></div><div class="fusion"><h2>融合候補（研究）</h2><canvas id="fusion" width="340" height="340"></canvas></div></section>
+<small>円周：太陽仰角（上 −90°・横 0°・下 +90°）／半径：視線仰角（中心 0°・外周 90°）。タッチで3図の同じ条件を選択。</small>
+<div class="tune" id="tune"></div><button id="reset">融合設定を初期化</button><small>昼の復帰角度以上は現行色をそのまま維持。SP2の色比と相対Yを別々に混合します。倍率・混合率は研究用の仮値で、物理単位の校正ではありません。</small><p id="sample">取得後に色を比較できます。</p><p><small>SP2固定物理コード、440–680nm・24帯域・32分割、64×32テーブル補間、露出0.003・旧表示変換。太陽距離1AU、太陽方位固定。月光・恒星・円盤・ハロー・地物なし。SP2の完全な画面再現ではありません。取得値は高度・方位角ごとの5,611点であり、製品用LUTではありません。融合調整は取得済みデータのみで即時再計算し、分光計算を繰り返しません。</small></p><a href="index.html">研究入口</a>
 <script type="module">
-const $=id=>document.getElementById(id);let worker=null,last=null,selected=null;
+import {fuse,defaults,luminance} from './sky-fusion-model.js?v=1';
+const $=id=>document.getElementById(id);let worker=null,last=null,selected=null,params={...defaults},fusionRows=[];
+const specs=[['colorMix','SP2色彩の割合',0,1,.01],['brightnessMix','SP2輝度の割合',0,1,.01],['gain','SP2輝度倍率',0,32,.25],['dayStart','融合を弱め始める太陽仰角',-10,10,1],['dayEnd','昼の現行色に戻る太陽仰角',11,35,1],['nightFloor','夜間最低輝度の倍率',0,2,.05]];
+const fields=new Map();
+for(const [key,label,min,max,step] of specs){const wrap=document.createElement('label'),out=document.createElement('output'),input=document.createElement('input');input.type='range';Object.assign(input,{min,max,step,value:params[key]});wrap.append(label+' ',out,input);$('tune').append(wrap);fields.set(key,{input,out});out.textContent=params[key];input.oninput=()=>{params[key]=Number(input.value);out.textContent=params[key];rebuild();draw();};}
+$('reset').onclick=()=>{params={...defaults};for(const [key,{input,out}] of fields){input.value=params[key];out.textContent=params[key];}rebuild();draw();};
+function rebuild(){fusionRows=last?last.rows.map(row=>fuse(row,params)):[];}
+const ids=['current','sp2','fusion'];
 const rad=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rgb=v=>v.map(x=>Math.round(clamp(x,0,1)*255)),css=v=>'rgb('+rgb(v).join(',')+')';
 $('az').oninput=()=>$('azValue').textContent=$('az').value+'°';
 function finish(){worker?.terminate();worker=null;$('run').disabled=false;$('cancel').disabled=true;}
@@ -18,22 +25,22 @@ $('run').onclick=()=>{
  const height=Number($('height').value),azimuth=Number($('az').value);
  if(!$('height').value||!$('height').checkValidity())return;
  finish();last=null;selected=null;$('run').disabled=true;$('cancel').disabled=false;$('save').disabled=true;$('progress').value=0;$('status').textContent='計算開始';$('sample').textContent='計算中';
- for(const id of ['current','sp2'])$(''+id).getContext('2d').clearRect(0,0,340,340);
+ for(const id of ids)$(''+id).getContext('2d').clearRect(0,0,340,340);
  try{worker=new Worker('./sky-color-worker.js?v=1',{type:'module'});worker.onerror=e=>{$('status').textContent='Workerエラー: '+e.message;finish();};
  worker.onmessage=({data})=>{if(data.error){$('status').textContent=data.error;finish();return;}if(data.progress){$('progress').value=data.progress;$('status').textContent=data.progress+' / '+data.total+' 太陽仰角';return;}
- last=data;selected={solar:0,view:0,side:1};finish();$('status').textContent='取得完了 '+data.rows.length+'条件 / '+Math.round(data.elapsedMs)+'ms / 高度 '+height+'m・相対方位 '+azimuth+'°';$('save').disabled=false;draw();};
+ last=data;rebuild();selected={solar:0,view:0,side:1};finish();$('status').textContent='取得完了 '+data.rows.length+'条件 / '+Math.round(data.elapsedMs)+'ms / 高度 '+height+'m・相対方位 '+azimuth+'°';$('save').disabled=false;draw();};
  worker.postMessage({height,azimuth});}catch(e){$('status').textContent=String(e);finish();}
 };
-function draw(){if(!last)return;for(const id of ['current','sp2']){
+function draw(){if(!last)return;for(const id of ids){
  const c=$(id),ctx=c.getContext('2d'),im=ctx.createImageData(340,340);
  for(let y=0;y<340;y++)for(let x=0;x<340;x++){const dx=x-170,dy=y-170,r=Math.hypot(dx,dy);if(r>148)continue;
- const solar=Math.round(Math.atan2(Math.abs(dx),-dy)/rad)-90,view=Math.round(r/148*30),v=rgb(last.rows[(solar+90)*31+view][id].displayRgb),k=(y*340+x)*4;im.data.set([...v,255],k);}
+ const solar=Math.round(Math.atan2(Math.abs(dx),-dy)/rad)-90,view=Math.round(r/148*30),index=(solar+90)*31+view,v=rgb((id==='fusion'?fusionRows[index]:last.rows[index][id]).displayRgb),k=(y*340+x)*4;im.data.set([...v,255],k);}
  ctx.putImageData(im,0,0);ctx.strokeStyle='#a7bbae80';ctx.setLineDash([3,4]);for(const r of [148/3,296/3,148]){ctx.beginPath();ctx.arc(170,170,r,0,2*Math.PI);ctx.stroke();}ctx.setLineDash([]);
  ctx.fillStyle='#d5e5d8';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('−90°',170,14);ctx.fillText('+90°',170,334);ctx.fillText('0°',10,174);ctx.fillText('0°',330,174);
  const a=(selected.solar+90)*rad*selected.side,r=selected.view/90*148;ctx.strokeStyle='#fff';ctx.beginPath();ctx.moveTo(170,170);ctx.lineTo(170+148*Math.sin(a),170-148*Math.cos(a));ctx.stroke();ctx.beginPath();ctx.arc(170+r*Math.sin(a),170-r*Math.cos(a),4,0,2*Math.PI);ctx.stroke();
  }
- const v=last.rows[(selected.solar+90)*31+selected.view/3];$('sample').textContent='太陽 '+selected.solar+'° / 視線 '+selected.view+'° / 相対方位 '+last.metadata.relativeAzimuthDeg+'°\n現行 RGB '+rgb(v.current.displayRgb).join(', ')+'\nSP2 RGB '+rgb(v.sp2.displayRgb).join(', ');
+ const index=(selected.solar+90)*31+selected.view/3,v=last.rows[index],f=fusionRows[index];$('sample').textContent='太陽 '+selected.solar+'° / 視線 '+selected.view+'° / 相対方位 '+last.metadata.relativeAzimuthDeg+'°\n現行 RGB '+rgb(v.current.displayRgb).join(', ')+'\nSP2 RGB '+rgb(v.sp2.displayRgb).join(', ')+'\n融合 RGB '+rgb(f.displayRgb).join(', ')+'\n相対Y（現行 / SP2 / 融合） '+[luminance(v.current.linearRelativeRgb),luminance(v.sp2.linearExposedRgb),f.relativeY].map(x=>x.toPrecision(4)).join(' / ');
 }
-for(const id of ['current','sp2']){const c=$(id);const pick=e=>{if(!last)return;const b=c.getBoundingClientRect(),x=(e.clientX-b.left)*340/b.width-170,y=(e.clientY-b.top)*340/b.height-170,r=Math.hypot(x,y);if(r>151)return;selected={solar:r<1?selected.solar:Math.round(Math.atan2(Math.abs(x),-y)/rad)-90,view:Math.round(clamp(r/148,0,1)*30)*3,side:x<0?-1:1};draw();};c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pick(e);};c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))pick(e);};}
-$('save').onclick=()=>{if(!last)return;const url=URL.createObjectURL(new Blob([JSON.stringify(last)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='sky-color-sp2-'+last.metadata.heightM+'m-'+last.metadata.relativeAzimuthDeg+'deg.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+for(const id of ids){const c=$(id);const pick=e=>{if(!last)return;const b=c.getBoundingClientRect(),x=(e.clientX-b.left)*340/b.width-170,y=(e.clientY-b.top)*340/b.height-170,r=Math.hypot(x,y);if(r>151)return;selected={solar:r<1?selected.solar:Math.round(Math.atan2(Math.abs(x),-y)/rad)-90,view:Math.round(clamp(r/148,0,1)*30)*3,side:x<0?-1:1};draw();};c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);pick(e);};c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))pick(e);};}
+$('save').onclick=()=>{if(!last)return;const url=URL.createObjectURL(new Blob([JSON.stringify({...last,fusion:{params,rows:fusionRows,method:'relative-linear-rgb-chromaticity-and-luminance-v1'}})],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='sky-color-sp2-'+last.metadata.heightM+'m-'+last.metadata.relativeAzimuthDeg+'deg.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 </script></html>
