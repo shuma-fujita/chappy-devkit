@@ -22,7 +22,7 @@ import {mountAtmosphereTabs} from './atmosphere-panel.js?v=body-light-a36d771';
 import {UNIVERSE_DEFAULTS} from './universe-panel.js?v=visible-spectrum-v1';
 import {restoreUniverseSettings,saveUniverseSettings} from './universe-settings.js';
 import {restorePlaySettings,savePlaySettings} from './play-settings.js';
-import {installResearch,makeResearchWorker} from './research-bridge.js?v=2';
+import {installResearch,makeResearchWorker} from './research-bridge.js?v=3';
 const mountBuilderConnection=()=>null;
 window.__komorebiModuleStarted=true;
 const $=id=>document.getElementById(id);

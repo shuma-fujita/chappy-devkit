@@ -1,5 +1,5 @@
 // Research-only GPU uniform overrides; no extra render pass.
-const defaults=Object.freeze({minNm:360,maxNm:830,bands:24,gain:.047,shoulder:1});
+const defaults=Object.freeze({minNm:360,maxNm:830,bands:24,gain:.1,shoulder:.75});
 let config={...defaults},last=null,revision=0,spectrumRevision=0,shaderPatched=0,appliedSpectrumRevision=-1;
 const names=new WeakMap(),programs=new WeakMap();
 for(const C of [globalThis.WebGLRenderingContext,globalThis.WebGL2RenderingContext].filter(Boolean)){
