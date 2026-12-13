@@ -7,7 +7,7 @@ import {GroundBounds} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-en
 import {CollisionWorld2D} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@94f1cb772e7f382b4cb98ccc397029da43278cc2/engine/world/collision/CollisionWorld2D.js';
 import {CharacterMotionCore2D} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@94f1cb772e7f382b4cb98ccc397029da43278cc2/engine/world/core/CharacterMotionCore2D.js';
 import {createMeshGeometry} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@94f1cb772e7f382b4cb98ccc397029da43278cc2/engine/graphics/renderer/MeshRenderSnapshot.js';
-import {createWorldView} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d62b1c04b02cfe4e246de4ec15457aa41989dabb/komorebi3d/world-view.js';
+import {createWorldView} from './world-view.js?v=2';
 import {createWorldEnvironment} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d62b1c04b02cfe4e246de4ec15457aa41989dabb/komorebi3d/world-environment.js';
 import {createMapCoordinates} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d62b1c04b02cfe4e246de4ec15457aa41989dabb/komorebi3d/maps/map-coordinates.js?v=wgs84-grid-20261210';
 import {createMapMotion} from 'https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@d62b1c04b02cfe4e246de4ec15457aa41989dabb/komorebi3d/maps/map-motion.js';
@@ -22,7 +22,7 @@ import {mountAtmosphereTabs} from './atmosphere-panel.js?v=body-light-a36d771';
 import {UNIVERSE_DEFAULTS} from './universe-panel.js?v=visible-spectrum-v1';
 import {restoreUniverseSettings,saveUniverseSettings} from './universe-settings.js';
 import {restorePlaySettings,savePlaySettings} from './play-settings.js';
-import {installResearch,makeResearchWorker} from './research-bridge.js';
+import {installResearch,makeResearchWorker} from './research-bridge.js?v=2';
 const mountBuilderConnection=()=>null;
 window.__komorebiModuleStarted=true;
 const $=id=>document.getElementById(id);
