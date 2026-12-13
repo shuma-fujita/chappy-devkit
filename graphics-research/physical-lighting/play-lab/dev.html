@@ -1,0 +1,768 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>研究専用・Komorebi Play</title><style>/* Shared page and panel styles from canonical dev.html. */
+/* Mock and product share these game-panel design values. */
+:root{--ui-game-panel-padding:0px;--ui-ab-gap:1px;--ui-ab-inner-radius:6px;--ui-ab-outer-radius:9px;--ui-ab-seam-bg:#edf3eb;--ui-panel-gap:8px;--ui-pc-panel-columns:minmax(0,2fr) minmax(0,1fr);--ui-runtime-columns:repeat(3,minmax(0,1fr));--ui-test-border:#d5c8b6;--ui-test-bg:#f5ede0;--ui-test-text:#554a3f;--ui-test-divider:#dccbb5;--ui-test-button-bg:#fffaf3;--ui-test-button-border:#c4b29c;--ui-test-selected-bg:#d9ebd5;--ui-test-selected-border:#64956c;--ui-test-selected-text:#31563b}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#f2f0e4;color:#4d5540;font:12px system-ui}
+.shell{max-width:760px;margin:auto}
+.label{text-align:center;font-weight:700;margin:8px 0}
+button{flex:1;padding:12px 3px;border:1px solid #cbb48f;border-radius:9px;background:#fffaf0;color:#574934;font-weight:700;touch-action:none}
+.stats{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;margin-top:9px}
+.note{padding:9px;background:#fffaf0;border-radius:9px;margin-top:8px}
+button.panel-help-button{position:absolute;top:0;right:0;width:44px;height:44px;min-width:44px;min-height:44px;flex:none;padding:0;border:0;border-radius:9px;background:transparent;color:var(--help-button-color);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;z-index:2}
+button.panel-help-button span{position:absolute;top:8px;right:8px;width:14px;height:14px;display:grid;place-items:center;font:700 12px/1 system-ui}
+button.panel-help-button:focus-visible{outline:var(--help-focus-outline);outline-offset:var(--help-focus-offset)}
+.panel-help-overlay{position:absolute;inset:0;z-index:3;border-radius:9px;pointer-events:none;display:grid;place-items:center;padding:12px;background:var(--help-overlay-bg)}
+.panel-help-overlay[hidden]{display:none}
+.panel-help-label{width:max-content;max-width:100%;padding:14px 19px;border-radius:13px;font-size:16px;font-weight:750;text-align:center;background:var(--help-label-bg);color:var(--help-label-color);box-shadow:0 4px 18px rgba(0,0,0,.25);box-shadow:0 4px 18px color-mix(in srgb,currentColor 25%,transparent)}
+.test-panel-body{padding:10px 11px 11px}
+/* Test controls: keep the reset header visible; scroll only the body. */
+.test-panel{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:visible}
+.test-panel-header{position:sticky;top:0;flex:0 0 auto;padding:10px 11px 9px;border-bottom:1px solid var(--ui-test-divider)}
+.test-panel-heading{display:block;min-height:38px;padding-right:43px;font-size:12px;font-weight:750}
+.test-panel-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* Shared display-mode controls used by product and lightweight mocks. */
+.test-panel .mode-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0}
+.test-panel .mode-buttons button{min-width:0}
+.test-panel .mode-buttons button.selected{background:#d9ebd5;border-color:#64956c;color:#31563b}
+
+button.game-help-button{display:none}
+.game-help-overlay{display:none}
+.panel-slot{min-width:0;min-height:0}
+.panel-slot{position:relative}
+/* Shared runtime panel frame: mock is the visual reference at every viewport size. */
+.runtime-status{margin:0;padding:12px;background:#eff2ec;border:1px solid #c6d0c3;border-radius:9px;color:#455a49;min-width:0;overflow:auto;overflow-wrap:anywhere}
+/* Slot geometry is shared: panel contents retain their dimensions when moved. */
+.landscape-main .panel-slot-main{min-width:0;min-height:0;overflow:hidden}
+.landscape-main .panel-slot-main>[data-panel-id]{min-width:0;min-height:0;height:100%;margin:0}
+.landscape-main .panel-slot-main>.test-panel{overflow:hidden}
+.panel-slot[data-panel="empty"]{display:block;min-height:110px}
+.panel-slot-top[data-panel="empty"]{min-height:70px}
+.panel-slot-main[data-panel="empty"]{min-height:220px}
+.panel-slot-bottom[data-panel="empty"]{min-height:130px}
+.panel-slot.panel-drop-target{outline:3px solid #438d61;outline-offset:2px;box-shadow:0 0 0 5px #53986930}
+button.panel-add-button{position:absolute;top:0;right:0;z-index:8;width:44px;height:44px;min-width:44px;min-height:44px;flex:none;border:0;border-radius:9px;padding:0;background:transparent;color:#31563b;cursor:pointer;touch-action:manipulation}
+button.panel-add-button span{position:absolute;top:8px;right:8px;width:14px;height:14px;display:grid;place-items:center;font:700 15px/1 system-ui}
+button.panel-add-button:focus-visible{outline:2px solid #397452;outline-offset:-3px}
+.panel-add-menu{position:absolute;top:46px;right:0;min-width:177px;max-width:min(230px,90vw);z-index:20;padding:8px;border:1px solid #bcccaf;border-radius:9px;background:#fffdf7;box-shadow:0 6px 18px #0003;color:#395c44}
+.panel-add-menu-title{padding:4px 5px;font-size:11px;font-weight:750;color:#667664}
+.panel-add-menu button{display:block;width:100%;min-height:44px;flex:none;margin:3px 0;padding:9px 7px;border:0;border-radius:7px;background:#eaf1e5;color:#395c44;text-align:left;font:700 11px system-ui;touch-action:manipulation}
+.panel-add-menu button:focus-visible{outline:2px solid #397452}
+.panel-help-overlay:not([hidden]){display:flex;flex-direction:column;gap:15px;align-items:center;justify-content:center}
+button.panel-trash-target{display:grid;place-items:center;flex:none;width:52px;height:52px;min-width:52px;min-height:52px;padding:0;border:2px solid rgba(255,255,255,.94);border-radius:50%;background:rgba(255,255,255,.19);color:#fff;box-shadow:0 0 0 4px #ffffff2b;pointer-events:none;touch-action:none}
+button.panel-trash-target[hidden],.panel-edit-hint[hidden]{display:none}
+button.panel-trash-target.panel-trash-hot{background:#bf584d;box-shadow:0 0 0 6px #e9aca288;transform:scale(1.08)}
+.panel-editor-armed button.panel-trash-target{pointer-events:auto;cursor:pointer}
+.panel-edit-hint{font-size:10px;font-weight:700;color:#fff;text-align:center}
+
+/* Fixed geometry follows the slot, not the panel being moved into it. */
+.panel-slot[data-slot-size-fixed]{overflow:hidden}
+.panel-slot[data-slot-size-fixed][data-panel="empty"]{overflow:visible}
+.panel-slot[data-slot-size-fixed]>[data-panel-id]{height:100%;max-height:100%;min-height:0;margin:0;overflow-y:auto}
+.panel-slot[data-slot-size-fixed]>.test-panel{overflow:hidden}
+.panel-slot[data-slot-size-fixed]>.landscape-game{display:flex;align-items:center;justify-content:center;padding:7px;background:#edf3eb;border:1px solid #c4d7c9;border-radius:9px;overflow:hidden}
+.panel-slot[data-slot-size-fixed]>.landscape-game .play-surface:not(.ab-compare){height:100%;max-width:100%;min-width:0;min-height:0;width:auto;aspect-ratio:3/4;flex:0 1 auto}
+
+/* Styles for build panel from canonical dev.html. */
+.build-info{margin:9px 0 12px;padding:10px 11px;border:1px solid #aec2a8;border-radius:9px;background:#e8f2e4;color:#31563b;font-size:11px;line-height:1.65;overflow-wrap:anywhere}
+.build-info strong{font-size:12px}
+.build-info .build-line{display:block}
+.build-info{position:relative;--help-button-color:#31563b;--help-overlay-bg:rgba(29,52,35,.55);--help-label-bg:#fffdf3;--help-label-color:#30533b;--help-focus-outline:3px solid #397452;--help-focus-offset:2px}
+.build-info>strong{display:block;padding-right:43px;min-height:38px}
+.build-help-overlay{padding:14px}
+.build-help-label{padding:14px 20px}
+
+/* Real WebGL/Canvas presentation, touch controls and debug map only. */
+.views{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.views.single{grid-template-columns:minmax(0,1fr)}
+.view-panel{position:relative}
+.view-panel.off{display:none}
+#panel-a,#panel-b{min-width:0}
+.view-panel > canvas{display:block;width:100%;aspect-ratio:3/4;border-radius:9px;background:#a7d9e9}
+.play-surface{position:relative}
+.debug-map{position:absolute;top:8px;left:8px;z-index:3;width:min(47%,210px);padding:6px;border-radius:9px;background:rgba(17,35,29,.65);box-shadow:0 2px 12px #2133247a;pointer-events:none;color:#fff;user-select:none}
+.debug-map[hidden]{display:none}
+.debug-map canvas{width:100%;height:auto;aspect-ratio:1;background:transparent;border-radius:3px}
+.debug-map-title{font-size:10px;font-weight:700;margin-bottom:3px}
+.debug-map-legend{font-size:9px;display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+
+#play-surface{width:100%;max-width:none;min-width:0;overflow:hidden;border-radius:var(--ui-ab-outer-radius);background:var(--ui-ab-seam-bg)}
+#play-surface>#views{width:100%;gap:var(--ui-ab-gap)}
+#play-surface .view-panel{min-width:0;overflow:hidden}
+#play-surface .views:not(.single) #panel-a>canvas{border-radius:var(--ui-ab-outer-radius) var(--ui-ab-inner-radius) var(--ui-ab-inner-radius) var(--ui-ab-outer-radius)}
+#play-surface .views:not(.single) #panel-b>canvas{border-radius:var(--ui-ab-inner-radius) var(--ui-ab-outer-radius) var(--ui-ab-outer-radius) var(--ui-ab-inner-radius)}
+
+/* Styles for test panel from canonical dev.html. */
+.mode-buttons button{min-width:0;padding:11px 3px}
+#mode-status{font-size:11px;color:#55725c;margin:4px 0 7px}
+.buttons{display:flex;gap:7px;margin-top:8px}
+.debug-controls{display:grid;gap:7px;margin-top:8px}
+.debug-controls label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700}
+.debug-controls input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:0;width:100%;height:48px;margin:0;padding:0;background:transparent;touch-action:pan-x;cursor:pointer}
+.debug-controls input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:99px;background:#b1cbb1;border:1px solid #7ca486}
+.debug-controls input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:38px;height:38px;margin-top:-14px;border-radius:50%;border:4px solid #fff;background:#4f8161;box-shadow:0 2px 7px #33543e77,0 0 0 2px #759c7e}
+.debug-controls input[type=range]::-moz-range-track{height:12px;border-radius:99px;background:#b1cbb1;border:1px solid #7ca486}
+.debug-controls input[type=range]::-moz-range-thumb{width:32px;height:32px;border-radius:50%;border:4px solid #fff;background:#4f8161;box-shadow:0 2px 7px #33543e77}
+.debug-controls input[type=range]:focus-visible{outline:2px solid #3b7f65;outline-offset:2px;border-radius:15px}
+.slider-row{display:flex;align-items:center;gap:9px}
+button.slider-step{flex:0 0 44px;width:44px;min-height:44px;padding:0;border-radius:14px;background:#e5f0df;border-color:#91af8e;color:#315c3f;font-size:25px;line-height:1;touch-action:manipulation}
+button.slider-step:active{background:#c4dec1}
+.debug-controls output{font-variant-numeric:tabular-nums;white-space:nowrap}
+.test-panel{position:relative;margin-top:8px;padding:0;border:1px solid var(--ui-test-border);border-radius:9px;background:var(--ui-test-bg);color:var(--ui-test-text);font-size:12px;line-height:1.65;--help-button-color:#554a3f;--help-overlay-bg:rgba(69,50,28,.34);--help-label-bg:#fffdf8;--help-label-color:#554a3f;--help-focus-outline:2px solid #8a6b4a;--help-focus-offset:-4px}
+.test-panel-header{background:var(--ui-test-bg);z-index:1}
+.test-panel button.test-reset,.test-panel .test-panel-body button{min-height:44px;padding:9px 7px;border:1px solid var(--ui-test-button-border);border-radius:9px;background:var(--ui-test-button-bg);color:var(--ui-test-text);font:700 12px system-ui;cursor:pointer;touch-action:manipulation}
+.test-panel button.test-reset{display:block;width:100%;margin:0;background:#f6e5da;border-color:#d0a793;color:#8a4a38}
+.test-section-title{margin:3px 0 8px;font-weight:750}
+.test-panel #mode-status{margin-top:5px;margin-bottom:0;font-size:11px;color:#81715f}
+.test-separator{height:1px;background:#d9c9b4;margin:15px 0 11px}
+.test-panel .buttons{margin-top:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.test-panel .buttons button{min-width:0}
+/* Match the existing render-mode selection styling for world and on/off controls. */
+.test-panel .buttons button.selected{background:var(--ui-test-selected-bg);border-color:var(--ui-test-selected-border);color:var(--ui-test-selected-text)}
+.test-panel .debug-controls{gap:7px;margin-top:10px}
+.test-panel .debug-controls label{font-size:12px}
+.test-panel .debug-controls input[type=range]::-webkit-slider-runnable-track{background:#dbc8b3;border-color:#c2ab8f}
+.test-panel .debug-controls input[type=range]::-webkit-slider-thumb{background:#8f7355;box-shadow:0 2px 7px #0003}
+.test-panel .debug-controls input[type=range]::-moz-range-track{background:#dbc8b3;border-color:#c2ab8f}
+.test-panel .debug-controls input[type=range]::-moz-range-thumb{background:#8f7355}
+.test-panel button.slider-step{flex:0 0 44px;min-width:44px;width:44px;min-height:44px;padding:0;border-radius:14px;background:#efe2d1;border-color:#c8b39a;color:#5a4d3e;font-size:25px;line-height:1}
+.test-panel #npc-stress-info,.test-panel #npc-render-warning{font-size:11px}
+.test-panel .test-locations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.test-panel .test-locations button{min-width:0}
+
+/* @screen-settings:start */
+.screen-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;height:290px}
+.screen-settings[data-visible="A"],.screen-settings[data-visible="B"]{grid-template-columns:minmax(0,1fr)}
+.screen-card{min-width:0;height:100%;padding:8px;border:1px solid #c4b29c;border-radius:9px;background:#fffaf3}
+.screen-card[hidden]{display:none}
+.screen-title{padding:6px 4px;margin-bottom:8px;border-radius:5px;background:#e9e1d3;text-align:center;font-weight:750}
+.setting-group{min-width:0;margin:0 0 9px;padding:8px 6px;border:1px solid #c4b29c;border-radius:8px;background:#fffaf3}
+.setting-group:last-child{margin-bottom:0}
+.setting-group legend{float:left;width:100%;padding:0;margin:0 0 7px;font-size:11px;font-weight:700;color:#554a3f}
+.setting-group legend+label{clear:both}
+.setting-group label{display:flex;align-items:center;gap:4px;min-height:31px;font-size:11px;white-space:nowrap;cursor:pointer}
+.setting-group input{margin:0;flex:0 0 auto;accent-color:#64956c}
+.setting-group.is-different{background:#fff0d5;border-color:#e5b86f}
+.setting-group.is-different legend{color:#995a1e}
+/* @screen-settings:end */
+
+/* Styles for runtime panel from canonical dev.html. */
+.runtime-status{position:relative;--help-button-color:#455a49;--help-overlay-bg:rgba(29,52,35,.42);--help-label-bg:#fffdf3;--help-label-color:#30533b;--help-focus-outline:2px solid #397452;--help-focus-offset:-4px}
+.runtime-status-heading{display:block;min-height:36px;margin:0 0 8px;padding-right:43px;font-size:13px}
+
+/* Fifth panel: origin-wide localStorage inspector and per-key deletion. */
+.storage-panel{position:relative;margin-top:0;padding:12px;border:1px solid var(--g-border,#314c37);border-radius:9px;background:var(--g-surface,#0c1a11);color:var(--g-text,#d3ead7);font:12px/1.6 system-ui,-apple-system,sans-serif;--help-button-color:var(--g-text-dim,#8fac90);--help-overlay-bg:rgba(29,52,35,.6);--help-label-bg:#15241b;--help-label-color:#d3ead7;--help-focus-outline:2px solid #3ee07f;--help-focus-offset:1px}
+.storage-panel-header{position:relative;min-height:38px;padding-right:47px;display:flex;align-items:center}
+.storage-panel-header h2{margin:0;font-size:13px;line-height:1.4;font-weight:750}
+.storage-panel-intro,.storage-panel-footer{margin:5px 0 10px;color:var(--g-text-dim,#9bad9d);font-size:11px;overflow-wrap:anywhere}
+.storage-panel-footer{margin:10px 0 0;font-size:10px}
+.storage-panel-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:end}
+.storage-panel-controls label{grid-column:1/-1;font-weight:700;font-size:11px}
+.storage-panel-controls input{min-width:0;width:100%;height:43px;padding:9px 11px;font:16px system-ui;border:1px solid var(--g-border-2,#45654b);border-radius:9px;background:#0f2117;color:#e9ffee}
+.storage-panel-controls button{flex:none;width:auto;min-height:43px;padding:8px 12px;touch-action:manipulation;cursor:pointer;font-size:11px}
+.storage-filter-field{position:relative;min-width:0}
+.storage-filter-field input{padding-right:48px}
+.storage-filter-field input::-webkit-search-cancel-button{display:none}
+.storage-filter-field .storage-filter-clear{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;min-height:36px;padding:0;border:1px solid var(--g-border-2,#45654b);border-radius:8px;background:#1a3223;color:#d7ffe5;font:700 22px/1 system-ui;cursor:pointer;touch-action:manipulation}
+.storage-filter-field .storage-filter-clear[hidden]{display:none}
+.storage-count,.storage-feedback{margin:9px 0 7px;color:var(--g-text-dim,#9bad9d);font-size:11px;overflow-wrap:anywhere}
+.storage-feedback:empty{display:none}
+.storage-entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:8px;max-height:440px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:2px}
+.storage-entry{min-width:0;padding:10px;border:1px solid var(--g-border-2,#395941);border-radius:9px;background:var(--g-surface-2,#13261a);overflow-wrap:anywhere}
+.storage-entry-key{font:700 11px/1.5 ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere;white-space:normal;color:#d7ffe5}
+.storage-entry-about{margin:5px 0;color:#afc6b7;font-size:11px}
+.storage-entry-meta{font-size:10px;color:#92b19a;margin:4px 0}
+.storage-entry details{margin-top:6px}
+.storage-entry summary{cursor:pointer;color:#a6efbe;font-size:11px;touch-action:manipulation}
+.storage-entry pre{max-height:170px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;margin:5px 0;border:1px solid #294a35;border-radius:7px;background:#07140b;font:11px/1.5 ui-monospace,monospace}
+.storage-entry .storage-delete{width:auto;min-height:40px;margin-top:8px;padding:8px 12px;border:1px solid #b96d60;background:rgba(193,78,55,.13);color:#ffb5a7;font-size:11px;touch-action:manipulation;cursor:pointer}
+.storage-entry .storage-confirm{padding:9px;margin-top:8px;border:1px solid #d39a65;border-radius:8px;background:#33241a;color:#ffdfb1;font-size:11px}
+.storage-confirm p{margin:0 0 8px;overflow-wrap:anywhere}
+.storage-confirm-actions{display:flex;flex-wrap:wrap;gap:7px}
+.storage-confirm-actions button{flex:none;width:auto;min-height:40px;padding:7px 12px;touch-action:manipulation;cursor:pointer}
+.storage-confirm-actions button.storage-confirm-delete{background:#8c3027;border-color:#ce7061;color:white}
+.storage-entry-empty{padding:12px;border:1px dashed #536c55;border-radius:8px;color:#a9c6af}
+.landscape-main .panel-slot-main>.storage-panel{height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+
+/* Shared baseline layout for mock and product.
+   Breakpoint-specific rules remain separate until verified on real devices. */
+.landscape-hero{display:flex;flex-direction:column;gap:var(--ui-panel-gap);min-height:0;height:auto;overflow:visible}
+.landscape-main{display:flex;flex-direction:column;gap:var(--ui-panel-gap);min-width:0;min-height:0;flex:none}
+.panel-slot-top>.build-info{margin:0}
+.panel-slot-top>[data-panel-id]:not(.build-info){margin:0}
+.panel-slot-bottom{margin-top:var(--ui-panel-gap)}
+.panel-slot-bottom>[data-panel-id]{margin-top:0}
+
+/* Shared responsive geometry. The nearest inline-size container is
+   .mock-root in the mock and .shell in the product. */
+.landscape-main .panel-slot-main{height:var(--test-panel-height);flex:none}
+.landscape-main .panel-slot-main>.landscape-game{height:var(--test-panel-height)}
+@container (min-width:650px){
+ .landscape-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:var(--test-panel-height);min-height:0;flex:none}
+ .landscape-main .panel-slot-main{height:100%;overflow:hidden}
+ .landscape-main .panel-slot-main[data-panel="empty"]{height:100%;min-height:0;overflow:visible}
+ .landscape-main .panel-slot-main>.landscape-game{height:100%}
+ .panel-slot-bottom>.runtime-status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+ .panel-slot-bottom .runtime-status-heading,.panel-slot-bottom .mock-runtime-notice,.panel-slot-bottom #collision-status,.panel-slot-bottom #sync-status,.panel-slot-bottom .stats,.panel-slot-bottom #status{grid-column:1/-1}
+}
+@container (min-width:1000px){
+ .landscape-main{grid-template-columns:var(--ui-pc-panel-columns)}
+ .panel-slot-bottom>.runtime-status{grid-template-columns:var(--ui-runtime-columns)}
+ .panel-slot-top>.build-info{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center}
+ .panel-slot-top>.build-info>strong{display:block;min-height:0;width:100%}
+}
+
+/* Approved mock layout, now shared by both pages. */
+.mock-root{--test-panel-height:max(640px,calc(100vh - 330px));width:100%;max-width:100%;container-type:inline-size}
+.mock-root .mock-frame{width:100%;max-width:none;margin:0 auto;padding:12px;background:#f2f0e4;border:0;border-radius:0;color:#4d5540;font:12px system-ui}
+.mock-root .shell{width:100%;max-width:none;margin:0;min-width:0}
+.mock-root .site-heading{flex:0 0 auto;display:flex;justify-content:space-between;font-size:12px;color:#385c42}
+.mock-root .panel-slot{min-width:0;min-height:0;position:relative}
+.mock-root .panel-slot-top{flex:0 0 auto;overflow:hidden}
+.mock-root .panel-slot-top[data-panel="empty"]{overflow:visible}
+.mock-root .panel-slot-top>[data-panel-id]:not(.build-info){height:100%}
+.mock-root .landscape-main .panel-slot-main[data-slot-size-fixed]>.landscape-game{height:100%}
+.mock-root .landscape-main .panel-slot-main>.build-info{overflow-y:auto}
+.mock-root .landscape-main .panel-slot-main[data-panel="empty"]{height:72px;min-height:72px;overflow:visible}
+/* Retain mock's empty-slot sizing precedence in a two-column grid. */
+@container (min-width:650px){
+ .mock-root .landscape-main .panel-slot-main[data-panel="empty"]{height:100%;min-height:0;overflow:visible}
+}
+.mock-root .panel-slot[data-panel="empty"]{display:block}
+.mock-root .panel-slot-bottom[data-panel="empty"]{height:130px;min-height:130px;overflow:visible}
+/* 3-panel prototype: runtime in any of the four slots. */
+.mock-root .panel-slot-bottom:not([data-panel="empty"]){min-height:250px}
+.mock-root .panel-slot .runtime-status-heading{margin:0 0 4px}
+.mock-root .panel-slot .mock-runtime-notice{margin:0 0 6px;padding:6px 8px;background:#fffdf3;border-radius:6px;color:#64614b;font-size:11px;grid-column:1/-1}
+.mock-root .panel-slot .runtime-status>.stats{margin-top:0;display:flex;gap:6px;flex-wrap:wrap}
+.mock-root .panel-slot .runtime-status>p[id$="-status"]{margin:0;padding:7px!important;min-width:0}
+.mock-root .panel-slot .runtime-status>p:not([id]){margin:2px 0;grid-column:1/-1}
+.mock-root .panel-slot .runtime-status>#ea:empty,.mock-root .panel-slot .runtime-status>#eb:empty{display:none}
+
+/* Mock page: tighter outer margin than the product page. */
+body{padding:6px}
+
+/* PC layout: wider frame, 3-column runtime status, roomier panels. */
+@container (min-width:1000px){
+ .mock-root .mock-frame{padding:18px}
+}
+
+/* Approved game-frame geometry, shared across real and faux game surfaces. */
+/* Game viewport flush to panel edges; only A/B seam remains 1px. */
+.mock-root .landscape-game,
+.mock-root .panel-slot[data-slot-size-fixed]>.landscape-game{padding:var(--ui-game-panel-padding);border:0}
+.mock-root .landscape-game .play-surface:not(.ab-compare),
+.mock-root .panel-slot[data-slot-size-fixed]>.landscape-game .play-surface:not(.ab-compare){width:100%;height:100%;max-width:none;aspect-ratio:auto;flex:1 1 auto}
+.mock-root .landscape-game .play-surface.ab-compare,
+.mock-root .panel-slot[data-slot-size-fixed]>.landscape-game .play-surface.ab-compare{width:100%;height:100%;max-width:none;aspect-ratio:auto;flex:1 1 auto;gap:var(--ui-ab-gap);justify-content:stretch}
+.mock-root .landscape-game .play-surface.ab-compare{background:var(--ui-ab-seam-bg)}
+.mock-root .landscape-game .play-surface.ab-compare .screen-view{flex:1 1 0;height:100%;aspect-ratio:auto;min-width:0;border:0;border-radius:0 var(--ui-ab-inner-radius) var(--ui-ab-inner-radius) 0;overflow:hidden}
+.mock-root .landscape-game .play-surface.ab-compare .screen-view+.screen-view{border-left:0;border-radius:var(--ui-ab-inner-radius) 0 0 var(--ui-ab-inner-radius)}
+
+/* Shared game-panel chrome: identical for the faux view and live WebGL view. */
+.landscape-game{position:relative;min-width:0;min-height:0;padding:7px;background:#edf3eb;border:1px solid #c4d7c9;border-radius:9px;display:flex;align-items:center;justify-content:center;overflow:hidden;--help-button-color:#31563b;--help-overlay-bg:rgba(29,52,35,.42);--help-label-bg:#fffdf3;--help-label-color:#30533b;--help-focus-outline:2px solid #397452;--help-focus-offset:-4px}
+.landscape-game button.game-help-button{display:block;z-index:4}
+.landscape-game .game-help-overlay:not([hidden]){display:flex}
+
+/* Shared invisible touch surface, regardless of whether the view renders WebGL. */
+.touch-layer{position:absolute;inset:0;display:flex;z-index:2;touch-action:none}
+.touch-zone{flex:1;min-width:0;touch-action:none;background:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+
+/* iPhone-sized portrait view: grow only the slot holding the game at initial layout. */
+
+@media (orientation:landscape) and (min-width:900px) and (min-height:600px){
+ .landscape-game .play-surface{height:100%;width:auto;max-width:100%;min-width:0;min-height:0;aspect-ratio:3/4;flex:0 1 auto}
+ .landscape-game .play-surface.ab-compare{width:100%;height:100%;aspect-ratio:auto;flex:1 1 auto}
+ .landscape-game .views{width:100%;height:100%;min-height:0}
+ .landscape-game .view-panel:not(.off){min-height:0;min-width:0;display:flex;align-items:center;justify-content:center}
+ .landscape-game .views.single .view-panel > canvas{display:block;width:100%;height:100%;max-width:100%;max-height:100%;aspect-ratio:3/4}
+ .landscape-game .views:not(.single) .view-panel > canvas{display:block;width:100%;height:auto;max-height:100%;aspect-ratio:3/4}
+ #play-surface{width:100%;height:100%;max-width:none;aspect-ratio:auto;flex:1 1 auto}
+ #play-surface>#views{height:100%;gap:var(--ui-ab-gap)}
+ #play-surface .view-panel:not(.off){display:block;min-width:0;min-height:0}
+ #play-surface .view-panel>canvas{width:100%;height:100%;max-width:100%;max-height:100%;aspect-ratio:auto}
+}
+
+/* Product-only renderer: fit real WebGL canvases inside the shared game frame. */
+#play-surface{height:100%;max-width:100%;flex:1 1 auto}
+#play-surface>#views{height:100%;min-height:0}
+#play-surface .view-panel:not(.off){min-width:0;min-height:0;display:block}
+#play-surface .view-panel>canvas{display:block;width:100%;height:100%;max-width:100%;max-height:100%;aspect-ratio:auto}
+
+@media (orientation:landscape) and (min-width:900px) and (min-height:600px){
+ .runtime-status{margin-top:12px;padding:12px;background:#eff2ec;border:1px solid #c6d0c3;border-radius:9px;color:#455a49}
+ .runtime-status-heading{display:block;font-size:13px;margin:0 0 8px}
+ .runtime-status .stats{margin-top:8px}
+}
+
+@media (orientation:portrait) and (max-width:600px){
+ .mock-root .landscape-main .panel-slot-main:has(> .landscape-game){height:110svh}
+ .mock-root .landscape-main .panel-slot-main:has(> .landscape-game)>.landscape-game{height:100%}
+}
+
+/* iPhone landscape: expand only the top development-info slot near viewport height. */
+@media (orientation:landscape) and (max-height:550px) and (max-width:1000px){
+ .mock-root .panel-slot-top:has(> .build-info){height:120svh;min-height:0}
+ .mock-root .panel-slot-top>.build-info{height:100%;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+}
+
+/* Gaming black-green theme for dev and mock pages.
+   Appended after all component and @media CSS so it overrides base colors;
+   each panel keeps a darkened version of its original color. */
+:root{
+ --g-bg:#050806;--g-surface:#0b130e;--g-surface-2:#101b14;--g-surface-3:#152419;
+ --g-border:#1d3325;--g-border-2:#2b5238;
+ --g-text:#d3ead7;--g-text-dim:#86a98f;--g-text-mute:#5d7a65;
+ --g-accent:#3ee07f;--g-accent-soft:rgba(62,224,127,.14);--g-glow:0 0 14px rgba(62,224,127,.22);
+ --g-warn:#ffb547;--g-warn-soft:rgba(255,181,71,.10);--g-danger:#ff6b5e;--g-danger-soft:rgba(255,107,94,.10);
+ --ui-ab-seam-bg:var(--g-border);
+ --ui-test-border:var(--g-border);--ui-test-bg:var(--g-surface);--ui-test-text:var(--g-text);--ui-test-divider:var(--g-border);
+ --ui-test-button-bg:var(--g-surface-2);--ui-test-button-border:var(--g-border-2);
+ --ui-test-selected-bg:var(--g-accent-soft);--ui-test-selected-border:var(--g-accent);--ui-test-selected-text:var(--g-accent);
+ color-scheme:dark;
+}
+body,.mock-root .mock-frame{background:var(--g-bg);color:var(--g-text)}
+.mock-root .mock-frame{background:radial-gradient(ellipse at 50% -10%,#0f2416 0,var(--g-bg) 60%)}
+.mock-root .site-heading{color:var(--g-accent);letter-spacing:.04em;text-shadow:var(--g-glow)}
+button{background:var(--g-surface-2);border-color:var(--g-border-2);color:var(--g-text)}
+button:hover{border-color:var(--g-accent)}
+
+/* Panel chrome */
+.build-info,.landscape-game,.test-panel,.runtime-status,.storage-panel,
+.mock-root .panel-slot[data-slot-size-fixed]>.landscape-game{
+ background:var(--g-surface);border:1px solid var(--g-border);color:var(--g-text);
+ box-shadow:inset 0 1px 0 rgba(62,224,127,.06),0 0 0 1px rgba(0,0,0,.4)}
+/* Build info keeps the original soft sage-green character, shifted dark. */
+.build-info{background:linear-gradient(180deg,#1d3324,#172a1d);border-color:#4f7a57;color:#b4d1b4;}
+.build-info strong{color:#e3f2df}
+.build-info code{color:#31563b;background:#cfe3c9;padding:1px 5px;border-radius:4px}
+.test-panel-heading,.runtime-status-heading{color:var(--g-accent)}
+.test-panel-header{background:var(--g-surface)}
+.landscape-game .play-surface{background:#000}
+/* Game panel frame: as visible as the other panels' borders. */
+.landscape-game,.mock-root .panel-slot[data-slot-size-fixed]>.landscape-game{border-color:#4a7656}
+
+/* Help (ⓘ) overlays */
+.build-info,.landscape-game,.test-panel,.runtime-status{
+ --help-button-color:var(--g-text-dim);--help-overlay-bg:rgba(2,6,3,.72);
+ --help-label-bg:var(--g-surface-3);--help-label-color:var(--g-accent);
+ --help-focus-outline:2px solid var(--g-accent)}
+.panel-help-label{border:1px solid var(--g-border-2);box-shadow:var(--g-glow)}
+
+/* Test panel controls */
+.test-panel button.test-reset{background:var(--g-danger-soft);border-color:#6a2c27;color:var(--g-danger)}
+.test-panel .test-panel-body button:hover{border-color:var(--g-accent)}
+.test-panel .buttons button.selected,.test-panel .mode-buttons button.selected{background:var(--g-accent-soft);border-color:var(--g-accent);color:var(--g-accent);box-shadow:var(--g-glow)}
+.test-section-title{color:var(--g-text)}
+.test-panel #mode-status{color:var(--g-text-mute)}
+.test-separator{background:var(--g-border)}
+.screen-card{background:var(--g-surface-2);border-color:var(--g-border)}
+.screen-title{background:var(--g-surface-3);color:var(--g-accent)}
+.setting-group{background:var(--g-surface);border-color:var(--g-border)}
+.setting-group legend{color:var(--g-text-dim)}
+.setting-group input{accent-color:var(--g-accent)}
+.setting-group.is-different{background:var(--g-warn-soft);border-color:#7a5520}
+.setting-group.is-different legend{color:var(--g-warn)}
+.test-panel .debug-controls input[type=range]::-webkit-slider-runnable-track{background:var(--g-surface-3);border-color:var(--g-border-2)}
+.test-panel .debug-controls input[type=range]::-webkit-slider-thumb{background:var(--g-accent);border-color:var(--g-bg);box-shadow:var(--g-glow)}
+.test-panel .debug-controls input[type=range]::-moz-range-track{background:var(--g-surface-3);border-color:var(--g-border-2)}
+.test-panel .debug-controls input[type=range]::-moz-range-thumb{background:var(--g-accent);border-color:var(--g-bg)}
+.test-panel button.slider-step{background:var(--g-surface-3);border-color:var(--g-border-2);color:var(--g-accent)}
+.test-panel button.slider-step:active{background:var(--g-accent-soft)}
+.debug-controls output{color:var(--g-accent)}
+
+/* Runtime status (overrides inline light styles) */
+.runtime-status{color:var(--g-text-dim)}
+.runtime-status #collision-status{color:var(--g-text)}
+.runtime-status #label-status{color:var(--g-text-mute)!important}
+.runtime-status p[style]{background:var(--g-surface-2)!important;color:var(--g-text-dim)!important;border:1px solid var(--g-border)}
+.runtime-status p[style*="font-size:10px"]{background:none!important;border:0;color:var(--g-text-mute)!important}
+.runtime-status .stats span{color:var(--g-accent);font-variant-numeric:tabular-nums}
+
+/* Layout editor */
+button.panel-add-button{color:var(--g-accent)}
+.panel-add-menu{background:var(--g-surface-3);border-color:var(--g-border-2);color:var(--g-text);box-shadow:0 8px 24px #000a}
+.panel-add-menu-title{color:var(--g-text-mute)}
+.panel-add-menu button{background:var(--g-surface-2);color:var(--g-text)}
+.panel-slot.panel-drop-target{outline-color:var(--g-accent);box-shadow:0 0 0 5px rgba(62,224,127,.18)}
+
+/* Test panel keeps the original warm beige/brown character, shifted dark. */
+.test-panel{
+ --ui-test-border:#6b5a45;--ui-test-bg:#251f18;--ui-test-text:#e3d5c1;--ui-test-divider:#4a3d2f;
+ --ui-test-button-bg:#30281f;--ui-test-button-border:#6f5c46;
+ --help-button-color:#d8c7ae;
+ background:#251f18;border-color:#6b5a45;color:#e3d5c1}
+.test-panel-header{background:#251f18}
+.test-panel-heading,.test-section-title{color:#f3e7d6}
+.test-panel #mode-status{color:#b3a28c}
+.test-separator{background:#4a3d2f}
+.test-panel button.test-reset{background:#3a221b;border-color:#8a5a46;color:#f0a58f}
+.test-panel .test-panel-body button:hover{border-color:#c9a57e}
+.screen-card{background:#2c241c;border-color:#5a4a38}
+.screen-title{background:#3c3126;color:#f0e2cc}
+.setting-group{background:#231d16;border-color:#5a4a38}
+.setting-group legend{color:#d8c7ae}
+.test-panel .debug-controls input[type=range]::-webkit-slider-runnable-track{background:#4a3d2f;border-color:#6f5c46}
+.test-panel .debug-controls input[type=range]::-webkit-slider-thumb{background:#c9a57e;border-color:#251f18;box-shadow:0 2px 7px #0008}
+.test-panel .debug-controls input[type=range]::-moz-range-track{background:#4a3d2f;border-color:#6f5c46}
+.test-panel .debug-controls input[type=range]::-moz-range-thumb{background:#c9a57e;border-color:#251f18}
+.test-panel button.slider-step{background:#3c3126;border-color:#6f5c46;color:#f0e2cc}
+.test-panel button.slider-step:active{background:#4a3d2f}
+.test-panel .debug-controls output{color:#f0e2cc}
+
+/* Runtime status keeps the original cool grey-green character, shifted dark. */
+.runtime-status{background:#18201b;border-color:#56695b;color:#b9c8bc;
+ --help-button-color:#b9c8bc}
+.runtime-status-heading,.runtime-status #collision-status{color:#e4eee5}
+.runtime-status #label-status{color:#8fb4b9!important}
+.runtime-status p[style]{background:#20302a!important;border-color:#3e5446;color:#b9d4bd!important}
+.runtime-status p[style*="font-size:10px"]{background:none!important;border:0;color:#a8987f!important}
+.runtime-status .stats span{color:#cfe0d0}
+
+/* Launch diagnostic banner (dev only): its inline light-yellow background
+   needs dark-theme text to stay readable. */
+#launch-diagnostic{background:#2a2410!important;border:1px solid #7a5520;color:#ffd77a}
+
+/* Map JSON log box (dev only) is created with inline light border styles. */
+.runtime-status div:has(> #map-debug-log){border-color:#3e5446!important;background:#141b16}
+
+/* ================= Modern layout proposal (CSS only) =================
+   Same markup and scripts; flatter surfaces, segmented controls,
+   metric tiles and a clearer type hierarchy. */
+:root{--m-r:14px;--m-r-sm:10px;--m-hair:rgba(255,255,255,.06);--m-well:rgba(0,0,0,.28)}
+
+/* Page heading */
+.mock-root .site-heading{font-size:14px;padding:2px 2px 4px;text-shadow:none}
+.mock-root .site-heading strong{font-weight:800;letter-spacing:.02em}
+
+/* Panel surfaces: rounder, lighter borders, soft depth */
+.build-info,.landscape-game,.test-panel,.runtime-status,.storage-panel,
+.mock-root .panel-slot[data-slot-size-fixed]>.landscape-game{border-radius:var(--m-r);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 10px 30px rgba(0,0,0,.35)}
+.landscape-game .play-surface,.mock-root .landscape-game .play-surface.ab-compare{border-radius:calc(var(--m-r) - 1px)}
+
+/* ---- Build info: key/value chips ---- */
+.build-info{padding:12px 14px}
+.build-info .build-line{display:inline-flex;align-items:center;gap:0;margin:0 6px 6px 0;padding:4px 10px;border-radius:999px;background:var(--m-well);border:1px solid var(--m-hair);font-size:11px;line-height:1.5;max-width:100%}
+@container (min-width:1000px){.mock-root .panel-slot-top>.build-info{gap:6px}.mock-root .panel-slot-top>.build-info .build-line{margin:0}}
+
+/* ---- Test panel ---- */
+.test-panel-header{display:flex;align-items:center;gap:10px;padding:10px 44px 10px 14px;border-bottom:1px solid var(--m-hair)}
+/* Sticky header: a lighter brown band, like build info, so it reads as fixed */
+.test-panel-header{background:linear-gradient(180deg,#3a2e21,#2f261c);border-bottom:1px solid #7a6650;box-shadow:0 4px 10px rgba(0,0,0,.3);border-radius:calc(var(--m-r) - 1px) calc(var(--m-r) - 1px) 0 0}
+.test-panel-heading{flex:none;min-height:0!important;padding-right:0!important;white-space:nowrap}
+.test-panel button.test-reset{flex:1;min-width:0;width:auto!important;min-height:44px!important;padding:6px 10px!important;border-radius:10px!important;white-space:nowrap}
+.test-panel-body{padding:14px}
+.test-section-title{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:.06em;color:#b3a28c}
+.test-separator{height:0;background:none;margin:18px 0 0}
+
+/* Segmented controls: world + display mode */
+.test-panel .buttons[role="group"],.test-panel .mode-buttons{display:grid;gap:3px;padding:3px;border-radius:12px;background:var(--m-well);border:1px solid var(--m-hair)}
+.test-panel .buttons[role="group"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.test-panel .buttons[role="group"] button,.test-panel .mode-buttons button{min-height:40px!important;border:0!important;border-radius:9px!important;background:transparent!important;color:#cdbfa9!important;box-shadow:none!important;transition:background .15s,color .15s}
+.test-panel .buttons[role="group"] button:hover,.test-panel .mode-buttons button:hover{color:#f3e7d6!important}
+.test-panel .buttons[role="group"] button.selected,.test-panel .mode-buttons button.selected{background:#1d3324!important;color:var(--g-accent)!important;box-shadow:inset 0 0 0 1px rgba(62,224,127,.35),0 2px 8px rgba(0,0,0,.4)!important}
+.test-panel #mode-status{margin-top:6px;font-size:10.5px}
+/* Joined segments: straight inner edges, rounded outer corners only */
+.test-panel .buttons[role="group"],.test-panel .mode-buttons{gap:0!important;padding:0!important;border-radius:10px!important}
+.test-panel .buttons[role="group"] button,.test-panel .mode-buttons button{border-radius:0!important}
+.test-panel .buttons[role="group"] button:first-child,.test-panel .mode-buttons button:first-child{border-radius:9px 0 0 9px!important}
+.test-panel .buttons[role="group"] button:last-child,.test-panel .mode-buttons button:last-child{border-radius:0 9px 9px 0!important}
+.test-panel .buttons[role="group"] button+button,.test-panel .mode-buttons button+button{border-left:1px solid var(--m-hair)!important}
+.test-panel .buttons[role="group"] button.selected,.test-panel .mode-buttons button.selected{box-shadow:inset 0 0 0 1px rgba(62,224,127,.35)!important}
+
+/* A/B settings: flat columns with segmented choices */
+.screen-settings{height:auto;gap:10px;margin-top:12px}
+.screen-card{padding:0;border:0;background:none}
+.screen-title{display:inline-block;margin:0 0 8px;padding:3px 10px;border-radius:999px;background:#3c3126;font-size:11px;letter-spacing:.04em}
+.setting-group{margin:0 0 10px;padding:0;border:0;background:none}
+.setting-group legend{margin:0 0 5px;font-size:10.5px;color:#b3a28c}
+.setting-group label{position:relative;display:inline-flex;justify-content:center;width:calc(50% - 2px);min-height:36px;margin:0;padding:0 6px;border-radius:9px;background:var(--m-well);border:1px solid var(--m-hair);color:#cdbfa9;font-weight:600;transition:background .15s,color .15s}
+.setting-group label{width:50%;border-radius:0}
+.setting-group label:first-of-type{border-radius:9px 0 0 9px}
+.setting-group label:last-of-type{border-radius:0 9px 9px 0}
+.setting-group label+label{margin-left:-1px}
+.setting-group label:has(input:checked){z-index:1}
+.setting-group input{position:absolute;opacity:0;pointer-events:none}
+.setting-group label:has(input:checked){background:#30281f;border-color:#8f7355;color:#f3e7d6}
+.setting-group label:has(input:focus-visible){outline:2px solid var(--g-accent);outline-offset:1px}
+/* Differences: amber legend + amber selection */
+.setting-group.is-different{background:none;border:0}
+.setting-group.is-different legend{color:var(--g-warn)}
+.setting-group.is-different label:has(input:checked){background:rgba(255,181,71,.13);border-color:#b07a2c;color:#ffd38a}
+
+/* Toggle buttons and location chips */
+.test-panel .buttons:not([role]) button,.test-panel .test-locations button{border-color:var(--m-hair)!important;background:var(--m-well)!important;border-radius:10px!important;font-weight:600!important}
+.test-panel .buttons:not([role]) button.selected{background:#1d3324!important;border-color:rgba(62,224,127,.45)!important;color:var(--g-accent)!important}
+.test-panel .test-locations{gap:6px}
+.test-panel .test-locations button{min-height:40px!important;font-size:11px!important}
+
+/* Sliders: slim track, round thumb, value pill */
+.test-panel .debug-controls{gap:4px;margin-top:14px}
+.test-panel .debug-controls label{font-size:11px;font-weight:600;color:#cdbfa9}
+.test-panel .debug-controls output{padding:1px 8px;border-radius:999px;background:var(--m-well);font-size:11px;color:#f3e7d6}
+.test-panel .debug-controls input[type=range]::-webkit-slider-runnable-track{height:6px;border:0;background:#4a3d2f}
+.test-panel .debug-controls input[type=range]::-webkit-slider-thumb{width:24px;height:24px;margin-top:-9px;border:3px solid #251f18;background:#f0e2cc;box-shadow:0 0 0 1px #8f7355,0 2px 6px #000a}
+.test-panel .debug-controls input[type=range]::-moz-range-track{height:6px;border:0;background:#4a3d2f}
+.test-panel .debug-controls input[type=range]::-moz-range-thumb{width:20px;height:20px;border:3px solid #251f18;background:#f0e2cc}
+.test-panel button.slider-step{border-radius:50%!important;background:transparent!important;border-color:var(--m-hair)!important;font-size:20px!important}
+
+/* ---- Runtime status: metric tiles ---- */
+.runtime-status{padding:12px 14px}
+.runtime-status #collision-status{font-size:12px}
+.runtime-status #sync-status,.runtime-status #map-source-status,.runtime-status #label-status{font-size:11px}
+.mock-root .panel-slot .runtime-status>.stats,.runtime-status .stats{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:6px 0}
+.runtime-status .stats span{padding:10px 12px;border-radius:var(--m-r-sm);background:var(--m-well);border:1px solid var(--m-hair);font-size:12px;color:#e4eee5;min-width:0;overflow-wrap:anywhere}
+.runtime-status #status{font-size:11px;color:#86a98f}@keyframes builder-spinner-spin{to{transform:rotate(360deg)}}
+</style></head><body><div class="mock-root"><div class="mock-frame"><div class="shell"><div class="landscape-hero"><div class="site-heading" style="display:flex;justify-content:space-between"><strong>🌳 Komorebi Play</strong></div><div class="panel-slot panel-slot-top" data-panel-slot="top"><div id="build-info" data-panel-id="build" class="build-info" role="region" aria-label="開発情報パネル" aria-live="polite"><strong>🧪 開発情報｜Komorebi 3D</strong><span class="build-line">Engine固定：<code id="dev-engine">e9e2391</code></span><span id="github-commit" class="build-line">GitHub main最新：確認中…</span><span id="github-commit-time" class="build-line">最終コミット：確認中…</span><span class="build-line">🌳 森：<span id="dev-forest-new" hidden>🆕</span><span id="dev-forest">確認中…</span></span><span class="build-line">🏙️ 松戸：<span id="dev-matsudo-new" hidden>🆕</span><span id="dev-matsudo">確認中…</span></span><span class="build-line">⚙️ 共通：<span id="dev-common-new" hidden>🆕</span><span id="dev-common">確認中…</span></span><button id="build-help-button" class="panel-help-button build-help-button" type="button" aria-label="このエリアの名前：開発情報パネル" aria-describedby="build-help-overlay"><span>ⓘ</span></button><div id="build-help-overlay" class="panel-help-overlay build-help-overlay" role="tooltip" hidden><div class="panel-help-label build-help-label">🧪 開発情報パネル</div></div></div></div><div class="landscape-main"><div class="panel-slot panel-slot-main" data-panel-slot="left"><div class="landscape-game" data-panel-id="game"><div class="play-surface" id="play-surface"><div class="views single" id="views"><div class="view-panel off" id="panel-a"><canvas id="a"></canvas><div class="debug-map" id="debug-map-a" hidden aria-hidden="true"><div class="debug-map-title">🗺️ 100m × 100m / 全NPC位置</div><canvas id="debug-map-canvas-a" width="256" height="256" role="img" aria-label="画面A：主人公が赤い点、全ハムスターが黄色い点のデバッグマップ"></canvas><div class="debug-map-legend"><span>🔴 主人公</span><span>🟡 ハム全員（3D非表示も）</span></div></div></div><div class="view-panel" id="panel-b"><canvas id="b"></canvas><div class="debug-map" id="debug-map-b" hidden aria-hidden="true"><div class="debug-map-title">🗺️ 100m × 100m / 全NPC位置</div><canvas id="debug-map-canvas-b" width="256" height="256" role="img" aria-label="画面B：主人公が赤い点、全ハムスターが黄色い点のデバッグマップ"></canvas><div class="debug-map-legend"><span>🔴 主人公</span><span>🟡 ハム全員（3D非表示も）</span></div></div></div></div><div class="touch-layer"><div class="touch-zone" id="pad" aria-label="左半分：キャラクター移動"></div><div class="touch-zone" id="camera-pad" aria-label="右半分：カメラ操作"></div></div></div><button type="button" id="game-help-button" class="panel-help-button game-help-button" aria-label="このエリアの名前：ゲーム画面" aria-describedby="game-help-overlay"><span>ⓘ</span></button><div id="game-help-overlay" class="panel-help-overlay game-help-overlay" role="tooltip" hidden><div class="panel-help-label game-help-label">🎮 ゲーム画面</div></div></div></div><div class="panel-slot panel-slot-main" data-panel-slot="right"><section id="test-ops-panel" data-panel-id="test" class="test-panel" role="region" aria-label="テスト操作パネル">
+<div class="test-panel-header">
+<strong class="test-panel-heading">🧪 テスト操作</strong>
+<button type="button" class="panel-help-button test-help-button" id="test-help-button" aria-label="このエリアの名前：テスト操作パネル" aria-describedby="test-help-overlay"><span>ⓘ</span></button>
+<button id="reset" type="button" class="test-reset">↻ 条件リセット</button>
+</div>
+<div class="test-panel-body">
+<div class="test-section-title">🌍 ワールドワープ</div>
+<div class="buttons" role="group" aria-label="ワールド切替"><button type="button" data-world="forest" aria-pressed="true">🌳 森</button><button type="button" data-world="matsudo" aria-pressed="false">🏙️ 松戸</button><button type="button" data-world="free" aria-pressed="false">🗺️ フリー</button></div>
+<div class="test-separator"></div>
+<!-- @screen-settings:start -->
+<div class="test-section-title">🎮 表示モード</div>
+<div class="mode-buttons" role="group" aria-label="表示モード"><button type="button" id="mode-a" data-mode="A" aria-pressed="false">A</button><button type="button" id="mode-b" data-mode="B" aria-pressed="false">B</button><button type="button" id="mode-compare" data-mode="compare" aria-pressed="true">A/B比較</button></div>
+<div id="mode-status" aria-live="polite">表示：画面A＋画面B</div>
+<div class="screen-settings" data-visible="compare">
+<div class="screen-card" data-screen="A">
+<div class="screen-title">画面A</div>
+<fieldset class="setting-group" data-setting="map"><legend>🗺️ 地図データ</legend><label><input type="radio" name="screen-map-A" value="old" checked>旧2km</label><label><input type="radio" name="screen-map-A" value="new">新2km</label></fieldset>
+<fieldset class="setting-group" data-setting="engine"><legend>🎨 Engine</legend><label><input type="radio" name="screen-engine-A" value="A" checked>WebGL</label><label><input type="radio" name="screen-engine-A" value="B">Three.js</label></fieldset>
+</div>
+<div class="screen-card" data-screen="B">
+<div class="screen-title">画面B</div>
+<fieldset class="setting-group" data-setting="map"><legend>🗺️ 地図データ</legend><label><input type="radio" name="screen-map-B" value="old">旧2km</label><label><input type="radio" name="screen-map-B" value="new" checked>新2km</label></fieldset>
+<fieldset class="setting-group" data-setting="engine"><legend>🎨 Engine</legend><label><input type="radio" name="screen-engine-B" value="A" checked>WebGL</label><label><input type="radio" name="screen-engine-B" value="B">Three.js</label></fieldset>
+</div>
+</div>
+<!-- @screen-settings:end -->
+<div class="test-separator"></div>
+<div class="test-section-title npc-anchor">🐹 NPC負荷・表示テスト</div>
+<div class="buttons"><button type="button" id="npc-stress-toggle" aria-pressed="false">🐹 ハムスター ×1000</button><button type="button" id="map-toggle" aria-pressed="false">🗺️ マップ表示</button></div>
+<div class="debug-controls">
+<label for="npc-render-limit">同時描画上限 <output id="npc-render-limit-value" for="npc-render-limit">65匹</output></label>
+<div class="slider-row"><button class="slider-step" type="button" data-step-target="npc-render-limit" data-step-amount="-25" aria-label="同時描画上限を25匹減らす">−</button><input id="npc-render-limit" type="range" min="1" max="1000" step="1" value="65" aria-label="ハムスターの3D同時描画上限"><button class="slider-step" type="button" data-step-target="npc-render-limit" data-step-amount="25" aria-label="同時描画上限を25匹増やす">＋</button></div>
+<label for="npc-render-distance">表示距離（主人公から） <output id="npc-render-distance-value" for="npc-render-distance">70m</output></label>
+<div class="slider-row"><button class="slider-step" type="button" data-step-target="npc-render-distance" data-step-amount="-5" aria-label="表示距離を5m短くする">−</button><input id="npc-render-distance" type="range" min="5" max="150" step="5" value="70" aria-label="ハムスターの3D表示距離"><button class="slider-step" type="button" data-step-target="npc-render-distance" data-step-amount="5" aria-label="表示距離を5m長くする">＋</button></div>
+</div>
+<div class="test-separator"></div><div class="test-section-title">📍 テスト位置へ移動</div>
+<div class="test-locations"><button type="button" data-spot="front">🏡 家の前</button><button type="button" data-spot="tree">🌳 木の近く</button><button type="button" data-spot="side">↔ 壁沿い</button><button type="button" data-spot="cafe">☕ カフェ前</button><button type="button" data-spot="west">西端</button><button type="button" data-spot="east">東端</button><button type="button" data-spot="north">奥端</button><button type="button" data-spot="south">手前端</button></div>
+</div>
+<div id="test-help-overlay" class="panel-help-overlay test-help-overlay" role="tooltip" hidden><div class="panel-help-label test-help-label">🧪 テスト操作パネル</div></div></section></div></div></div><div class="panel-slot panel-slot-bottom" data-panel-slot="bottom"><section data-panel-id="runtime" class="runtime-status" aria-label="実行ステータス"><h2 class="runtime-status-heading">📊 実行ステータス</h2><button type="button" id="runtime-help-button" class="panel-help-button runtime-help-button" aria-label="このエリアの名前：実行ステータス" aria-describedby="runtime-help-overlay"><span>ⓘ</span></button><div id="ea" aria-live="polite"></div><div id="eb" aria-live="polite"></div><div id="collision-status" style="margin-top:6px;font-weight:700">衝突判定：待機中</div><div id="launch-diagnostic" style="grid-column:1/-1;padding:10px;margin:8px 0;background:#fff3c8;border-radius:8px;font-size:13px">診断：JavaScript未実行。iPhoneのファイルプレビューでは動かない場合があります。SafariでHTTPS配信されたページを開いてください。</div><div id="sync-status">A/B：共通game座標</div><div id="physical-light-diagnostic" style="padding:8px;margin:6px 0;border:1px solid #3e5446;border-radius:8px;font-size:12px;line-height:1.6"><strong>☀️ 物理照明 稼働診断</strong><div>診断版 visible-spectrum-v1 / World f319fdb / Engine 341f350</div><div>HDR検証はURLの hdr=1 で有効。<a href="?hdr=1&v=visible-spectrum-v1">HDR検証</a> / <a href="?v=visible-spectrum-v1">従来物理照明</a></div><pre id="hdr-status-A" style="white-space:pre-wrap;overflow-wrap:anywhere">HDR A：未起動</pre><pre id="hdr-status-B" style="white-space:pre-wrap;overflow-wrap:anywhere">HDR B：未起動</pre><pre id="physical-status-A" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0">画面 A：未起動</pre><pre id="physical-status-B" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0">画面 B：未起動</pre></div><div id="map-source-status" aria-live="polite">🗺️ 地図：未読込</div><div id="logo-cache-diagnostic" style="grid-column:1/-1;padding:10px;border:1px solid #3e5446;border-radius:8px;background:#20302a;color:#b9d4bd;font-size:12px;line-height:1.6"><strong>🌐 ロゴ画像キャッシュ診断</strong><div>ブラウザを閉じてもロゴ画像が再利用されるか調べます。</div><div style="margin-top:8px"><strong>STEP 1｜最初の計測</strong><div>松戸のロゴが表示されたら押してください。</div><button type="button" id="logo-cache-first">① 最初の計測をする</button></div><div style="margin-top:10px"><strong>STEP 2｜ブラウザを開き直して計測</strong><div>ブラウザを閉じ、Komorebiを開き直してロゴが表示されたら押してください。</div><button type="button" id="logo-cache-second" disabled>② 再起動後の計測をする</button></div><div style="margin-top:10px"><strong>診断結果</strong><pre id="logo-cache-result" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 8px">まだ計測していません</pre><button type="button" id="logo-cache-copy" disabled>📋 比較結果をコピー</button></div></div><div id="async-logo-log-panel" style="grid-column:1/-1;padding:8px;border:1px solid #3e5446;border-radius:8px;background:#20302a;color:#b9d4bd;font-size:11px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>⏱ 非同期ロゴ処理ログ</strong><button type="button" id="async-logo-log-copy">📋 全ログをコピー</button></div><pre id="async-logo-log" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:170px;overflow:auto;margin:6px 0 0">ロゴ処理待機中</pre></div><div id="label-status" style="font-size:11px;color:#436d73;margin-top:4px">🏙️ 屋上名：松戸ワープ後に診断表示</div><div class="stats"><span id="pos">X 0.0 / Z 4.5</span><span id="edge">境界内</span><span id="npc-status">🐹 お散歩AI準備中</span></div><p id="status">描画準備中…</p><p id="input-status" style="padding:8px;border-radius:8px;background:#e2eddf;color:#3d6445">🎮 Engine Input読み込み中…</p><p id="camera-status" style="padding:8px;border-radius:8px;background:#e2eddf;color:#3d6445">📷 Engine Camera読み込み中…</p><p id="renderer-status" style="padding:8px;border-radius:8px;background:#e2eddf;color:#3d6445">🎨 Engine Renderer読み込み中…</p><p id="core-status" style="padding:8px;border-radius:8px;background:#e2eddf;color:#3d6445">🧩 Engine Core・Collision読み込み中…</p><p style="font-size:10px;color:#8a765b">描画方式はAのみ・Bのみ・比較から変更できます。Bの初回起動にはThree.jsの読み込みが必要です。</p><div id="runtime-help-overlay" class="panel-help-overlay runtime-help-overlay" role="tooltip" hidden><div class="panel-help-label runtime-help-label">📊 実行ステータス</div></div></section></div><div id="panel-reserve" hidden><section id="storage-panel" data-panel-id="storage" class="storage-panel" role="region" aria-label="localStorage管理パネル">
+<div class="storage-panel-header">
+<h2>🗄️ localStorage管理</h2>
+<button id="storage-help-button" type="button" class="panel-help-button storage-help-button" aria-label="このエリアの名前：localStorage管理パネル" aria-describedby="storage-help-overlay"><span>ⓘ</span></button>
+</div>
+<p class="storage-panel-intro">このブラウザで開いているサイトと同じ保存元のlocalStorageを全件表示。キーの確認と個別削除ができます。</p>
+<div class="storage-panel-controls">
+<label for="storage-filter">キーを検索</label>
+<div class="storage-filter-field"><input id="storage-filter" type="search" placeholder="例：osm-tag-changes" autocomplete="off"/><button id="storage-filter-clear" class="storage-filter-clear" type="button" aria-label="検索ワードを消去" title="検索ワードを消去" hidden>×</button></div>
+<button id="storage-refresh" type="button">↻ 一覧更新</button>
+</div>
+<p id="storage-count" class="storage-count" role="status" aria-live="polite">localStorageを確認中…</p>
+<div id="storage-entries" class="storage-entries" aria-label="保存されているキー一覧"></div>
+<p id="storage-feedback" class="storage-feedback" role="status" aria-live="polite"></p>
+<p class="storage-panel-footer">削除は各キーごとに2段階で確認します。設定やOSMタグ変更のキーを削除すると表示に影響する場合があります。変更が反映されないときはページを再読み込みしてください。</p>
+<div id="storage-help-overlay" class="panel-help-overlay storage-help-overlay" role="tooltip" hidden><div class="panel-help-label storage-help-label">🗄️ localStorage管理</div></div>
+</section></div></div></div></div><script>
+// Initial panel placement comes from shared page-shell/panel fragments.
+ // The shared dev-panel-layout.js owns all panel reparenting after module startup.
+
+(async function () {
+  const hash = document.getElementById('github-commit');
+  const time = document.getElementById('github-commit-time');
+  if (!hash || !time) return;
+  const categories = ['forest', 'matsudo', 'common'];
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6000);
+  // Saved descriptions and live commit metadata are independent fetches.
+  // A GitHub API failure must not erase the saved descriptions.
+  const infoRequest = fetch('./development-info.json', {cache:'no-store'})
+    .then(response => { if (!response.ok) throw new Error('development-info HTTP '+response.status); return response.json(); });
+  const commitRequest = fetch('https://api.github.com/repos/shuma-fujita/komorebi-play/commits/main', {
+    headers:{Accept:'application/vnd.github+json'},cache:'no-store',signal:controller.signal
+  }).then(response => { if (!response.ok) throw new Error('GitHub HTTP '+response.status); return response.json(); });
+  const [infoResult, commitResult] = await Promise.allSettled([infoRequest, commitRequest]);
+  clearTimeout(timeout);
+  const info = infoResult.status === 'fulfilled' ? infoResult.value : null;
+  for (const category of categories) {
+    const target = document.getElementById('dev-'+category);
+    if (target) target.textContent = info ? info[category] : '取得失敗';
+  }
+  const engine = document.getElementById('dev-engine');
+  if (engine && info && typeof info.engine === 'string' && /^[a-f0-9]{7,40}$/i.test(info.engine))
+    engine.textContent = info.engine;
+  if (commitResult.status !== 'fulfilled') {
+    hash.textContent = 'GitHub main最新：取得できません';
+    time.textContent = '最終コミット：取得できません';
+    return;
+  }
+  try {
+    const commit = commitResult.value;
+    const sha = typeof commit.sha === 'string' ? commit.sha.slice(0,7) : null;
+    const iso = commit.commit && (commit.commit.committer?.date || commit.commit.author?.date);
+    if (!sha || !iso || Number.isNaN(new Date(iso).getTime())) throw new Error('コミット情報なし');
+    const jst = new Intl.DateTimeFormat('ja-JP', {
+      timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',
+      day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false
+    }).format(new Date(iso));
+    hash.textContent = 'GitHub main最新：' + sha;
+    time.textContent = '最終コミット：' + jst + ' JST';
+    // Only the newest commit determines which headings receive 🆕.
+    // Check the subject and body, allowing multiple category lines in one commit.
+    const message = String(commit.commit?.message || '');
+    const changed = new Set();
+    for (const line of message.split(/\r?\n/)) {
+      const match = /^\s*(forest|matsudo|common):\s*\S/i.exec(line);
+      if (match) changed.add(match[1].toLowerCase());
+    }
+    for (const category of categories) {
+      const badge = document.getElementById('dev-'+category+'-new');
+      if (badge) badge.hidden = !(info && changed.has(category) && info[category]);
+    }
+  } catch (_) {
+    hash.textContent = 'GitHub main最新：取得できません';
+    time.textContent = '最終コミット：取得できません';
+  }
+})();
+
+// Live panel help/gestures are initialized after the Game API mounts.
+</script><script>
+// Runs before ES modules. Compare HTTP and safe module imports only if startup stalls.
+(function(){
+ const diagnostic=()=>document.getElementById('launch-diagnostic');
+ const version='module-import-probe-v3-20261125';
+ let lastError='',probeStarted=false,report='';
+ window.__komorebiModuleStarted=false;
+ const describe=error=>String(error?.name||'Error')+': '+String(error?.message||error);
+ const show=(message,copy=false)=>{
+  if(window.__komorebiModuleStarted)return;
+  const el=diagnostic();if(!el)return;
+  report='診断：'+message;
+  el.textContent=report;
+  el.style.whiteSpace='pre-wrap';el.style.overflowWrap='anywhere';
+  if(!copy)return;
+  const button=document.createElement('button');
+  button.type='button';button.textContent='診断結果をコピー';
+  button.style.display='block';button.style.marginTop='8px';
+  button.addEventListener('click',async()=>{
+   const value=report;
+   try{
+    if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');
+    await navigator.clipboard.writeText(value);
+    button.textContent='コピーしました';
+   }catch(_){
+    const field=document.createElement('textarea');
+    field.value=value;field.readOnly=true;field.style.width='100%';
+    field.rows=6;el.appendChild(field);field.focus();field.select();
+    field.setSelectionRange(0,value.length);
+    try{if(document.execCommand('copy')){field.remove();button.textContent='コピーしました';return;}}catch(_){}
+    button.textContent='選択された診断結果を手動でコピーしてください';
+   }
+  });
+  el.appendChild(button);
+ };
+ const withTimeout=(promise,ms)=>new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error('診断タイムアウト（'+ms/1000+'秒）')),ms);
+  Promise.resolve(promise).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});
+ });
+ const check=async()=>{
+  if(window.__komorebiModuleStarted||probeStarted)return;
+  probeStarted=true;
+  const source=document.querySelector('script[type="module"]')?.textContent||'';
+  const entries=[];
+  const regex=/^\s*import\s+\{([^}]+)\}\s+from\s+["']([^"']+)["']/gm;
+  let match;
+  while((match=regex.exec(source))){
+   const names=match[1].split(',').map(name=>name.trim().split(/\s+as\s+/)[0]).filter(Boolean);
+   entries.push({url:new URL(match[2],location.href).href,names});
+  }
+  const safePaths=['dev-panel-components.js','dev-panel-layout.js','maps/map-filename-indicator.js','maps/matsudo-camera-depth.js'];
+  const safe=entries.filter(entry=>safePaths.some(path=>new URL(entry.url).pathname===new URL(path,location.href).pathname)&&new URL(entry.url).origin===location.origin);
+  const local=entries.filter(entry=>new URL(entry.url).origin===location.origin);
+  const lines=[version,'ゲームモジュール未開始。読み取り専用HTTP・副作用のない4モジュールを診断。','UA: '+navigator.userAgent,'直接import '+entries.length+'件 / 同一オリジン '+local.length+'件 / 安全対象 '+safe.length+'件'];
+  const render=()=>show(lines.join('\n')+(lastError?'\nメイン側エラー：'+lastError:''),true);
+  const log=line=>{lines.push(line);render();};
+  const timing=label=>{
+   const resources=performance.getEntriesByType('resource');
+   const urls=new Set(entries.map(entry=>entry.url));
+   const direct=resources.filter(entry=>urls.has(entry.name));
+   log(label+'：直接importのResource Timing '+direct.length+'件');
+   for(const entry of direct)log('  '+Math.round(entry.duration)+'ms '+entry.name+' transfer='+entry.transferSize+' protocol='+(entry.nextHopProtocol||'-'));
+   const deps=resources.filter(entry=>{try{const url=new URL(entry.name);return /\.m?js$/i.test(url.pathname)&&!urls.has(entry.name);}catch(_){return false;}});
+   log(label+'：その他JS取得記録 '+deps.length+'件（完了記録のみ）');
+   for(const entry of deps.slice(0,100))log('  '+Math.round(entry.duration)+'ms '+entry.name);
+   if(deps.length>100)log('  残り '+(deps.length-100)+'件省略');
+  };
+  const elapsed=start=>Math.round(performance.now()-start)+'ms';
+  render();
+  timing('起動時');
+  if(!local.length||safe.length!==4){log('対象一覧が想定と異なるため計測を中止');return;}
+  const http=async(entry)=>{
+   const start=performance.now(),controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),10000);
+   try{
+    const response=await fetch(entry.url,{cache:'no-store',credentials:'omit',signal:controller.signal});
+    const headers=elapsed(start),body=await response.arrayBuffer();
+    const type=response.headers.get('content-type')||'';
+    log((response.ok&&/javascript|ecmascript/i.test(type)?'OK':'FAIL')+' HTTP '+elapsed(start)+' headers='+headers+' status='+response.status+' bytes='+body.byteLength+' '+entry.url);
+   }catch(error){log('FAIL HTTP '+elapsed(start)+' '+entry.url+' '+describe(error));}
+   finally{clearTimeout(timer);}
+  };
+  log('--- HTTP 並列 / no-store ---');
+  await Promise.all(local.map(http));
+  if(window.__komorebiModuleStarted)return;
+  const runId=Date.now().toString(36);
+  const moduleProbe=async(entry,mode,index)=>{
+   const start=performance.now();
+   const url=new URL(entry.url);
+   if(mode!=='existing')url.searchParams.set('_komo_probe',runId+'-'+mode+'-'+index);
+   try{
+    const namespace=await withTimeout(import(url.href),10000);
+    const missing=entry.names.filter(name=>!Object.prototype.hasOwnProperty.call(namespace,name));
+    if(missing.length)throw Error('要求exportなし：'+missing.join(', '));
+    log('OK '+mode+' '+elapsed(start)+' '+url.href);
+   }catch(error){log('FAIL '+mode+' '+elapsed(start)+' '+url.href+' '+describe(error));}
+  };
+  log('--- import 既存URL / 並列 ---');
+  await Promise.all(safe.map((entry,index)=>moduleProbe(entry,'existing',index)));
+  if(window.__komorebiModuleStarted)return;
+  log('--- import 新規URL / 並列 ---');
+  await Promise.all(safe.map((entry,index)=>moduleProbe(entry,'fresh-par',index)));
+  if(window.__komorebiModuleStarted)return;
+  log('--- import 新規URL / 直列 ---');
+  for(let index=0;index<safe.length;index++){
+   if(window.__komorebiModuleStarted)return;
+   await moduleProbe(safe[index],'fresh-seq',index);
+  }
+  if(window.__komorebiModuleStarted)return;
+  log('--- 最小ES module / ネットワークなし ---');
+  const start=performance.now();
+  try{
+   const namespace=await withTimeout(import('data:text/javascript,export%20const%20probe%3D1'),10000);
+   log((namespace.probe===1?'OK':'FAIL')+' data module '+elapsed(start));
+  }catch(error){log('FAIL data module '+elapsed(start)+' '+describe(error)+'（CSP等の制約もあり得る）');}
+  log('完了。importタイムアウトは計測側の制限で、処理自体は中止できません。');
+ };
+ const startCheck=()=>check().catch(error=>show(version+'\n診断処理エラー：'+describe(error),true));
+ const update=()=>{if(!probeStarted)show('JavaScript実行開始。ゲームモジュールを読み込み中…');};
+ document.readyState==='loading'?document.addEventListener('DOMContentLoaded',update,{once:true}):update();
+ window.addEventListener('error',event=>{
+  if(window.__komorebiModuleStarted)return;
+  const target=event.target,tag=target?.tagName?.toLowerCase();
+  if(tag&&tag!=='script'&&tag!=='link')return;
+  const path=target?.src||target?.href||event.filename||'';
+  lastError=event.message||('読み込み失敗'+(path?'：'+path:'（ファイル名はブラウザから取得できません）'));
+  if(!probeStarted){show('JavaScriptエラー：'+lastError,true);setTimeout(startCheck,0);}
+ },true);
+ window.addEventListener('unhandledrejection',event=>{
+  if(window.__komorebiModuleStarted)return;
+  lastError=describe(event.reason);
+  if(!probeStarted){show('JavaScript Promiseエラー：'+lastError,true);setTimeout(startCheck,0);}
+ });
+ setTimeout(startCheck,9000);
+})();
+</script><script type="module" src="./play.js?v=lab1"></script></body></html>
