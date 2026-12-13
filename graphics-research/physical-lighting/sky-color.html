@@ -1,6 +1,6 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>空の色分布研究</title>
 <style>body{font:15px system-ui;background:#111d17;color:#d5e5d8;max-width:880px;margin:auto;padding:14px}a{color:#a3dcb8}button,input{font:inherit}button{padding:8px;margin:3px;background:#34563e;color:white;border:1px solid #789783;border-radius:6px}label{display:block;margin:8px 0}input[type=range]{width:100%;accent-color:#83b795}section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}canvas{width:100%;height:auto;touch-action:none}h2{font-size:15px;margin:6px 0}small{color:#a7bbae}#sample{white-space:pre-wrap;font-variant-numeric:tabular-nums}progress{width:100%}.fusion{grid-column:1/-1;max-width:420px;width:100%;justify-self:center}.tune{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}.tune label{font-size:13px;margin:3px 0}output{font-variant-numeric:tabular-nums}#sample{font-size:13px}</style>
-<h1>空の色分布研究</h1><p>現行軽量モデル・SP2由来の太陽散乱・融合候補を比較。製品とは独立した研究ページ。</p>
+<h1>空の色分布研究</h1><p>現行軽量モデル・SP2由来の太陽散乱・融合候補を比較。製品とは独立した研究ページ。</p><p><a href="sky-scene.html">実際の景色で比較する（3D外観研究）</a></p>
 <label>観測高度 (m) <input id="height" type="number" min="0" max="100000" step="any" value="0"></label>
 <label>相対方位角 <output id="azValue">0°</output><input id="az" type="range" min="0" max="180" value="0"></label>
 <button id="run">色分布を取得</button><button id="cancel" disabled>中止</button><button id="save" disabled>JSON保存</button>
@@ -26,7 +26,7 @@ $('run').onclick=()=>{
  if(!$('height').value||!$('height').checkValidity())return;
  finish();last=null;selected=null;$('run').disabled=true;$('cancel').disabled=false;$('save').disabled=true;$('progress').value=0;$('status').textContent='計算開始';$('sample').textContent='計算中';
  for(const id of ids)$(''+id).getContext('2d').clearRect(0,0,340,340);
- try{worker=new Worker('./sky-color-worker.js?v=1',{type:'module'});worker.onerror=e=>{$('status').textContent='Workerエラー: '+e.message;finish();};
+ try{worker=new Worker('./sky-color-worker.js?v=2',{type:'module'});worker.onerror=e=>{$('status').textContent='Workerエラー: '+e.message;finish();};
  worker.onmessage=({data})=>{if(data.error){$('status').textContent=data.error;finish();return;}if(data.progress){$('progress').value=data.progress;$('status').textContent=data.progress+' / '+data.total+' 太陽仰角';return;}
  last=data;rebuild();selected={solar:0,view:0,side:1};finish();$('status').textContent='取得完了 '+data.rows.length+'条件 / '+Math.round(data.elapsedMs)+'ms / 高度 '+height+'m・相対方位 '+azimuth+'°';$('save').disabled=false;draw();};
  worker.postMessage({height,azimuth});}catch(e){$('status').textContent=String(e);finish();}
