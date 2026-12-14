@@ -16,7 +16,7 @@ const faces=[[0,4,6,2],[1,3,7,5],[0,1,5,4],[2,6,7,3],[0,2,3,1],[4,5,7,6]];
 function upload(boxes){const data=[];for(const b of boxes){const p=corners(b);faces.forEach((f,i)=>{const k=[.72,.85,.65,1,.8,.9][i],a=p[f[0]],u=p[f[1]].map((v,j)=>v-a[j]),v=p[f[3]].map((x,j)=>x-a[j]);const n=6;const point=(x,y)=>a.map((w,j)=>w+u[j]*x/n+v[j]*y/n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const q=[point(x,y),point(x+1,y),point(x+1,y+1),point(x,y+1)];const tint=b.color.map(w=>w*k*((i!==2&&i!==3&&(x+y)%3===0)?.87:1));for(const j of [0,1,2,0,2,3])data.push(...q[j],...tint);}});}const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {buffer,count:data.length/6};}
 function bounds(bs){return Object.fromEntries(['x','y','z'].flatMap(a=>[[a+'0',Math.min(...bs.map(b=>b[a+'0']))],[a+'1',Math.max(...bs.map(b=>b[a+'1']))]]));}
 // Reproducible synthetic mixed city: separated lots, variable footprints and heights.
-function rebuild(n=Number($('count').value),layout='mixed'){for(const g of groups)gl.deleteBuffer(g.buffer);objects=[];groups=[];const side=Math.ceil(Math.sqrt(n));
+function rebuild(n=Number($('count').value),layout='mixed'){resetPolicy();for(const g of groups)gl.deleteBuffer(g.buffer);objects=[];groups=[];const side=Math.ceil(Math.sqrt(n));
  let seed=71237;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  for(let i=0;i<n;i++){const x=(i%side-Math.floor(side/2))*32,z=(Math.floor(i/side)-Math.floor(side/2))*32;
  const w=layout==='mixed'?8+rand()*20:12,d=layout==='mixed'?8+rand()*20:12,h=layout==='mixed'?6+rand()**2*65:8+i*73%29;
@@ -90,18 +90,33 @@ function autoGrid(c){
  const resolution=total&&utility[best]>0&&scores[best]>=total*.08?[8,16,32][best]:0;
  return {resolution,faces:resolution?bs:[],probes,score:scores[best]??0};
 }
-function render(mode,yaw,height,timing=true,pose={}){let resolution=Number(mode.split('-')[1])||32;if(mode.startsWith('adaptive-'))mode='adaptive';const start=performance.now(),c=camera(yaw,height,pose),hierarchical=['tree','frustum-tree','adaptive','auto'].includes(mode);const decision=mode==='auto'?autoGrid(c):null;if(decision)resolution=decision.resolution;const candidates=mode==='adaptive'?adaptiveCandidates(c):null,bs=decision?decision.faces:mode==='adaptive'?(candidates.length?blockers(c,candidates):[]):(['on','grid','tree'].includes(mode)?blockers(c):[]),depth=(mode==='grid'||mode==='tree'||((mode==='adaptive'||mode==='auto')&&bs.length&&resolution))?depthGrid(bs,resolution):null,visible=[];let frustum=0,culled=0,checks=0;
+// Only the choice of grid resolution is reused. Faces, depth and visible
+// objects are rebuilt using the current camera every frame. A stale choice
+// can cost performance, but cannot authorize a stale visibility result.
+const POLICY_INTERVAL=10;
+let policy={remaining:0,resolution:0};
+function resetPolicy(){policy={remaining:0,resolution:0};}
+function intervalDecision(c){
+ if(policy.remaining<=0){const d=autoGrid(c);policy={remaining:POLICY_INTERVAL-1,resolution:d.resolution};return {...d,updated:1};}
+ policy.remaining--;
+ const resolution=policy.resolution;
+ const candidates=resolution?adaptiveCandidates(c):[];
+ return {resolution,faces:candidates.length?blockers(c,candidates):[],probes:0,score:0,updated:0};
+}
+function render(mode,yaw,height,timing=true,pose={}){let resolution=Number(mode.split('-')[1])||32;if(mode.startsWith('adaptive-'))mode='adaptive';const start=performance.now(),c=camera(yaw,height,pose),hierarchical=['tree','frustum-tree','adaptive','auto','auto-interval'].includes(mode);const decision=mode==='auto'?{...autoGrid(c),updated:1}:mode==='auto-interval'?intervalDecision(c):null;if(decision)resolution=decision.resolution;const candidates=mode==='adaptive'?adaptiveCandidates(c):null,bs=decision?decision.faces:mode==='adaptive'?(candidates.length?blockers(c,candidates):[]):(['on','grid','tree'].includes(mode)?blockers(c):[]),depth=(mode==='grid'||mode==='tree'||((mode==='adaptive'||mode==='auto'||mode==='auto-interval')&&bs.length&&resolution))?depthGrid(bs,resolution):null,visible=[];let frustum=0,culled=0,checks=0;
 function visit(g){checks++;const p=project(g,c);if(!p){frustum+=g.size;return;}if((mode==='on'&&hidden(p,bs))||(depth&&gridHidden(p,depth,resolution))){culled+=g.size;return;}if(g.children){for(const child of g.children)visit(child);}else if(g.items){for(const item of g.items)visit(item);}else visible.push(g);}
 if(hierarchical){if(tree)visit(tree);}else for(const g of groups)visit(g);
 // Preserve baseline draw ordering for equal-depth fragments.
 if(hierarchical)visible.sort((a,b)=>a.order-b.order);
-const cpu=performance.now()-start;gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.71,.83,.9,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);for(const k of ['eye','right','up','forward'])gl.uniform3fv(uniforms[k],c[k]);gl.uniform2f(uniforms.scale,c.sx,c.sy);let q=null;if(timing&&ext&&pending.length<4){q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,q);}let vertices=0;for(const g of visible){gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12);}gl.drawArrays(gl.TRIANGLES,0,g.count);vertices+=g.count;}if(q){gl.endQuery(ext.TIME_ELAPSED_EXT);pending.push({q,mode,run:bench?.id,phase:bench?.phase,measured:!!bench&&bench.frames>=WARM});}return {cpu,submit:performance.now()-start,frustum,prunedBuildings:culled,gridActive:depth?1:0,gridResolution:depth?resolution:0,decisionProbes:decision?.probes??0,decisionScore:decision?.score??0,checks,draws:visible.length,vertices};}
+const cpu=performance.now()-start;gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.71,.83,.9,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);for(const k of ['eye','right','up','forward'])gl.uniform3fv(uniforms[k],c[k]);gl.uniform2f(uniforms.scale,c.sx,c.sy);let q=null;if(timing&&ext&&pending.length<4){q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,q);}let vertices=0;for(const g of visible){gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12);}gl.drawArrays(gl.TRIANGLES,0,g.count);vertices+=g.count;}if(q){gl.endQuery(ext.TIME_ELAPSED_EXT);pending.push({q,mode,run:bench?.id,phase:bench?.phase,measured:!!bench&&bench.frames>=WARM});}return {cpu,submit:performance.now()-start,frustum,prunedBuildings:culled,gridActive:depth?1:0,gridResolution:depth?resolution:0,decisionUpdates:decision?.updated??0,decisionProbes:decision?.probes??0,decisionScore:decision?.score??0,checks,draws:visible.length,vertices};}
 function poll(){if(!ext)return;const disjoint=gl.getParameter(ext.GPU_DISJOINT_EXT);if(disjoint){for(const p of pending)gl.deleteQuery(p.q);pending=[];gpu=null;return;}while(pending.length&&gl.getQueryParameter(pending[0].q,gl.QUERY_RESULT_AVAILABLE)){const p=pending.shift();gpu=gl.getQueryParameter(p.q,gl.QUERY_RESULT)/1e6;gl.deleteQuery(p.q);if(bench&&p.measured&&p.run===bench.id&&p.phase===bench.phase)bench.gpu.push(gpu);}}
 function resize(){const w=Math.max(1,Math.round(canvas.clientWidth)),h=Math.max(1,Math.round(canvas.clientHeight));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;if(bench){abort('画面サイズ変更により中断。再計測してください');}}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&bench){abort('バックグラウンド移動で中断。再計測してください');}last=0;});
-const MODES=['off','frustum-tree','adaptive-8','adaptive-16','adaptive-32','auto'],COUNTS=[1600,3600],SCENES=[{name:'street',yaw:0,height:5,x:9,z:9,pitch:0},{name:'oblique',yaw:35,height:8,x:9,z:9,pitch:0},{name:'overhead',yaw:20,height:90,x:9,z:9,pitch:-55}],WARM=20,SAMPLES=60;
-let serial=0;
-function preparePhase(){const p=bench.plan[bench.phase];if(bench.count!==p.count){rebuild(p.count);bench.count=p.count;bench.groupCounts[p.count]=groups.length;}bench.frames=0;bench.rows=[];bench.gpu=[];}
+const MODES=['off','frustum-tree','adaptive-32','auto','auto-interval'],COUNTS=[1600,3600],SCENES=[{name:'street',yaw:0,height:5,x:9,z:9,pitch:0},{name:'oblique',yaw:35,height:8,x:9,z:9,pitch:0},{name:'overhead',yaw:20,height:90,x:9,z:9,pitch:-55}],WARM=20,SAMPLES=60;
+const MOVING={name:'moving',moving:true};
+function movingPose(i){const t=(i%60)/60,a=t*Math.PI*2;return {x:9+35*Math.sin(a),z:9+28*(1-Math.cos(a)),height:5+65*(1-Math.cos(a))/2,yaw:360*t,pitch:-55*(1-Math.cos(a))/2};}
+let serial=0,lastManualMode='';
+function preparePhase(){resetPolicy();const p=bench.plan[bench.phase];if(bench.count!==p.count){rebuild(p.count);bench.count=p.count;bench.groupCounts[p.count]=groups.length;}bench.frames=0;bench.rows=[];bench.gpu=[];}
 function restoreManual(){rebuild();last=0;}
 function abort(message){bench=null;restoreManual();finishUI(message);}
 function frame(t){
@@ -109,21 +124,22 @@ function frame(t){
  if(key!==signature){signature=key;rebuild();if(bench){bench=null;finishUI('設定変更により中断');}else $('progress').textContent='計測できます';}
  poll();const dt=last?t-last:0;last=t;avg=avg?avg*.9+dt*.1:dt;
  if(!bench&&$('spin').checked)$('yaw').value=((Number($('yaw').value)+dt*.025+180)%360)-180;
- const p=bench?.plan[bench.phase],mode=p?.mode??$('mode').value,yaw=p?.yaw??Number($('yaw').value),height=p?.height??Number($('height').value);
- const r=render(mode,yaw,height,true,p??{});
+ const p=bench?.plan[bench.phase],pose=p?.moving?movingPose(bench.frames-WARM+60):p??{},mode=p?.mode??$('mode').value,yaw=pose.yaw??Number($('yaw').value),height=pose.height??Number($('height').value);
+ if(!bench&&mode!==lastManualMode){resetPolicy();lastManualMode=mode;}
+ const r=render(mode,yaw,height,true,pose);
  $('stats').textContent=mode+' | '+(1000/avg).toFixed(1)+' FPS / CPU '+r.submit.toFixed(2)+' ms / Draw '+r.draws+' / 頂点 '+r.vertices;
  if(bench){
   bench.frames++;$('progress').textContent='計測中 '+(bench.phase+1)+'/'+bench.plan.length+' '+p.count+' / '+p.name+' / '+mode+' '+Math.floor((bench.phase*(WARM+SAMPLES)+bench.frames)/(bench.plan.length*(WARM+SAMPLES))*100)+'%';
   if(bench.frames>WARM)bench.rows.push({...r,dt});
   if(bench.frames===WARM+SAMPLES){
    const mean=k=>bench.rows.reduce((s,v)=>s+v[k],0)/bench.rows.length;
-   bench.results.push({count:p.count,scene:p.name,mode,checks:mean('checks'),fps:1000/mean('dt'),cpu:mean('cpu'),submit:mean('submit'),draws:mean('draws'),vertices:mean('vertices'),gridActive:mean('gridActive'),gridChoices:Object.fromEntries([0,8,16,32].map(n=>[n,bench.rows.filter(r=>r.gridResolution===n).length])),decisionProbes:mean('decisionProbes'),decisionScore:mean('decisionScore'),gpu:bench.gpu.length?bench.gpu.reduce((s,v)=>s+v,0)/bench.gpu.length:null});
-   if(mode!=='off')bench.diff.push({count:p.count,scene:p.name,mode,...comparePixels(yaw,height,mode,p)});
+   bench.results.push({count:p.count,scene:p.name,mode,checks:mean('checks'),fps:1000/mean('dt'),cpu:mean('cpu'),submit:mean('submit'),draws:mean('draws'),vertices:mean('vertices'),gridActive:mean('gridActive'),gridChoices:Object.fromEntries([0,8,16,32].map(n=>[n,bench.rows.filter(r=>r.gridResolution===n).length])),decisionUpdates:bench.rows.reduce((s,v)=>s+v.decisionUpdates,0),decisionProbes:mean('decisionProbes'),p95Submit:bench.rows.map(v=>v.submit).sort((a,b)=>a-b)[Math.ceil(bench.rows.length*.95)-1],decisionScore:mean('decisionScore'),gpu:bench.gpu.length?bench.gpu.reduce((s,v)=>s+v,0)/bench.gpu.length:null});
+   if(mode!=='off'&&!p.moving){resetPolicy();bench.diff.push({count:p.count,scene:p.name,mode,...comparePixels(yaw,height,mode,p)});}
    bench.phase++;
    if(bench.phase<bench.plan.length){if(bench.plan[bench.phase].count!==p.count)bench.motionDiff.push(motionCheck(p.count));preparePhase();}
    else{
     bench.motionDiff.push(motionCheck(p.count));
-    const report={version:9,conditions:{...bench.conditions,layout:'mixed-city',seed:71237,scenes:SCENES,grids:[8,16,32],autoPolicy:'bounded-node-sample-v1',wallSubdivisions:6,counts:COUNTS,actualBuildings:bench.groupCounts,meshLayout:'individual',warmFrames:WARM,sampleFrames:SAMPLES},results:bench.results.map(r=>{const base=bench.results.find(b=>b.count===r.count&&b.scene===r.scene&&b.mode==='off');if(!base||!Number.isFinite(r.count))throw Error('Missing matching baseline');return Object.fromEntries(Object.entries({...r,drawReduction:base.draws-r.draws,vertexReduction:base.vertices-r.vertices}).map(([k,v])=>[k,typeof v==='number'?Math.round(v*100)/100:v]));}),pixelDiff:bench.diff,motionDiff:bench.motionDiff};
+    const report={version:10,conditions:{...bench.conditions,layout:'mixed-city',seed:71237,scenes:[...SCENES,MOVING],policyIntervalFrames:POLICY_INTERVAL,grids:[8,16,32],autoPolicy:'bounded-node-sample-v1 / resolution-only interval',wallSubdivisions:6,counts:COUNTS,actualBuildings:bench.groupCounts,meshLayout:'individual',warmFrames:WARM,sampleFrames:SAMPLES},results:bench.results.map(r=>{const base=bench.results.find(b=>b.count===r.count&&b.scene===r.scene&&b.mode==='off');if(!base||!Number.isFinite(r.count))throw Error('Missing matching baseline');return Object.fromEntries(Object.entries({...r,drawReduction:base.draws-r.draws,vertexReduction:base.vertices-r.vertices}).map(([k,v])=>[k,typeof v==='number'?Math.round(v*100)/100:v]));}),pixelDiff:bench.diff,motionDiff:bench.motionDiff};
     $('result').textContent=JSON.stringify(report);bench=null;restoreManual();finishUI('計測完了！ 結果をコピーして送信',true);
    }
   }
@@ -132,8 +148,8 @@ function frame(t){
 }
 $('flip').onclick=()=>{$('yaw').value=((Number($('yaw').value)+360)%360)-180;};
 function finishUI(message,ready=false){$('progress').textContent=message;$('bench').disabled=false;$('copy').disabled=!ready;document.querySelectorAll('fieldset input,fieldset select,fieldset button').forEach(e=>e.disabled=false);}
-$('bench').onclick=()=>{if(bench||!signature)return;$('bench').disabled=true;$('copy').disabled=true;document.querySelectorAll('fieldset input,fieldset select,fieldset button').forEach(e=>e.disabled=true);bench={id:++serial,phase:0,plan:COUNTS.flatMap(count=>SCENES.flatMap(scene=>MODES.map(mode=>({...scene,count,mode})))),results:[],diff:[],motionDiff:[],groupCounts:{},conditions:{width:canvas.width,heightPixels:canvas.height}};$('result').textContent='比較中（2規模 × 3視点 × 6方式）';preparePhase();};
+$('bench').onclick=()=>{if(bench||!signature)return;$('bench').disabled=true;$('copy').disabled=true;document.querySelectorAll('fieldset input,fieldset select,fieldset button').forEach(e=>e.disabled=true);bench={id:++serial,phase:0,plan:COUNTS.flatMap(count=>[...SCENES,MOVING].flatMap(scene=>MODES.map(mode=>({...scene,count,mode})))),results:[],diff:[],motionDiff:[],groupCounts:{},conditions:{width:canvas.width,heightPixels:canvas.height}};$('result').textContent='比較中（2規模 × 4条件 × 5方式）';preparePhase();};
 // Consecutive changed poses, no cached visibility. Compare each with baseline.
-function motionCheck(count){const results=[];const poses=Array.from({length:15},(_,i)=>({x:9+Math.sin(i*.5)*35,z:9+i*5,height:5+i*5,yaw:i*27-90,pitch:-i*3}));poses.push({x:9,z:9,height:5,yaw:0,pitch:0});for(const mode of ['adaptive-8','adaptive-16','adaptive-32','auto']){let different=0,maxDifferent=0,frames=0,drawReduction=0,gridChoices={0:0,8:0,16:0,32:0};for(const p of poses){const d=comparePixels(p.yaw,p.height,mode,p);different+=d.different;maxDifferent=Math.max(maxDifferent,d.different);drawReduction+=d.drawReduction;gridChoices[d.gridResolution]++;frames++;}results.push({mode,frames,different,maxDifferent,drawReduction,gridChoices});}return {count,results};}
+function motionCheck(count){const results=[];const poses=Array.from({length:60},(_,i)=>movingPose(i));poses.push(movingPose(0));for(const mode of ['auto','auto-interval']){resetPolicy();let different=0,maxDifferent=0,frames=0,drawReduction=0,gridChoices={0:0,8:0,16:0,32:0};for(const p of poses){const d=comparePixels(p.yaw,p.height,mode,p);different+=d.different;maxDifferent=Math.max(maxDifferent,d.different);drawReduction+=d.drawReduction;gridChoices[d.gridResolution]++;frames++;}results.push({mode,frames,different,maxDifferent,drawReduction,gridChoices});}return {count,results};}
 function comparePixels(y,h,mode,pose={}){const a=new Uint8Array(canvas.width*canvas.height*4),b=new Uint8Array(a.length);const base=render('off',y,h,false,pose);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,a);const next=render(mode,y,h,false,pose);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,b);let diff=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])diff++;return {different:diff,total:a.length/4,drawReduction:base.draws-next.draws,gridResolution:next.gridResolution};}
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('result').textContent);$('progress').textContent='コピー完了！ チャットに貼り付けて送信';}catch{const range=document.createRange();range.selectNodeContents($('result'));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);$('progress').textContent='結果を選択しました。コピーして送信してください';}};requestAnimationFrame(frame);
