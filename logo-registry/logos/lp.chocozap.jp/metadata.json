@@ -1,0 +1,17 @@
+{
+  "id": "59383ef3-b71c-4f79-8210-5a5314062f8a",
+  "brand": "チョコザップ",
+  "domain": "lp.chocozap.jp",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-14T10:48:09.430Z",
+  "updatedAt": "2026-12-14T10:48:09.431Z",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
+      "width": 205,
+      "height": 35,
+      "source": "https://lp.chocozap.jp/main-01/pt01/_nuxt/icon_header_logo.DCmXwRHE.svg"
+    }
+  }
+}
