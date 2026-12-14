@@ -116,7 +116,7 @@ function autoGrid(c){
 // can cost performance, but cannot authorize a stale visibility result.
 const POLICY_INTERVAL=10;
 let policy={remaining:0,resolution:0};
-function resetPolicy(){policy={remaining:0,resolution:0};}
+function resetPolicy(){policy={remaining:0,resolution:0};resetShadowPolicy();}
 function intervalDecision(c){
  if(policy.remaining<=0){const d=autoGrid(c);policy={remaining:POLICY_INTERVAL-1,resolution:d.resolution};return {...d,updated:1};}
  policy.remaining--;
@@ -178,23 +178,79 @@ function shadowSelection(c,pose,receivers=null){
  if(tree)visit(tree);casters.sort((a,b)=>a.order-b.order);
  return {casters,checks,rejected,receiverRejected,intervalRejected};
 }
-function render(mode,yaw,height,timing=true,pose={}){const coupled=mode==='shadow-coupled',receiverCull=mode==='shadow-receiver-cull',volumeCull=mode==='shadow-volume-cull'||receiverCull;if(coupled||volumeCull||mode==='shadow-separated')mode='auto-interval';let resolution=Number(mode.split('-')[1])||32;if(mode.startsWith('adaptive-'))mode='adaptive';const start=performance.now(),c=camera(yaw,height,pose),hierarchical=['tree','frustum-tree','adaptive','auto','auto-interval'].includes(mode);const decision=mode==='auto'?{...autoGrid(c),updated:1}:mode==='auto-interval'?intervalDecision(c):null;if(decision)resolution=decision.resolution;const candidates=mode==='adaptive'?adaptiveCandidates(c):null,bs=decision?decision.faces:mode==='adaptive'?(candidates.length?blockers(c,candidates):[]):(['on','grid','tree'].includes(mode)?blockers(c):[]),depth=(mode==='grid'||mode==='tree'||((mode==='adaptive'||mode==='auto'||mode==='auto-interval')&&bs.length&&resolution))?depthGrid(bs,resolution):null,visible=[];let frustum=0,culled=0,checks=0;
+// Same conservative bounds as v14, but avoid per-node vector allocation,
+// repeated plane products and eight-corner projection of every receiver.
+function support(b,n){return n[0]*(n[0]>=0?b.x1:b.x0)+n[1]*(n[1]>=0?b.y1:b.y0)+n[2]*(n[2]>=0?b.z1:b.z0);}
+function fastReceiverPlanes(c,visible,d,normals){
+ const a=Math.atan2(d[0],d[2]),r=[Math.cos(a),0,-Math.sin(a)],u=[-d[1]*Math.sin(a),Math.hypot(d[0],d[2]),-d[1]*Math.cos(a)];
+ const axes=[r,u],negative=axes.map(n=>n.map(v=>-v)),lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];
+ for(const b of visible)for(let i=0;i<2;i++){lo[i]=Math.min(lo[i],-support(b,negative[i]));hi[i]=Math.max(hi[i],support(b,axes[i]));}
+ const b=groundBounds;let poly=[[b.x0,0,b.z0],[b.x1,0,b.z0],[b.x1,0,b.z1],[b.x0,0,b.z1]];
+ for(let i=0;i<normals.length;i++){const n=normals[i],offset=-dot(n,c.eye)-(i===0?.1:0)+1,next=[];
+  for(let j=0;j<poly.length;j++){const p=poly[j],q=poly[(j+1)%poly.length],v=dot(n,p)+offset,w=dot(n,q)+offset;
+   if(v>=0)next.push(p);if((v>=0)!==(w>=0)){const t=v/(v-w);next.push(p.map((x,k)=>x+(q[k]-x)*t));}}
+  poly=next;
+ }
+ for(const p of poly)for(let i=0;i<2;i++){const v=dot(axes[i],p);lo[i]=Math.min(lo[i],v);hi[i]=Math.max(hi[i],v);}
+ if(!lo.every(Number.isFinite))return [];
+ return axes.flatMap((n,i)=>[{n,offset:-lo[i]+2},{n:negative[i],offset:hi[i]+2}]);
+}
+function fastShadowSelection(c,pose,visible,detail){
+ const d=lightDirection(pose),shift=d.map(v=>-v*SHADOW_EXTRUSION),r=c.right.map(v=>v*c.sx),u=c.up.map(v=>v*c.sy),f=c.forward;
+ const normals=[f,r.map((v,i)=>f[i]+v),r.map((v,i)=>f[i]-v),u.map((v,i)=>f[i]+v),u.map((v,i)=>f[i]-v)];
+ const planes=normals.map((n,i)=>{const slope=dot(n,shift),offset=-dot(n,c.eye)-(i===0?.1:0)+1;return {n,slope,offset,inv:slope===0?0:1/slope};});
+ const receiver=detail?fastReceiverPlanes(c,visible,d,normals):[];
+ let checks=0,rejected=0,receiverRejected=0,intervalRejected=0;const casters=[];
+ function visit(b){checks++;let low=0,high=1;
+  for(let i=0;i<planes.length;i++){const p=planes[i],v=p.offset+support(b,p.n);
+   if(v+Math.max(0,p.slope)<0){rejected+=b.size;return;}
+   if(detail){if(p.slope>0)low=Math.max(low,-v*p.inv);else if(p.slope<0)high=Math.min(high,-v*p.inv);}
+  }
+  if(detail){if(low>high+1e-9){rejected+=b.size;intervalRejected+=b.size;return;}
+   for(let i=0;i<receiver.length;i++){const p=receiver[i];if(p.offset+support(b,p.n)<-1){rejected+=b.size;receiverRejected+=b.size;return;}}}
+  if(b.children){for(const child of b.children)visit(child);}else if(b.items){for(const item of b.items)visit(item);}else casters.push(b);
+ }
+ if(tree)visit(tree);casters.sort((a,b)=>a.order-b.order);
+ return {casters,checks,rejected,receiverRejected,intervalRejected};
+}
+// Exact state cache, including ordered receiver identity. No reuse across
+// changed poses, light directions, world rebuilds or different visible lists.
+let shadowMemo=null,shadowPolicy={frame:0,choice:2,scores:[null,null,null]};
+function resetShadowPolicy(){shadowMemo=null;shadowPolicy={frame:0,choice:2,scores:[null,null,null]};}
+function chooseShadow(c,pose,visible,adaptive){
+ const key=[...c.eye,...c.forward,...c.right,...c.up,c.sx,c.sy, ...lightDirection(pose)].join(',');
+ if(shadowMemo&&shadowMemo.tree===tree&&shadowMemo.key===key&&shadowMemo.adaptive===adaptive&&shadowMemo.visible.length===visible.length&&visible.every((g,i)=>g===shadowMemo.visible[i])){
+  return {...shadowMemo.result,checks:0,cacheHit:1,updated:0};
+ }
+ let choice=2,updated=0;
+ if(adaptive){
+  const p=shadowPolicy,step=p.frame++%30;
+  // Periodic exploration; only selection mode persists, not visibility.
+  if(step<3){choice=step;updated=1;}else if(step===3){p.choice=p.scores.reduce((best,v,i)=>v!==null&&(p.scores[best]===null||v<p.scores[best])?i:best,2);choice=p.choice;updated=1;}else choice=p.choice;
+ }
+ const start=performance.now(),result=choice===0?{casters:groups,checks:0,rejected:0,receiverRejected:0,intervalRejected:0}:fastShadowSelection(c,pose,visible,choice===2);
+ const selectMs=performance.now()-start;
+ // Provisional CPU + submitted-caster proxy, not measured GPU cost.
+ if(adaptive){const p=shadowPolicy;const score=selectMs+result.casters.length*.002;const prev=p.scores[choice];p.scores[choice]=prev===null?score:prev*.8+score*.2;}
+ const out={...result,choice,cacheHit:0,updated};shadowMemo={tree,key,adaptive,visible:visible.slice(),result:out};return out;
+}
+function render(mode,yaw,height,timing=true,pose={}){const coupled=mode==='shadow-coupled',receiverCull=mode==='shadow-receiver-cull',fastCull=mode==='shadow-fast-cull',adaptiveShadow=mode==='shadow-auto',volumeCull=mode==='shadow-volume-cull'||receiverCull||fastCull||adaptiveShadow;if(coupled||volumeCull||mode==='shadow-separated')mode='auto-interval';let resolution=Number(mode.split('-')[1])||32;if(mode.startsWith('adaptive-'))mode='adaptive';const start=performance.now(),c=camera(yaw,height,pose),hierarchical=['tree','frustum-tree','adaptive','auto','auto-interval'].includes(mode);const decision=mode==='auto'?{...autoGrid(c),updated:1}:mode==='auto-interval'?intervalDecision(c):null;if(decision)resolution=decision.resolution;const candidates=mode==='adaptive'?adaptiveCandidates(c):null,bs=decision?decision.faces:mode==='adaptive'?(candidates.length?blockers(c,candidates):[]):(['on','grid','tree'].includes(mode)?blockers(c):[]),depth=(mode==='grid'||mode==='tree'||((mode==='adaptive'||mode==='auto'||mode==='auto-interval')&&bs.length&&resolution))?depthGrid(bs,resolution):null,visible=[];let frustum=0,culled=0,checks=0;
 function visit(g){checks++;const p=project(g,c);if(!p){frustum+=g.size;return;}if((mode==='on'&&hidden(p,bs))||(depth&&gridHidden(p,depth,resolution))){culled+=g.size;return;}if(g.children){for(const child of g.children)visit(child);}else if(g.items){for(const item of g.items)visit(item);}else visible.push(g);}
 if(hierarchical){if(tree)visit(tree);}else for(const g of groups)visit(g);
 // Preserve baseline draw ordering for equal-depth fragments.
 if(hierarchical)visible.sort((a,b)=>a.order-b.order);
-const selectStart=performance.now(),selection=volumeCull?shadowSelection(c,pose,receiverCull?visible:null):null,shadowSelectMs=performance.now()-selectStart;const cpu=performance.now()-start;const casters=selection?selection.casters:coupled?visible:groups;let q=null;
+const selectStart=performance.now(),selection=(fastCull||adaptiveShadow)?chooseShadow(c,pose,visible,adaptiveShadow):volumeCull?shadowSelection(c,pose,receiverCull?visible:null):null,shadowSelectMs=performance.now()-selectStart;const cpu=performance.now()-start;const casters=selection?selection.casters:coupled?visible:groups;let q=null;
 if(timing&&ext&&pending.length<4){q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,q);}
 gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.depthMask(true);gl.depthFunc(gl.LESS);gl.stencilMask(255);gl.clearStencil(0);
 gl.useProgram(program);gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.71,.83,.9,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);for(const k of ['eye','right','up','forward'])gl.uniform3fv(uniforms[k],c[k]);gl.uniform2f(uniforms.scale,c.sx,c.sy);drawColored(ground);
 let vertices=0;for(const g of visible){drawColored(g);vertices+=g.count;}
 const shadowStart=performance.now(),shadowSample=drawShadows(casters,c,pose),shadowSubmit=performance.now()-shadowStart;
 if(q){gl.endQuery(ext.TIME_ELAPSED_EXT);pending.push({q,mode,run:bench?.id,phase:bench?.phase,measured:!!bench&&bench.frames>=WARM});}
-return {cpu,submit:performance.now()-start,shadowSelectMs,shadowChecks:selection?.checks??0,shadowRejected:selection?.rejected??0,receiverRejected:selection?.receiverRejected??0,intervalRejected:selection?.intervalRejected??0,shadowSubmit,shadowDraws:shadowSample.shadowDraws,shadowVertices:shadowSample.drawVertices,shadowCasters:shadowSample.shadowCasters,shadowCacheHits:shadowSample.shadowCacheHits,shadowCacheMisses:shadowSample.shadowCacheMisses,totalDraws:visible.length+shadowSample.shadowDraws+2,frustum,prunedBuildings:culled,gridActive:depth?1:0,gridResolution:depth?resolution:0,decisionUpdates:decision?.updated??0,decisionProbes:decision?.probes??0,decisionScore:decision?.score??0,checks,draws:visible.length,vertices};}
+return {cpu,submit:performance.now()-start,shadowSelectMs,shadowChoice:selection?.choice??(receiverCull?2:volumeCull?1:0),shadowSelectionCacheHit:selection?.cacheHit??0,shadowPolicyUpdate:selection?.updated??0,shadowChecks:selection?.checks??0,shadowRejected:selection?.rejected??0,receiverRejected:selection?.receiverRejected??0,intervalRejected:selection?.intervalRejected??0,shadowSubmit,shadowDraws:shadowSample.shadowDraws,shadowVertices:shadowSample.drawVertices,shadowCasters:shadowSample.shadowCasters,shadowCacheHits:shadowSample.shadowCacheHits,shadowCacheMisses:shadowSample.shadowCacheMisses,totalDraws:visible.length+shadowSample.shadowDraws+2,frustum,prunedBuildings:culled,gridActive:depth?1:0,gridResolution:depth?resolution:0,decisionUpdates:decision?.updated??0,decisionProbes:decision?.probes??0,decisionScore:decision?.score??0,checks,draws:visible.length,vertices};}
 function poll(){if(!ext)return;const disjoint=gl.getParameter(ext.GPU_DISJOINT_EXT);if(disjoint){for(const p of pending)gl.deleteQuery(p.q);pending=[];gpu=null;return;}while(pending.length&&gl.getQueryParameter(pending[0].q,gl.QUERY_RESULT_AVAILABLE)){const p=pending.shift();gpu=gl.getQueryParameter(p.q,gl.QUERY_RESULT)/1e6;gl.deleteQuery(p.q);if(bench&&p.measured&&p.run===bench.id&&p.phase===bench.phase)bench.gpu.push(gpu);}}
 function resize(){const w=Math.max(1,Math.round(canvas.clientWidth)),h=Math.max(1,Math.round(canvas.clientHeight));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;if(bench){abort('画面サイズ変更により中断。再計測してください');}}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&bench){abort('バックグラウンド移動で中断。再計測してください');}last=0;});
-const MODES=['off','shadow-separated','shadow-volume-cull','shadow-receiver-cull'],COUNTS=[1600,3600],SCENES=[{name:'street',yaw:0,height:5,x:9,z:9,pitch:0,sunAzimuth:110,sunElevation:20},{name:'oblique',yaw:35,height:8,x:9,z:9,pitch:0,sunAzimuth:250,sunElevation:35},{name:'overhead',yaw:20,height:90,x:9,z:9,pitch:-55,sunAzimuth:110,sunElevation:20},{name:'low-sun',yaw:35,height:8,x:9,z:9,pitch:0,sunAzimuth:250,sunElevation:3},{name:'inside-shadow',yaw:0,height:5,x:-8,z:10,pitch:0,sunAzimuth:0,sunElevation:20}],WARM=20,SAMPLES=60;
+const MODES=['off','shadow-volume-cull','shadow-receiver-cull','shadow-fast-cull','shadow-auto'],COUNTS=[1600,3600],SCENES=[{name:'street',yaw:0,height:5,x:9,z:9,pitch:0,sunAzimuth:110,sunElevation:20},{name:'oblique',yaw:35,height:8,x:9,z:9,pitch:0,sunAzimuth:250,sunElevation:35},{name:'overhead',yaw:20,height:90,x:9,z:9,pitch:-55,sunAzimuth:110,sunElevation:20},{name:'low-sun',yaw:35,height:8,x:9,z:9,pitch:0,sunAzimuth:250,sunElevation:3},{name:'inside-shadow',yaw:0,height:5,x:-8,z:10,pitch:0,sunAzimuth:0,sunElevation:20}],WARM=20,SAMPLES=60;
 const MOVING={name:'moving',moving:true};
 function movingPose(i){const t=(i%60)/60,a=t*Math.PI*2;return {x:9+35*Math.sin(a),z:9+28*(1-Math.cos(a)),height:5+65*(1-Math.cos(a))/2,yaw:360*t,pitch:-55*(1-Math.cos(a))/2,sunAzimuth:110,sunElevation:20};}
 let serial=0,lastManualMode='';
@@ -215,13 +271,13 @@ function frame(t){
   if(bench.frames>WARM)bench.rows.push({...r,dt});
   if(bench.frames===WARM+SAMPLES){
    const mean=k=>bench.rows.reduce((s,v)=>s+v[k],0)/bench.rows.length;
-   bench.results.push({count:p.count,scene:p.name,mode,checks:mean('checks'),fps:1000/mean('dt'),cpu:mean('cpu'),submit:mean('submit'),shadowSubmit:mean('shadowSubmit'),shadowSelectMs:mean('shadowSelectMs'),shadowChecks:mean('shadowChecks'),shadowRejected:mean('shadowRejected'),receiverRejected:mean('receiverRejected'),intervalRejected:mean('intervalRejected'),shadowDraws:mean('shadowDraws'),shadowCasters:mean('shadowCasters'),shadowCacheHits:mean('shadowCacheHits'),shadowCacheMisses:mean('shadowCacheMisses'),shadowVertices:mean('shadowVertices'),totalDraws:mean('totalDraws'),draws:mean('draws'),vertices:mean('vertices'),gridActive:mean('gridActive'),gridChoices:Object.fromEntries([0,8,16,32].map(n=>[n,bench.rows.filter(r=>r.gridResolution===n).length])),decisionUpdates:bench.rows.reduce((s,v)=>s+v.decisionUpdates,0),decisionProbes:mean('decisionProbes'),p95Submit:bench.rows.map(v=>v.submit).sort((a,b)=>a-b)[Math.ceil(bench.rows.length*.95)-1],decisionScore:mean('decisionScore'),gpu:bench.gpu.length?bench.gpu.reduce((s,v)=>s+v,0)/bench.gpu.length:null});
+   bench.results.push({count:p.count,scene:p.name,mode,checks:mean('checks'),fps:1000/mean('dt'),cpu:mean('cpu'),submit:mean('submit'),shadowSubmit:mean('shadowSubmit'),shadowSelectMs:mean('shadowSelectMs'),shadowChoices:Object.fromEntries([0,1,2].map(n=>[n,bench.rows.filter(r=>r.shadowChoice===n).length])),shadowSelectionCacheHits:bench.rows.reduce((s,v)=>s+v.shadowSelectionCacheHit,0),shadowPolicyUpdates:bench.rows.reduce((s,v)=>s+v.shadowPolicyUpdate,0),shadowChecks:mean('shadowChecks'),shadowRejected:mean('shadowRejected'),receiverRejected:mean('receiverRejected'),intervalRejected:mean('intervalRejected'),shadowDraws:mean('shadowDraws'),shadowCasters:mean('shadowCasters'),shadowCacheHits:mean('shadowCacheHits'),shadowCacheMisses:mean('shadowCacheMisses'),shadowVertices:mean('shadowVertices'),totalDraws:mean('totalDraws'),draws:mean('draws'),vertices:mean('vertices'),gridActive:mean('gridActive'),gridChoices:Object.fromEntries([0,8,16,32].map(n=>[n,bench.rows.filter(r=>r.gridResolution===n).length])),decisionUpdates:bench.rows.reduce((s,v)=>s+v.decisionUpdates,0),decisionProbes:mean('decisionProbes'),p95Submit:bench.rows.map(v=>v.submit).sort((a,b)=>a-b)[Math.ceil(bench.rows.length*.95)-1],decisionScore:mean('decisionScore'),gpu:bench.gpu.length?bench.gpu.reduce((s,v)=>s+v,0)/bench.gpu.length:null});
    if(mode!=='off'&&!p.moving){resetPolicy();bench.diff.push({count:p.count,scene:p.name,mode,...comparePixels(yaw,height,mode,p)});}
    bench.phase++;
    if(bench.phase<bench.plan.length){if(bench.plan[bench.phase].count!==p.count)bench.motionDiff.push(motionCheck(p.count));preparePhase();}
    else{
     bench.motionDiff.push(motionCheck(p.count));
-    const report={version:14,conditions:{...bench.conditions,layout:'mixed-city',shadow:{method:'engine stencil z-fail volume',engine:'017111601ca5a63ab19f97de1f2d9236aa9612ed',reference:'all casters',proxy:'closed exact box surfaces',ground:true,relight:'single-light research overlay',culling:'swept-box clip-plane support / interval and receiver projection',receiverMargin:3,extrusion:SHADOW_EXTRUSION,roundingMargin:1},seed:71237,scenes:[...SCENES,MOVING],policyIntervalFrames:POLICY_INTERVAL,grids:[8,16,32],autoPolicy:'bounded-node-sample-v1 / resolution-only interval',wallSubdivisions:6,counts:COUNTS,actualBuildings:bench.groupCounts,meshLayout:'individual',warmFrames:WARM,sampleFrames:SAMPLES},results:bench.results.map(r=>{const base=bench.results.find(b=>b.count===r.count&&b.scene===r.scene&&b.mode==='off');if(!base||!Number.isFinite(r.count))throw Error('Missing matching baseline');return Object.fromEntries(Object.entries({...r,drawReduction:base.draws-r.draws,vertexReduction:base.vertices-r.vertices}).map(([k,v])=>[k,typeof v==='number'?Math.round(v*100)/100:v]));}),pixelDiff:bench.diff,motionDiff:bench.motionDiff};
+    const report={version:15,conditions:{...bench.conditions,layout:'mixed-city',shadow:{method:'engine stencil z-fail volume',engine:'017111601ca5a63ab19f97de1f2d9236aa9612ed',reference:'all casters',proxy:'closed exact box surfaces',ground:true,relight:'single-light research overlay',culling:'swept-box clip-plane support / interval and receiver projection',receiverMargin:3,adaptivePolicy:'30-frame exploration; CPU selection + 0.002ms per caster proxy; exact state memo',extrusion:SHADOW_EXTRUSION,roundingMargin:1},seed:71237,scenes:[...SCENES,MOVING],policyIntervalFrames:POLICY_INTERVAL,grids:[8,16,32],autoPolicy:'bounded-node-sample-v1 / resolution-only interval',wallSubdivisions:6,counts:COUNTS,actualBuildings:bench.groupCounts,meshLayout:'individual',warmFrames:WARM,sampleFrames:SAMPLES},results:bench.results.map(r=>{const base=bench.results.find(b=>b.count===r.count&&b.scene===r.scene&&b.mode==='off');if(!base||!Number.isFinite(r.count))throw Error('Missing matching baseline');return Object.fromEntries(Object.entries({...r,drawReduction:base.draws-r.draws,vertexReduction:base.vertices-r.vertices}).map(([k,v])=>[k,typeof v==='number'?Math.round(v*100)/100:v]));}),pixelDiff:bench.diff,motionDiff:bench.motionDiff};
     $('result').textContent=JSON.stringify(report);bench=null;restoreManual();finishUI('計測完了！ 結果をコピーして送信',true);
    }
   }
@@ -230,10 +286,10 @@ function frame(t){
 }
 $('flip').onclick=()=>{$('yaw').value=((Number($('yaw').value)+360)%360)-180;};
 function finishUI(message,ready=false){$('progress').textContent=message;$('bench').disabled=false;$('copy').disabled=!ready;document.querySelectorAll('fieldset input,fieldset select,fieldset button').forEach(e=>e.disabled=false);}
-$('bench').onclick=()=>{if(bench||!signature)return;$('bench').disabled=true;$('copy').disabled=true;document.querySelectorAll('fieldset input,fieldset select,fieldset button').forEach(e=>e.disabled=true);bench={id:++serial,phase:0,plan:COUNTS.flatMap(count=>[...SCENES,MOVING].flatMap(scene=>MODES.map(mode=>({...scene,count,mode})))),results:[],diff:[],motionDiff:[],groupCounts:{},conditions:{width:canvas.width,heightPixels:canvas.height}};$('result').textContent='比較中（2規模 × 6条件 × 4方式）';preparePhase();};
+$('bench').onclick=()=>{if(bench||!signature)return;$('bench').disabled=true;$('copy').disabled=true;document.querySelectorAll('fieldset input,fieldset select,fieldset button').forEach(e=>e.disabled=true);bench={id:++serial,phase:0,plan:COUNTS.flatMap(count=>[...SCENES,MOVING].flatMap(scene=>MODES.map(mode=>({...scene,count,mode})))),results:[],diff:[],motionDiff:[],groupCounts:{},conditions:{width:canvas.width,heightPixels:canvas.height}};$('result').textContent='比較中（2規模 × 6条件 × 5方式）';preparePhase();};
 // Consecutive changed poses, no cached visibility. Compare each with baseline.
-function motionCheck(count){const results=[];const poses=Array.from({length:21},(_,i)=>movingPose(i*3));for(let i=0;i<8;i++)poses.push({...movingPose(i*7),sunElevation:3,sunAzimuth:250});for(const mode of ['shadow-volume-cull','shadow-receiver-cull']){resetPolicy();let different=0,maxDifferent=0,frames=0,drawReduction=0,shadowDrawReduction=0,gridChoices={0:0,8:0,16:0,32:0};for(const p of poses){const d=comparePixels(p.yaw,p.height,mode,p);different+=d.different;maxDifferent=Math.max(maxDifferent,d.different);drawReduction+=d.drawReduction;shadowDrawReduction+=d.shadowDrawReduction;gridChoices[d.gridResolution]++;frames++;}results.push({mode,frames,different,maxDifferent,drawReduction,shadowDrawReduction,gridChoices});}return {count,results};}
-function comparePixels(y,h,mode,pose={}){const a=new Uint8Array(canvas.width*canvas.height*4),b=new Uint8Array(a.length);const base=render('off',y,h,false,pose);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,a);const next=render(mode,y,h,false,pose);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,b);let diff=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])diff++;return {different:diff,total:a.length/4,drawReduction:base.draws-next.draws,shadowDrawReduction:base.shadowDraws-next.shadowDraws,gridResolution:next.gridResolution};}
+function motionCheck(count){const results=[];const poses=Array.from({length:21},(_,i)=>movingPose(i*3));for(let i=0;i<8;i++)poses.push({...movingPose(i*7),sunElevation:3,sunAzimuth:250});for(let i=0;i<8;i++)poses.push({...movingPose(0),sunElevation:3+i*4,sunAzimuth:250-i*10});poses.push(poses[poses.length-1]);for(const mode of ['shadow-fast-cull','shadow-auto']){resetPolicy();let different=0,maxDifferent=0,frames=0,drawReduction=0,shadowDrawReduction=0,gridChoices={0:0,8:0,16:0,32:0},shadowChoices={0:0,1:0,2:0},shadowSelectionCacheHits=0;for(const p of poses){const d=comparePixels(p.yaw,p.height,mode,p);different+=d.different;maxDifferent=Math.max(maxDifferent,d.different);drawReduction+=d.drawReduction;shadowDrawReduction+=d.shadowDrawReduction;gridChoices[d.gridResolution]++;shadowChoices[d.shadowChoice]++;shadowSelectionCacheHits+=d.shadowSelectionCacheHit;frames++;}results.push({mode,frames,different,maxDifferent,drawReduction,shadowDrawReduction,gridChoices,shadowChoices,shadowSelectionCacheHits});}return {count,results};}
+function comparePixels(y,h,mode,pose={}){const a=new Uint8Array(canvas.width*canvas.height*4),b=new Uint8Array(a.length);const base=render('off',y,h,false,pose);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,a);const next=render(mode,y,h,false,pose);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,b);let diff=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])diff++;return {different:diff,total:a.length/4,drawReduction:base.draws-next.draws,shadowDrawReduction:base.shadowDraws-next.shadowDraws,gridResolution:next.gridResolution,shadowChoice:next.shadowChoice,shadowSelectionCacheHit:next.shadowSelectionCacheHit};}
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('result').textContent);$('progress').textContent='コピー完了！ チャットに貼り付けて送信';}catch{const range=document.createRange();range.selectNodeContents($('result'));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);$('progress').textContent='結果を選択しました。コピーして送信してください';}};requestAnimationFrame(safeFrame);
 
 function safeFrame(t){try{frame(t);}catch(e){bench=null;finishUI('計測エラー: '+e.message);$('result').textContent=String(e.stack??e);}}
