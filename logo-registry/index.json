@@ -145,6 +145,11 @@
       "id": "59383ef3-b71c-4f79-8210-5a5314062f8a",
       "brand": "チョコザップ",
       "domain": "lp.chocozap.jp"
+    },
+    {
+      "id": "a174cbe2-cdfe-4195-a931-ad899fc72b72",
+      "brand": "郵便局",
+      "domain": "post.japanpost.jp"
     }
   ]
 }
