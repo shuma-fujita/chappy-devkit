@@ -61,16 +61,45 @@ function adaptiveCandidates(c){const out=[];for(const b of largeCandidates){
  }out.sort((a,b)=>b.coverage-a.coverage);const top=out.slice(0,8);
  return top.reduce((sum,v)=>sum+v.coverage,0)>=.15?top.map(v=>v.b):[];
 }
-function render(mode,yaw,height,timing=true,pose={}){const resolution=Number(mode.split('-')[1])||32;if(mode.startsWith('adaptive-'))mode='adaptive';const start=performance.now(),c=camera(yaw,height,pose),hierarchical=['tree','frustum-tree','adaptive'].includes(mode),candidates=mode==='adaptive'?adaptiveCandidates(c):null,bs=mode==='adaptive'?(candidates.length?blockers(c,candidates):[]):(['on','grid','tree'].includes(mode)?blockers(c):[]),depth=(mode==='grid'||mode==='tree'||(mode==='adaptive'&&bs.length))?depthGrid(bs,resolution):null,visible=[];let frustum=0,culled=0,checks=0;
+// Estimate useful occlusion from a bounded sample of spatial nodes behind real faces.
+// The estimate affects optimization only; it never authorizes dropping geometry.
+function autoGrid(c){
+ const candidates=adaptiveCandidates(c);if(!candidates.length)return {resolution:0,faces:[],probes:0,score:0};
+ const bs=blockers(c,candidates);if(!bs.length)return {resolution:0,faces:[],probes:0,score:0};
+ const sample=[];let probes=0;
+ function scan(node){if(!node||probes>=96)return;probes++;const p=project(node,c);if(!p)return;
+ if(node.children&&node.size>32){for(const child of node.children)scan(child);return;}
+ if(!p.near)sample.push({p,size:node.size});}
+ scan(tree);
+ // Test coarse screen samples against real face polygons at a strictly closer depth.
+ // A node's screen area alone is not evidence of useful occlusion.
+ let scores=[0,0,0],total=0;
+ for(const {p,size} of sample){
+ const x0=Math.max(-1,p.x0),x1=Math.min(1,p.x1),y0=Math.max(-1,p.y0),y1=Math.min(1,p.y1);
+ if(x1<=x0||y1<=y0)continue;
+ total+=size;
+ const closer=bs.filter(b=>b.z<p.z0-.01);if(!closer.length)continue;
+ for(let k=0;k<3;k++){
+ const grid=[8,16,32][k],step=2/grid;
+ const x=(x0+x1)/2,y=(y0+y1)/2,ix=Math.min(grid-1,Math.max(0,Math.floor((x+1)/step))),iy=Math.min(grid-1,Math.max(0,Math.floor((y+1)/step)));
+ const a=-1+ix*step,d=-1+iy*step;
+ if(closer.some(b=>[[a,d],[a+step,d],[a,d+step],[a+step,d+step]].every(v=>insideFace(v,b))))scores[k]+=size;
+ }}
+ // Cost penalty is a provisional research heuristic, not measured GPU time.
+ const utility=scores.map((v,i)=>v-[12,30,70][i]);let best=0;for(let i=1;i<3;i++)if(utility[i]>utility[best])best=i;
+ const resolution=total&&utility[best]>0&&scores[best]>=total*.08?[8,16,32][best]:0;
+ return {resolution,faces:resolution?bs:[],probes,score:scores[best]??0};
+}
+function render(mode,yaw,height,timing=true,pose={}){let resolution=Number(mode.split('-')[1])||32;if(mode.startsWith('adaptive-'))mode='adaptive';const start=performance.now(),c=camera(yaw,height,pose),hierarchical=['tree','frustum-tree','adaptive','auto'].includes(mode);const decision=mode==='auto'?autoGrid(c):null;if(decision)resolution=decision.resolution;const candidates=mode==='adaptive'?adaptiveCandidates(c):null,bs=decision?decision.faces:mode==='adaptive'?(candidates.length?blockers(c,candidates):[]):(['on','grid','tree'].includes(mode)?blockers(c):[]),depth=(mode==='grid'||mode==='tree'||((mode==='adaptive'||mode==='auto')&&bs.length&&resolution))?depthGrid(bs,resolution):null,visible=[];let frustum=0,culled=0,checks=0;
 function visit(g){checks++;const p=project(g,c);if(!p){frustum+=g.size;return;}if((mode==='on'&&hidden(p,bs))||(depth&&gridHidden(p,depth,resolution))){culled+=g.size;return;}if(g.children){for(const child of g.children)visit(child);}else if(g.items){for(const item of g.items)visit(item);}else visible.push(g);}
 if(hierarchical){if(tree)visit(tree);}else for(const g of groups)visit(g);
 // Preserve baseline draw ordering for equal-depth fragments.
 if(hierarchical)visible.sort((a,b)=>a.order-b.order);
-const cpu=performance.now()-start;gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.71,.83,.9,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);for(const k of ['eye','right','up','forward'])gl.uniform3fv(uniforms[k],c[k]);gl.uniform2f(uniforms.scale,c.sx,c.sy);let q=null;if(timing&&ext&&pending.length<4){q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,q);}let vertices=0;for(const g of visible){gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12);}gl.drawArrays(gl.TRIANGLES,0,g.count);vertices+=g.count;}if(q){gl.endQuery(ext.TIME_ELAPSED_EXT);pending.push({q,mode,run:bench?.id,phase:bench?.phase,measured:!!bench&&bench.frames>=WARM});}return {cpu,submit:performance.now()-start,frustum,prunedBuildings:culled,gridActive:depth?1:0,checks,draws:visible.length,vertices};}
+const cpu=performance.now()-start;gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.71,.83,.9,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);for(const k of ['eye','right','up','forward'])gl.uniform3fv(uniforms[k],c[k]);gl.uniform2f(uniforms.scale,c.sx,c.sy);let q=null;if(timing&&ext&&pending.length<4){q=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,q);}let vertices=0;for(const g of visible){gl.bindBuffer(gl.ARRAY_BUFFER,g.buffer);for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12);}gl.drawArrays(gl.TRIANGLES,0,g.count);vertices+=g.count;}if(q){gl.endQuery(ext.TIME_ELAPSED_EXT);pending.push({q,mode,run:bench?.id,phase:bench?.phase,measured:!!bench&&bench.frames>=WARM});}return {cpu,submit:performance.now()-start,frustum,prunedBuildings:culled,gridActive:depth?1:0,gridResolution:depth?resolution:0,decisionProbes:decision?.probes??0,decisionScore:decision?.score??0,checks,draws:visible.length,vertices};}
 function poll(){if(!ext)return;const disjoint=gl.getParameter(ext.GPU_DISJOINT_EXT);if(disjoint){for(const p of pending)gl.deleteQuery(p.q);pending=[];gpu=null;return;}while(pending.length&&gl.getQueryParameter(pending[0].q,gl.QUERY_RESULT_AVAILABLE)){const p=pending.shift();gpu=gl.getQueryParameter(p.q,gl.QUERY_RESULT)/1e6;gl.deleteQuery(p.q);if(bench&&p.measured&&p.run===bench.id&&p.phase===bench.phase)bench.gpu.push(gpu);}}
 function resize(){const w=Math.max(1,Math.round(canvas.clientWidth)),h=Math.max(1,Math.round(canvas.clientHeight));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;if(bench){abort('画面サイズ変更により中断。再計測してください');}}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&bench){abort('バックグラウンド移動で中断。再計測してください');}last=0;});
-const MODES=['off','frustum-tree','adaptive-8','adaptive-16','adaptive-32'],COUNTS=[1600,3600],SCENES=[{name:'street',yaw:0,height:5,x:9,z:9,pitch:0},{name:'oblique',yaw:35,height:8,x:9,z:9,pitch:0},{name:'overhead',yaw:20,height:90,x:9,z:9,pitch:-55}],WARM=20,SAMPLES=60;
+const MODES=['off','frustum-tree','adaptive-8','adaptive-16','adaptive-32','auto'],COUNTS=[1600,3600],SCENES=[{name:'street',yaw:0,height:5,x:9,z:9,pitch:0},{name:'oblique',yaw:35,height:8,x:9,z:9,pitch:0},{name:'overhead',yaw:20,height:90,x:9,z:9,pitch:-55}],WARM=20,SAMPLES=60;
 let serial=0;
 function preparePhase(){const p=bench.plan[bench.phase];if(bench.count!==p.count){rebuild(p.count);bench.count=p.count;bench.groupCounts[p.count]=groups.length;}bench.frames=0;bench.rows=[];bench.gpu=[];}
 function restoreManual(){rebuild();last=0;}
@@ -88,13 +117,13 @@ function frame(t){
   if(bench.frames>WARM)bench.rows.push({...r,dt});
   if(bench.frames===WARM+SAMPLES){
    const mean=k=>bench.rows.reduce((s,v)=>s+v[k],0)/bench.rows.length;
-   bench.results.push({count:p.count,scene:p.name,mode,checks:mean('checks'),fps:1000/mean('dt'),cpu:mean('cpu'),submit:mean('submit'),draws:mean('draws'),vertices:mean('vertices'),gridActive:mean('gridActive'),gpu:bench.gpu.length?bench.gpu.reduce((s,v)=>s+v,0)/bench.gpu.length:null});
+   bench.results.push({count:p.count,scene:p.name,mode,checks:mean('checks'),fps:1000/mean('dt'),cpu:mean('cpu'),submit:mean('submit'),draws:mean('draws'),vertices:mean('vertices'),gridActive:mean('gridActive'),gridChoices:Object.fromEntries([0,8,16,32].map(n=>[n,bench.rows.filter(r=>r.gridResolution===n).length])),decisionProbes:mean('decisionProbes'),decisionScore:mean('decisionScore'),gpu:bench.gpu.length?bench.gpu.reduce((s,v)=>s+v,0)/bench.gpu.length:null});
    if(mode!=='off')bench.diff.push({count:p.count,scene:p.name,mode,...comparePixels(yaw,height,mode,p)});
    bench.phase++;
    if(bench.phase<bench.plan.length){if(bench.plan[bench.phase].count!==p.count)bench.motionDiff.push(motionCheck(p.count));preparePhase();}
    else{
     bench.motionDiff.push(motionCheck(p.count));
-    const report={version:8,conditions:{...bench.conditions,layout:'mixed-city',seed:71237,scenes:SCENES,grids:[8,16,32],wallSubdivisions:6,counts:COUNTS,actualBuildings:bench.groupCounts,meshLayout:'individual',warmFrames:WARM,sampleFrames:SAMPLES},results:bench.results.map(r=>{const base=bench.results.find(b=>b.count===r.count&&b.scene===r.scene&&b.mode==='off');if(!base||!Number.isFinite(r.count))throw Error('Missing matching baseline');return Object.fromEntries(Object.entries({...r,drawReduction:base.draws-r.draws,vertexReduction:base.vertices-r.vertices}).map(([k,v])=>[k,typeof v==='number'?Math.round(v*100)/100:v]));}),pixelDiff:bench.diff,motionDiff:bench.motionDiff};
+    const report={version:9,conditions:{...bench.conditions,layout:'mixed-city',seed:71237,scenes:SCENES,grids:[8,16,32],autoPolicy:'bounded-node-sample-v1',wallSubdivisions:6,counts:COUNTS,actualBuildings:bench.groupCounts,meshLayout:'individual',warmFrames:WARM,sampleFrames:SAMPLES},results:bench.results.map(r=>{const base=bench.results.find(b=>b.count===r.count&&b.scene===r.scene&&b.mode==='off');if(!base||!Number.isFinite(r.count))throw Error('Missing matching baseline');return Object.fromEntries(Object.entries({...r,drawReduction:base.draws-r.draws,vertexReduction:base.vertices-r.vertices}).map(([k,v])=>[k,typeof v==='number'?Math.round(v*100)/100:v]));}),pixelDiff:bench.diff,motionDiff:bench.motionDiff};
     $('result').textContent=JSON.stringify(report);bench=null;restoreManual();finishUI('計測完了！ 結果をコピーして送信',true);
    }
   }
@@ -103,8 +132,8 @@ function frame(t){
 }
 $('flip').onclick=()=>{$('yaw').value=((Number($('yaw').value)+360)%360)-180;};
 function finishUI(message,ready=false){$('progress').textContent=message;$('bench').disabled=false;$('copy').disabled=!ready;document.querySelectorAll('fieldset input,fieldset select,fieldset button').forEach(e=>e.disabled=false);}
-$('bench').onclick=()=>{if(bench||!signature)return;$('bench').disabled=true;$('copy').disabled=true;document.querySelectorAll('fieldset input,fieldset select,fieldset button').forEach(e=>e.disabled=true);bench={id:++serial,phase:0,plan:COUNTS.flatMap(count=>SCENES.flatMap(scene=>MODES.map(mode=>({...scene,count,mode})))),results:[],diff:[],motionDiff:[],groupCounts:{},conditions:{width:canvas.width,heightPixels:canvas.height}};$('result').textContent='比較中（2規模 × 3視点 × 5方式）';preparePhase();};
+$('bench').onclick=()=>{if(bench||!signature)return;$('bench').disabled=true;$('copy').disabled=true;document.querySelectorAll('fieldset input,fieldset select,fieldset button').forEach(e=>e.disabled=true);bench={id:++serial,phase:0,plan:COUNTS.flatMap(count=>SCENES.flatMap(scene=>MODES.map(mode=>({...scene,count,mode})))),results:[],diff:[],motionDiff:[],groupCounts:{},conditions:{width:canvas.width,heightPixels:canvas.height}};$('result').textContent='比較中（2規模 × 3視点 × 6方式）';preparePhase();};
 // Consecutive changed poses, no cached visibility. Compare each with baseline.
-function motionCheck(count){const results=[];const poses=Array.from({length:15},(_,i)=>({x:9+Math.sin(i*.5)*35,z:9+i*5,height:5+i*5,yaw:i*27-90,pitch:-i*3}));poses.push({x:9,z:9,height:5,yaw:0,pitch:0});for(const mode of ['adaptive-8','adaptive-16','adaptive-32']){let different=0,maxDifferent=0,frames=0,drawReduction=0;for(const p of poses){const d=comparePixels(p.yaw,p.height,mode,p);different+=d.different;maxDifferent=Math.max(maxDifferent,d.different);drawReduction+=d.drawReduction;frames++;}results.push({mode,frames,different,maxDifferent,drawReduction});}return {count,results};}
-function comparePixels(y,h,mode,pose={}){const a=new Uint8Array(canvas.width*canvas.height*4),b=new Uint8Array(a.length);const base=render('off',y,h,false,pose);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,a);const next=render(mode,y,h,false,pose);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,b);let diff=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])diff++;return {different:diff,total:a.length/4,drawReduction:base.draws-next.draws};}
+function motionCheck(count){const results=[];const poses=Array.from({length:15},(_,i)=>({x:9+Math.sin(i*.5)*35,z:9+i*5,height:5+i*5,yaw:i*27-90,pitch:-i*3}));poses.push({x:9,z:9,height:5,yaw:0,pitch:0});for(const mode of ['adaptive-8','adaptive-16','adaptive-32','auto']){let different=0,maxDifferent=0,frames=0,drawReduction=0,gridChoices={0:0,8:0,16:0,32:0};for(const p of poses){const d=comparePixels(p.yaw,p.height,mode,p);different+=d.different;maxDifferent=Math.max(maxDifferent,d.different);drawReduction+=d.drawReduction;gridChoices[d.gridResolution]++;frames++;}results.push({mode,frames,different,maxDifferent,drawReduction,gridChoices});}return {count,results};}
+function comparePixels(y,h,mode,pose={}){const a=new Uint8Array(canvas.width*canvas.height*4),b=new Uint8Array(a.length);const base=render('off',y,h,false,pose);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,a);const next=render(mode,y,h,false,pose);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,b);let diff=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])diff++;return {different:diff,total:a.length/4,drawReduction:base.draws-next.draws,gridResolution:next.gridResolution};}
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('result').textContent);$('progress').textContent='コピー完了！ チャットに貼り付けて送信';}catch{const range=document.createRange();range.selectNodeContents($('result'));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);$('progress').textContent='結果を選択しました。コピーして送信してください';}};requestAnimationFrame(frame);
