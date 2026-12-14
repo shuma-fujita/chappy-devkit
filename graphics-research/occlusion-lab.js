@@ -219,7 +219,7 @@ let shadowMemo=null,shadowPolicy={frame:0,choice:2,scores:[null,null,null]};
 function resetShadowPolicy(){shadowMemo=null;shadowPolicy={frame:0,choice:2,scores:[null,null,null]};}
 function chooseShadow(c,pose,visible,adaptive){
  const key=[...c.eye,...c.forward,...c.right,...c.up,c.sx,c.sy, ...lightDirection(pose)].join(',');
- if(shadowMemo&&shadowMemo.tree===tree&&shadowMemo.key===key&&shadowMemo.adaptive===adaptive&&shadowMemo.visible.length===visible.length&&visible.every((g,i)=>g===shadowMemo.visible[i])){
+ if((!adaptive||shadowPolicy.frame>=4)&&shadowMemo&&shadowMemo.tree===tree&&shadowMemo.key===key&&shadowMemo.adaptive===adaptive&&shadowMemo.visible.length===visible.length&&visible.every((g,i)=>g===shadowMemo.visible[i])){
   return {...shadowMemo.result,checks:0,cacheHit:1,updated:0};
  }
  let choice=2,updated=0;
