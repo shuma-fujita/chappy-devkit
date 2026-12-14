@@ -16,3 +16,5 @@ version 4: AA比較は現行型4x MSAA、新方式AAなし、新方式のFXAA系
 - [物理照明・散乱精度研究](physical-lighting/README.md)
 
 - [遮蔽カリング研究](occlusion-lab.html)：個別メッシュ1600/3600棟、固定SHAの現行Engine ShadowVolumePassを直接使用するZ-failステンシル影。全影維持と押出ボリュームの保守的な視錐台カリングを比較。簡易影色・太陽1光源。製品の照明処理とは異なる。
+
+ v14: 全押出視錐台判定に押出区間と受光範囲の光垂直投影を追加して比較。
