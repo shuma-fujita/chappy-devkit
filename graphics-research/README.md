@@ -15,4 +15,4 @@ version 4: AA比較は現行型4x MSAA、新方式AAなし、新方式のFXAA系
 
 - [物理照明・散乱精度研究](physical-lighting/README.md)
 
-- [遮蔽カリング研究](occlusion-lab.html)：個別メッシュ1600/3600棟、方向光の深度シャドウマップで建物描画と影生成の独立性を比較。静止・移動の性能、RGB差分、影drawを記録。製品のステンシル影とは別方式。GPU計測は対応端末のみ。
+- [遮蔽カリング研究](occlusion-lab.html)：個別メッシュ1600/3600棟、固定SHAの現行Engine ShadowVolumePassを直接使用するZ-failステンシル影。全影と可視物体のみの影を比較。簡易影色・太陽1光源。製品の照明処理とは異なる。
