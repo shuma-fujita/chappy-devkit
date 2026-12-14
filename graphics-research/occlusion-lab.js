@@ -15,22 +15,30 @@ const faces=[[0,4,6,2],[1,3,7,5],[0,1,5,4],[2,6,7,3],[0,2,3,1],[4,5,7,6]];
 // Subdivide opaque walls; no artificial hidden geometry or extra draw calls.
 function upload(boxes){const data=[];for(const b of boxes){const p=corners(b);faces.forEach((f,i)=>{const k=[.72,.85,.65,1,.8,.9][i],a=p[f[0]],u=p[f[1]].map((v,j)=>v-a[j]),v=p[f[3]].map((x,j)=>x-a[j]);const n=6;const point=(x,y)=>a.map((w,j)=>w+u[j]*x/n+v[j]*y/n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const q=[point(x,y),point(x+1,y),point(x+1,y+1),point(x,y+1)];const tint=b.color.map(w=>w*k*((i!==2&&i!==3&&(x+y)%3===0)?.87:1));for(const j of [0,1,2,0,2,3])data.push(...q[j],...tint);}});}const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {buffer,count:data.length/6};}
 function bounds(bs){return Object.fromEntries(['x','y','z'].flatMap(a=>[[a+'0',Math.min(...bs.map(b=>b[a+'0']))],[a+'1',Math.max(...bs.map(b=>b[a+'1']))]]));}
-function rebuild(n=Number($('count').value)){for(const g of groups)gl.deleteBuffer(g.buffer);objects=[];groups=[];const side=Math.ceil(Math.sqrt(n));for(let i=0;i<n;i++){const x=(i%side-Math.floor(side/2))*18,z=(Math.floor(i/side)-Math.floor(side/2))*18;const h=8+(i*73%29);objects.push({x0:x-6,x1:x+6,y0:0,y1:h,z0:z-6,z1:z+6,color:[.43+(i%5)*.055,.48,.55]});}
-// Guaranteed occlusion scene: replace nearby central blocks with an opaque broad facade.
-objects=objects.filter(b=>!(b.z0<57&&b.z1>15&&b.x0<65&&b.x1>-47));
-objects.push({x0:-45,x1:63,y0:0,y1:55,z0:30,z1:48,color:[.52,.62,.58]});
-occluders=objects.slice();
+// Reproducible synthetic mixed city: separated lots, variable footprints and heights.
+function rebuild(n=Number($('count').value),layout='mixed'){for(const g of groups)gl.deleteBuffer(g.buffer);objects=[];groups=[];const side=Math.ceil(Math.sqrt(n));
+ let seed=71237;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ for(let i=0;i<n;i++){const x=(i%side-Math.floor(side/2))*32,z=(Math.floor(i/side)-Math.floor(side/2))*32;
+ const w=layout==='mixed'?8+rand()*20:12,d=layout==='mixed'?8+rand()*20:12,h=layout==='mixed'?6+rand()**2*65:8+i*73%29;
+ const jx=layout==='mixed'?(rand()-.5)*(30-w):0,jz=layout==='mixed'?(rand()-.5)*(30-d):0;
+ objects.push({x0:x+jx-w/2,x1:x+jx+w/2,y0:0,y1:h,z0:z+jz-d/2,z1:z+jz+d/2,color:[.43+(i%5)*.055,.48,.55]});}
+ // Clear a street corridor and retain separate, opaque buildings on both sides.
+ objects=objects.filter(b=>!(b.x0<18&&b.x1>0&&b.z0<115&&b.z1>-90));
+ // Two staggered blocks, separated from the remaining lots and from each other.
+ const special=[{x0:-24,x1:0,z0:23,z1:43,y0:0,y1:35,color:[.52,.62,.58]},{x0:18,x1:43,z0:49,z1:73,y0:0,y1:49,color:[.58,.54,.48]}];
+ objects=objects.filter(b=>!special.some(q=>b.x0<q.x1&&b.x1>q.x0&&b.z0<q.z1&&b.z1>q.z0));objects.push(...special);
+ occluders=objects.slice();
  for(const obj of objects)groups.push({...obj,...upload([obj]),size:1,order:groups.length});
- tree=buildTree(groups);largeCandidates=occluders.filter(b=>Math.max(b.x1-b.x0,b.z1-b.z0)>=24&&b.y1-b.y0>=12);
+ tree=buildTree(groups);largeCandidates=occluders.filter(b=>Math.max(b.x1-b.x0,b.z1-b.z0)>=16&&b.y1-b.y0>=12);
 }
 // Static spatial hierarchy over actual draw groups; leaves retain existing buffers.
 function buildTree(items){if(!items.length)return null;const b=bounds(items),size=items.reduce((s,g)=>s+g.size,0);if(items.length<=4)return {...b,size,items};const axis=b.x1-b.x0>=b.z1-b.z0?'x':'z',sorted=items.slice().sort((a,b)=>(a[axis+'0']+a[axis+'1'])-(b[axis+'0']+b[axis+'1'])),mid=sorted.length>>1;return {...b,size,children:[buildTree(sorted.slice(0,mid)),buildTree(sorted.slice(mid))]};}
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
-function camera(yaw,height){const a=yaw*Math.PI/180,eye=[9,height,9],forward=[Math.sin(a),0,Math.cos(a)],right=[Math.cos(a),0,-Math.sin(a)],up=[0,1,0],sy=1/Math.tan(Math.PI/6),sx=sy/(canvas.width/canvas.height);return {eye,forward,right,up,sx,sy};}
-function project(b,c){const p=corners(b).map(v=>{const d=v.map((x,i)=>x-c.eye[i]);return [dot(d,c.right)*c.sx,d[1]*c.sy,dot(d,c.forward)];});if(p.every(v=>v[2]<=.1)||p.every(v=>v[0]<-v[2])||p.every(v=>v[0]>v[2])||p.every(v=>v[1]<-v[2])||p.every(v=>v[1]>v[2]))return null;if(p.some(v=>v[2]<=.1))return {near:true};return {x0:Math.min(...p.map(v=>v[0]/v[2])),x1:Math.max(...p.map(v=>v[0]/v[2])),y0:Math.min(...p.map(v=>v[1]/v[2])),y1:Math.max(...p.map(v=>v[1]/v[2])),z0:Math.min(...p.map(v=>v[2])),z1:Math.max(...p.map(v=>v[2]))};}
+function camera(yaw,height,pose={}){const a=yaw*Math.PI/180,p=(pose.pitch??0)*Math.PI/180,eye=[pose.x??9,height,pose.z??9],forward=[Math.sin(a)*Math.cos(p),Math.sin(p),Math.cos(a)*Math.cos(p)],right=[Math.cos(a),0,-Math.sin(a)],up=[-Math.sin(a)*Math.sin(p),Math.cos(p),-Math.cos(a)*Math.sin(p)],sy=1/Math.tan(Math.PI/6),sx=sy/(canvas.width/canvas.height);return {eye,forward,right,up,sx,sy};}
+function project(b,c){const p=corners(b).map(v=>{const d=v.map((x,i)=>x-c.eye[i]);return [dot(d,c.right)*c.sx,dot(d,c.up)*c.sy,dot(d,c.forward)];});if(p.every(v=>v[2]<=.1)||p.every(v=>v[0]<-v[2])||p.every(v=>v[0]>v[2])||p.every(v=>v[1]<-v[2])||p.every(v=>v[1]>v[2]))return null;if(p.some(v=>v[2]<=.1))return {near:true};return {x0:Math.min(...p.map(v=>v[0]/v[2])),x1:Math.max(...p.map(v=>v[0]/v[2])),y0:Math.min(...p.map(v=>v[1]/v[2])),y1:Math.max(...p.map(v=>v[1]/v[2])),z0:Math.min(...p.map(v=>v[2])),z1:Math.max(...p.map(v=>v[2]))};}
 // A single planar opaque box face must cover the complete projected target.
 // Strict depth separation and a pixel margin prevent false-positive culls.
-function blockers(c,candidates=occluders){const out=[];for(const b of candidates){if(Math.hypot(Math.max(b.x0-c.eye[0],0,c.eye[0]-b.x1),Math.max(b.z0-c.eye[2],0,c.eye[2]-b.z1))>140)continue;const p=corners(b);for(const f of faces){const axis=[0,1,2].find(k=>f.every(j=>p[j][k]===p[f[0]][k]));const plane=p[f[0]][axis];if(c.eye[axis]>=b[['x','y','z'][axis]+'0']&&c.eye[axis]<=b[['x','y','z'][axis]+'1'])continue;if(Math.abs(plane-c.eye[axis])>Math.min(Math.abs(b[['x','y','z'][axis]+'0']-c.eye[axis]),Math.abs(b[['x','y','z'][axis]+'1']-c.eye[axis]))+1e-8)continue;const q=f.map(j=>{const d=p[j].map((v,k)=>v-c.eye[k]);const z=dot(d,c.forward);return [dot(d,c.right)*c.sx/z,d[1]*c.sy/z,z];});if(q.some(v=>v[2]<=.1))continue;const z=Math.max(...q.map(v=>v[2]));if(z>140)continue;const area=q.reduce((s,v,i)=>s+v[0]*q[(i+1)%4][1]-v[1]*q[(i+1)%4][0],0);if(Math.abs(area)<.004)continue;out.push({q,z,sign:Math.sign(area),area:Math.abs(area)});}}return out.sort((a,b)=>b.area-a.area).slice(0,32);}
+function blockers(c,candidates=occluders){const out=[];for(const b of candidates){if(Math.hypot(Math.max(b.x0-c.eye[0],0,c.eye[0]-b.x1),Math.max(b.z0-c.eye[2],0,c.eye[2]-b.z1))>140)continue;const p=corners(b);for(const f of faces){const axis=[0,1,2].find(k=>f.every(j=>p[j][k]===p[f[0]][k]));const plane=p[f[0]][axis];if(c.eye[axis]>=b[['x','y','z'][axis]+'0']&&c.eye[axis]<=b[['x','y','z'][axis]+'1'])continue;if(Math.abs(plane-c.eye[axis])>Math.min(Math.abs(b[['x','y','z'][axis]+'0']-c.eye[axis]),Math.abs(b[['x','y','z'][axis]+'1']-c.eye[axis]))+1e-8)continue;const q=f.map(j=>{const d=p[j].map((v,k)=>v-c.eye[k]);const z=dot(d,c.forward);return [dot(d,c.right)*c.sx/z,dot(d,c.up)*c.sy/z,z];});if(q.some(v=>v[2]<=.1))continue;const z=Math.max(...q.map(v=>v[2]));if(z>140)continue;const area=q.reduce((s,v,i)=>s+v[0]*q[(i+1)%4][1]-v[1]*q[(i+1)%4][0],0);if(Math.abs(area)<.004)continue;out.push({q,z,sign:Math.sign(area),area:Math.abs(area)});}}return out.sort((a,b)=>b.area-a.area).slice(0,32);}
 function hidden(p,bs){if(p.near)return false;const m=4/Math.min(canvas.width,canvas.height);return bs.some(b=>b.z<p.z0-.01&&[[p.x0-m,p.y0-m],[p.x0-m,p.y1+m],[p.x1+m,p.y0-m],[p.x1+m,p.y1+m]].every(v=>b.q.every((a,i)=>{const d=b.q[(i+1)%4];return b.sign*((d[0]-a[0])*(v[1]-a[1])-(d[1]-a[1])*(v[0]-a[0]))>0;})));}
 // Conservative software depth grid: a cell is covered only if all four
 // corners are inside one opaque face. Store its farthest depth, not nearest.
@@ -43,8 +51,17 @@ function depthGrid(bs,GRID){const data=new Float32Array(GRID*GRID);data.fill(Inf
 function gridHidden(p,data,GRID){if(p.near)return false;const step=2/GRID,m=4/Math.min(canvas.width,canvas.height),x0=Math.max(0,Math.floor((p.x0-m+1)/step)),x1=Math.min(GRID-1,Math.floor((p.x1+m+1)/step)),y0=Math.max(0,Math.floor((p.y0-m+1)/step)),y1=Math.min(GRID-1,Math.floor((p.y1+m+1)/step));if(x0>x1||y0>y1)return false;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(!(data[y*GRID+x]<p.z0-.01))return false;return true;}
 // Adaptive heuristic: cheaply inspect large nearby opaque boxes only. A false
 // negative merely disables optimization; a positive still requires conservative grid tests.
-function adaptiveCandidates(c){const out=[];for(const b of largeCandidates){const w=b.x1-b.x0,d=b.z1-b.z0,h=b.y1-b.y0;if(Math.max(w,d)<24||h<12)continue;if(c.eye[1]>b.y1+5)continue;const p=project(b,c);if(!p||p.near||p.z0>100)continue;const coverage=Math.max(0,Math.min(1,p.x1)-Math.max(-1,p.x0))*Math.max(0,Math.min(1,p.y1)-Math.max(-1,p.y0))/4;if(coverage>=.2)out.push(b);}return out;}
-function render(mode,yaw,height,timing=true){const resolution=Number(mode.split('-')[1])||32;if(mode.startsWith('adaptive-'))mode='adaptive';const start=performance.now(),c=camera(yaw,height),hierarchical=['tree','frustum-tree','adaptive'].includes(mode),candidates=mode==='adaptive'?adaptiveCandidates(c):null,bs=mode==='adaptive'?(candidates.length?blockers(c,candidates):[]):(['on','grid','tree'].includes(mode)?blockers(c):[]),depth=(mode==='grid'||mode==='tree'||(mode==='adaptive'&&bs.length))?depthGrid(bs,resolution):null,visible=[];let frustum=0,culled=0,checks=0;
+// Rank nearby genuine opaque boxes by projected coverage. Multiple candidates
+// may cover distinct cells. No box union is ever treated as opaque.
+function adaptiveCandidates(c){const out=[];for(const b of largeCandidates){
+ if(Math.max(b.x0-c.eye[0],0,c.eye[0]-b.x1)>100||Math.max(b.z0-c.eye[2],0,c.eye[2]-b.z1)>100)continue;
+ const p=project(b,c);if(!p||p.near||p.z0>100)continue;
+ const coverage=Math.max(0,Math.min(1,p.x1)-Math.max(-1,p.x0))*Math.max(0,Math.min(1,p.y1)-Math.max(-1,p.y0))/4;
+ if(coverage>=.025)out.push({b,coverage});
+ }out.sort((a,b)=>b.coverage-a.coverage);const top=out.slice(0,8);
+ return top.reduce((sum,v)=>sum+v.coverage,0)>=.15?top.map(v=>v.b):[];
+}
+function render(mode,yaw,height,timing=true,pose={}){const resolution=Number(mode.split('-')[1])||32;if(mode.startsWith('adaptive-'))mode='adaptive';const start=performance.now(),c=camera(yaw,height,pose),hierarchical=['tree','frustum-tree','adaptive'].includes(mode),candidates=mode==='adaptive'?adaptiveCandidates(c):null,bs=mode==='adaptive'?(candidates.length?blockers(c,candidates):[]):(['on','grid','tree'].includes(mode)?blockers(c):[]),depth=(mode==='grid'||mode==='tree'||(mode==='adaptive'&&bs.length))?depthGrid(bs,resolution):null,visible=[];let frustum=0,culled=0,checks=0;
 function visit(g){checks++;const p=project(g,c);if(!p){frustum+=g.size;return;}if((mode==='on'&&hidden(p,bs))||(depth&&gridHidden(p,depth,resolution))){culled+=g.size;return;}if(g.children){for(const child of g.children)visit(child);}else if(g.items){for(const item of g.items)visit(item);}else visible.push(g);}
 if(hierarchical){if(tree)visit(tree);}else for(const g of groups)visit(g);
 // Preserve baseline draw ordering for equal-depth fragments.
@@ -53,7 +70,7 @@ const cpu=performance.now()-start;gl.viewport(0,0,canvas.width,canvas.height);gl
 function poll(){if(!ext)return;const disjoint=gl.getParameter(ext.GPU_DISJOINT_EXT);if(disjoint){for(const p of pending)gl.deleteQuery(p.q);pending=[];gpu=null;return;}while(pending.length&&gl.getQueryParameter(pending[0].q,gl.QUERY_RESULT_AVAILABLE)){const p=pending.shift();gpu=gl.getQueryParameter(p.q,gl.QUERY_RESULT)/1e6;gl.deleteQuery(p.q);if(bench&&p.measured&&p.run===bench.id&&p.phase===bench.phase)bench.gpu.push(gpu);}}
 function resize(){const w=Math.max(1,Math.round(canvas.clientWidth)),h=Math.max(1,Math.round(canvas.clientHeight));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;if(bench){abort('画面サイズ変更により中断。再計測してください');}}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&bench){abort('バックグラウンド移動で中断。再計測してください');}last=0;});
-const MODES=['off','frustum-tree','adaptive-8','adaptive-16','adaptive-32'],COUNTS=[1600,3600],SCENES=[{name:'front',yaw:0,height:5},{name:'oblique',yaw:45,height:5},{name:'high',yaw:0,height:90}],WARM=20,SAMPLES=60;
+const MODES=['off','frustum-tree','adaptive-8','adaptive-16','adaptive-32'],COUNTS=[1600,3600],SCENES=[{name:'street',yaw:0,height:5,x:9,z:9,pitch:0},{name:'oblique',yaw:35,height:8,x:9,z:9,pitch:0},{name:'overhead',yaw:20,height:90,x:9,z:9,pitch:-55}],WARM=20,SAMPLES=60;
 let serial=0;
 function preparePhase(){const p=bench.plan[bench.phase];if(bench.count!==p.count){rebuild(p.count);bench.count=p.count;bench.groupCounts[p.count]=groups.length;}bench.frames=0;bench.rows=[];bench.gpu=[];}
 function restoreManual(){rebuild();last=0;}
@@ -64,20 +81,20 @@ function frame(t){
  poll();const dt=last?t-last:0;last=t;avg=avg?avg*.9+dt*.1:dt;
  if(!bench&&$('spin').checked)$('yaw').value=((Number($('yaw').value)+dt*.025+180)%360)-180;
  const p=bench?.plan[bench.phase],mode=p?.mode??$('mode').value,yaw=p?.yaw??Number($('yaw').value),height=p?.height??Number($('height').value);
- const r=render(mode,yaw,height);
+ const r=render(mode,yaw,height,true,p??{});
  $('stats').textContent=mode+' | '+(1000/avg).toFixed(1)+' FPS / CPU '+r.submit.toFixed(2)+' ms / Draw '+r.draws+' / 頂点 '+r.vertices;
  if(bench){
   bench.frames++;$('progress').textContent='計測中 '+(bench.phase+1)+'/'+bench.plan.length+' '+p.count+' / '+p.name+' / '+mode+' '+Math.floor((bench.phase*(WARM+SAMPLES)+bench.frames)/(bench.plan.length*(WARM+SAMPLES))*100)+'%';
   if(bench.frames>WARM)bench.rows.push({...r,dt});
   if(bench.frames===WARM+SAMPLES){
    const mean=k=>bench.rows.reduce((s,v)=>s+v[k],0)/bench.rows.length;
-   bench.results.push({batch:p.batch,scene:p.name,mode,checks:mean('checks'),fps:1000/mean('dt'),cpu:mean('cpu'),submit:mean('submit'),draws:mean('draws'),vertices:mean('vertices'),gridActive:mean('gridActive'),gpu:bench.gpu.length?bench.gpu.reduce((s,v)=>s+v,0)/bench.gpu.length:null});
-   if(mode!=='off')bench.diff.push({batch:p.batch,scene:p.name,mode,...comparePixels(yaw,height,mode)});
+   bench.results.push({count:p.count,scene:p.name,mode,checks:mean('checks'),fps:1000/mean('dt'),cpu:mean('cpu'),submit:mean('submit'),draws:mean('draws'),vertices:mean('vertices'),gridActive:mean('gridActive'),gpu:bench.gpu.length?bench.gpu.reduce((s,v)=>s+v,0)/bench.gpu.length:null});
+   if(mode!=='off')bench.diff.push({count:p.count,scene:p.name,mode,...comparePixels(yaw,height,mode,p)});
    bench.phase++;
    if(bench.phase<bench.plan.length){if(bench.plan[bench.phase].count!==p.count)bench.motionDiff.push(motionCheck(p.count));preparePhase();}
    else{
     bench.motionDiff.push(motionCheck(p.count));
-    const report={version:7,conditions:{...bench.conditions,grids:[8,16,32],wallSubdivisions:6,counts:COUNTS,actualBuildings:bench.groupCounts,meshLayout:'individual',warmFrames:WARM,sampleFrames:SAMPLES},results:bench.results.map(r=>{const base=bench.results.find(b=>b.count===r.count&&b.scene===r.scene&&b.mode==='off');return Object.fromEntries(Object.entries({...r,drawReduction:base.draws-r.draws,vertexReduction:base.vertices-r.vertices}).map(([k,v])=>[k,typeof v==='number'?Math.round(v*100)/100:v]));}),pixelDiff:bench.diff,motionDiff:bench.motionDiff};
+    const report={version:8,conditions:{...bench.conditions,layout:'mixed-city',seed:71237,scenes:SCENES,grids:[8,16,32],wallSubdivisions:6,counts:COUNTS,actualBuildings:bench.groupCounts,meshLayout:'individual',warmFrames:WARM,sampleFrames:SAMPLES},results:bench.results.map(r=>{const base=bench.results.find(b=>b.count===r.count&&b.scene===r.scene&&b.mode==='off');if(!base||!Number.isFinite(r.count))throw Error('Missing matching baseline');return Object.fromEntries(Object.entries({...r,drawReduction:base.draws-r.draws,vertexReduction:base.vertices-r.vertices}).map(([k,v])=>[k,typeof v==='number'?Math.round(v*100)/100:v]));}),pixelDiff:bench.diff,motionDiff:bench.motionDiff};
     $('result').textContent=JSON.stringify(report);bench=null;restoreManual();finishUI('計測完了！ 結果をコピーして送信',true);
    }
   }
@@ -86,8 +103,8 @@ function frame(t){
 }
 $('flip').onclick=()=>{$('yaw').value=((Number($('yaw').value)+360)%360)-180;};
 function finishUI(message,ready=false){$('progress').textContent=message;$('bench').disabled=false;$('copy').disabled=!ready;document.querySelectorAll('fieldset input,fieldset select,fieldset button').forEach(e=>e.disabled=false);}
-$('bench').onclick=()=>{if(bench||!signature)return;$('bench').disabled=true;$('copy').disabled=true;document.querySelectorAll('fieldset input,fieldset select,fieldset button').forEach(e=>e.disabled=true);bench={id:++serial,phase:0,plan:COUNTS.flatMap(count=>SCENES.flatMap(scene=>MODES.map(mode=>({...scene,count,mode})))),results:[],diff:[],motionDiff:[],groupCounts:{},conditions:{count:$('count').value,width:canvas.width,heightPixels:canvas.height}};$('result').textContent='比較中（2規模 × 3視点 × 5方式）';preparePhase();};
+$('bench').onclick=()=>{if(bench||!signature)return;$('bench').disabled=true;$('copy').disabled=true;document.querySelectorAll('fieldset input,fieldset select,fieldset button').forEach(e=>e.disabled=true);bench={id:++serial,phase:0,plan:COUNTS.flatMap(count=>SCENES.flatMap(scene=>MODES.map(mode=>({...scene,count,mode})))),results:[],diff:[],motionDiff:[],groupCounts:{},conditions:{width:canvas.width,heightPixels:canvas.height}};$('result').textContent='比較中（2規模 × 3視点 × 5方式）';preparePhase();};
 // Consecutive changed poses, no cached visibility. Compare each with baseline.
-function motionCheck(count){const results=[];for(const mode of ['adaptive-8','adaptive-16','adaptive-32']){let different=0,maxDifferent=0,frames=0;for(const yaw of [0,30,60,90,120,150,180,-150,-90,-45,0]){const d=comparePixels(yaw,5,mode);different+=d.different;maxDifferent=Math.max(maxDifferent,d.different);frames++;}results.push({mode,frames,different,maxDifferent});}return {count,results};}
-function comparePixels(y,h,mode){const a=new Uint8Array(canvas.width*canvas.height*4),b=new Uint8Array(a.length);render('off',y,h,false);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,a);render(mode,y,h,false);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,b);let diff=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])diff++;return {different:diff,total:a.length/4};}
+function motionCheck(count){const results=[];const poses=Array.from({length:15},(_,i)=>({x:9+Math.sin(i*.5)*35,z:9+i*5,height:5+i*5,yaw:i*27-90,pitch:-i*3}));poses.push({x:9,z:9,height:5,yaw:0,pitch:0});for(const mode of ['adaptive-8','adaptive-16','adaptive-32']){let different=0,maxDifferent=0,frames=0,drawReduction=0;for(const p of poses){const d=comparePixels(p.yaw,p.height,mode,p);different+=d.different;maxDifferent=Math.max(maxDifferent,d.different);drawReduction+=d.drawReduction;frames++;}results.push({mode,frames,different,maxDifferent,drawReduction});}return {count,results};}
+function comparePixels(y,h,mode,pose={}){const a=new Uint8Array(canvas.width*canvas.height*4),b=new Uint8Array(a.length);const base=render('off',y,h,false,pose);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,a);const next=render(mode,y,h,false,pose);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,b);let diff=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])diff++;return {different:diff,total:a.length/4,drawReduction:base.draws-next.draws};}
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('result').textContent);$('progress').textContent='コピー完了！ チャットに貼り付けて送信';}catch{const range=document.createRange();range.selectNodeContents($('result'));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);$('progress').textContent='結果を選択しました。コピーして送信してください';}};requestAnimationFrame(frame);
