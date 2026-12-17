@@ -150,6 +150,11 @@
       "id": "a174cbe2-cdfe-4195-a931-ad899fc72b72",
       "brand": "郵便局",
       "domain": "post.japanpost.jp"
+    },
+    {
+      "id": "b789ddf3-e240-480c-9a6b-9b04fe8664c0",
+      "brand": "",
+      "domain": "cyber.promise.co.jp"
     }
   ]
 }
