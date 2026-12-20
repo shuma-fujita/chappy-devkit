@@ -155,6 +155,11 @@
       "id": "b789ddf3-e240-480c-9a6b-9b04fe8664c0",
       "brand": "プロミス",
       "domain": "cyber.promise.co.jp"
+    },
+    {
+      "id": "790b7df1-d0d7-45e8-94fc-3b35f2f144c0",
+      "brand": "イトーヨーカドー",
+      "domain": "itoyokado.co.jp"
     }
   ]
 }
