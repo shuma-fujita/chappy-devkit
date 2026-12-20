@@ -1,0 +1,17 @@
+{
+  "id": "5201532c-ffd7-480b-8d0f-a2cde3c774c0",
+  "brand": "キテミテマツド",
+  "domain": "kitemite.co.jp",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-20T05:54:33.704Z",
+  "updatedAt": "2026-12-20T05:54:33.704Z",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
+      "width": 300,
+      "height": 47,
+      "source": "https://kitemite.co.jp/core/wp-content/themes/kitemite_2019/img/logo-black.svg"
+    }
+  }
+}
