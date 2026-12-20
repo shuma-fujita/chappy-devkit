@@ -1,0 +1,17 @@
+{
+  "id": "ff5575a9-c84e-4b1f-ac21-63d22e9e7e30",
+  "brand": "ゴンチャ",
+  "domain": "gongcha.co.jp",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-20T06:36:16.212Z",
+  "updatedAt": "2026-12-20T06:36:16.212Z",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
+      "width": 122,
+      "height": 150,
+      "source": "https://www.gongcha.co.jp/wp-content/themes/gongcha/img/common/icon_logo.svg"
+    }
+  }
+}
