@@ -107,6 +107,6 @@ SVGは許可要素・属性の制限を行い、スクリプト・外部参照�
 ソースの構文チェックは行ったが、GitHub認証・実画像アップロード・コミット・GitHub Pages配信・iOS Safariの実機PASSは未実施。これらの確認前に本番運用を保証しない。Komorebiは本ツールに依存しない。
 
 ### SVGマスク・ドロップシャドウ
-アップロードではマスクの座標系と `mask-type:alpha` / `mask-type:luminance` のインライン指定、SVG内部参照のフィルター、`feFlood`・`feColorMatrix`・`feOffset`・`feGaussianBlur`・`feComposite`・`feBlend` の限定した描画属性を許可する。任意のインラインCSS・外部参照・外部画像フィルターは許可しない。SVG直接Reverseの対応範囲は拡張しない。
+アップロードではマスクの座標系と `mask-type:alpha` / `mask-type:luminance` のインライン指定、SVG内部参照のフィルター、`feFlood`・`feColorMatrix`・`feOffset`・`feGaussianBlur`・`feComposite`・`feBlend` の限定した描画属性を許可する。任意のインラインCSS・外部参照・外部画像フィルターは許可しない。マスク・フィルターのSVG直接Reverseは未対応。安全な内部clipPath参照は共通処理で保持する。
 
-Reverse共通モジュールの参照先は komorebi-world の固定SHA `c235e5e3f67e6a377457597ae648a5fb8dc90c90`。World更新時に必要に応じて参照を更新する。Registryの保存先・認証設定は変更しない。
+Reverse共通モジュールの参照先は komorebi-world の固定SHA `71e9b86ed923ca02f226eecb402f46dc4a25c443`。World更新時に必要に応じて参照を更新する。Registryの保存先・認証設定は変更しない。
