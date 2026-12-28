@@ -1,0 +1,17 @@
+{
+  "id": "382e1efa-cf37-4f63-9c08-e949b6ce6433",
+  "brand": "無印良品",
+  "domain": "muji.com",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-28T05:02:06.694Z",
+  "updatedAt": "2026-12-28T05:02:06.694Z",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
+      "width": 125,
+      "height": 20,
+      "source": "https://www.muji.com/jp/ja/special-feature/store-top/common/sf-design/img/logo-muji.svg"
+    }
+  }
+}

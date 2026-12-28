@@ -200,6 +200,11 @@
       "id": "5c705ecc-ba57-41d6-b1e1-948207857ae9",
       "brand": "スターバックスコーヒー",
       "domain": "starbucks.co.jp"
+    },
+    {
+      "id": "382e1efa-cf37-4f63-9c08-e949b6ce6433",
+      "brand": "無印良品",
+      "domain": "muji.com"
     }
   ]
 }
