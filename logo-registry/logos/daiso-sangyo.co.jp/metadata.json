@@ -1,0 +1,17 @@
+{
+  "id": "1c7bacf7-f08b-4cb9-b915-4d3d1d86fc2e",
+  "brand": "ダイソー",
+  "domain": "daiso-sangyo.co.jp",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-28T07:09:32.934Z",
+  "updatedAt": "2026-12-28T07:09:32.934Z",
+  "logos": {
+    "horizontal": {
+      "ext": "svg",
+      "width": 300,
+      "height": 93,
+      "source": "https://www.daiso-sangyo.co.jp/wp-content/themes/daiso-co-html/vendor/top/img/header_logo_w.svg"
+    }
+  }
+}
