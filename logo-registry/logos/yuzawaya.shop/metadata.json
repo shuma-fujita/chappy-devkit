@@ -1,0 +1,17 @@
+{
+  "id": "638a739f-37a4-4ea2-ba4a-37ad3ad3f3b6",
+  "brand": "ユザワヤ",
+  "domain": "yuzawaya.shop",
+  "qid": "",
+  "rights": "",
+  "createdAt": "2026-12-28T06:40:24.850Z",
+  "updatedAt": "2026-12-28T06:40:24.850Z",
+  "logos": {
+    "symbol": {
+      "ext": "jpg",
+      "width": 1200,
+      "height": 1200,
+      "source": "https://www.maruiimai.mistore.jp/content/dam/isetan_mitsukoshi/site/maruiimai_s/shops/other/other_shops/yuzawaya.jpg"
+    }
+  }
+}
