@@ -47,7 +47,7 @@ const mockAssets=new Map();
 const simulatorSessions=new Map();
 // Use the actual Komorebi P154 reverse implementation for reference previews.
 // Neither image bytes nor configuration are saved by this preview.
-const KOMOREBI_REVERSE_URL='https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@71e9b86ed923ca02f226eecb402f46dc4a25c443/komorebi3d/maps/logo-color-reverse.js';
+const KOMOREBI_REVERSE_URL='https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@0c21d195dda1afe5328bf258398ec23ee36ac1f9/komorebi3d/maps/logo-color-reverse.js';
 let sharedReversePromise=null,sharedReverseUtils=null;
 function loadSharedReverse(){
  if(!sharedReversePromise)sharedReversePromise=import(KOMOREBI_REVERSE_URL).then(module=>{
@@ -186,7 +186,7 @@ function grid(root,images,links,edit=false,sample=false,onSelect=null,reference=
   const paintBackground=()=>{
    // Match the full preview surface to the shared reverse result when no
    // override is chosen; an untouched transparent image retains checkerboard.
-   const color=reversed&&vectorResult?(vectorCutout?null:reverseBackground):previewBackground||(reversed?reverseBackground:null);
+   const color=previewBackground||(reversed?reverseBackground:null);
    if(color){
     p.style.background=color;
     p.dataset.previewBackground='custom';

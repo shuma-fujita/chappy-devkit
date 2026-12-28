@@ -109,4 +109,6 @@ SVGは許可要素・属性の制限を行い、スクリプト・外部参照�
 ### SVGマスク・ドロップシャドウ
 アップロードではマスクの座標系と `mask-type:alpha` / `mask-type:luminance` のインライン指定、SVG内部参照のフィルター、`feFlood`・`feColorMatrix`・`feOffset`・`feGaussianBlur`・`feComposite`・`feBlend` の限定した描画属性を許可する。任意のインラインCSS・外部参照・外部画像フィルターは許可しない。マスク・フィルターのSVG直接Reverseは未対応。安全な内部clipPath参照は共通処理で保持する。
 
-Reverse共通モジュールの参照先は komorebi-world の固定SHA `71e9b86ed923ca02f226eecb402f46dc4a25c443`。World更新時に必要に応じて参照を更新する。Registryの保存先・認証設定は変更しない。
+Reverseは元の背景色と主要ロゴ色を交換し、透明背景の既定文字色は白（ラスタと同じ）。手動背景色は交換後の背景にのみ適用する。
+
+Reverse共通モジュールの参照先は komorebi-world の固定SHA `0c21d195dda1afe5328bf258398ec23ee36ac1f9`。World更新時に必要に応じて参照を更新する。Registryの保存先・認証設定は変更しない。
