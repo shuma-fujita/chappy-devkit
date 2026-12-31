@@ -1,6 +1,6 @@
 # 🛠️ Chappy Devkit｜開発支援ツール
 
-Komorebiなどの開発で必要に応じて使う**独立した補助ツール集**。ルート直下は **9つのツール名フォルダとこのREADMEだけ**。各ツールのコード・使い方・テスト・検証結果は各フォルダで管理する。
+Komorebiなどの開発で必要に応じて使う**独立した補助ツール集**。ルート直下は **10個のツール名フォルダとこのREADMEだけ**。各ツールのコード・使い方・テスト・検証結果は各フォルダで管理する。
 
 | ツール名 | 役割 | そのツールの検証結果・観測記録 |
 | --- | --- | --- |
@@ -13,6 +13,7 @@ Komorebiなどの開発で必要に応じて使う**独立した補助ツール�
 | [logo-registry](logo-registry/README.md) | ブランドロゴの検索・登録・管理（共通UI・GitHub保存） | [プロダクト版](logo-registry/index.html) / [モック版](logo-registry/mock.html) |
 | [graphics-research](graphics-research/README.md) | 影・描画バッファ・性能の独立研究 | [研究ページ](graphics-research/index.html) / [検証結果](graphics-research/validation/README.md) |
 | [controller-research](controller-research/README.md) | Playのカメラ操作調整・慣性発動診断 | [調整・診断画面](controller-research/index.html) / [検証状況](controller-research/validation/README.md) |
+| [mvt-lab](mvt-lab/README.md) | XYZ MVTのZIP読込・タイル境界・地物診断 | [検証ページ](mvt-lab/index.html) |
 
 ## 運用ルール
 
