@@ -1,4 +1,4 @@
-const W='https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@e79ba343600c18f05460f3890f3cba2ac60495ce/komorebi3d/';
+const W='https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-world@de0ceb92316fddbf000ba7f2fb2b70facdd9eaa5/komorebi3d/';
 const E='https://cdn.jsdelivr.net/gh/shuma-fujita/komorebi-engine@017111601ca5a63ab19f97de1f2d9236aa9612ed/engine/graphics/renderer/';
 const SHA='9e9257e6c33373be7025744e89092dd5ebe77b21';
 const $=id=>document.getElementById(id),canvas=$('map'),log=[];
@@ -27,7 +27,7 @@ canvas.addEventListener('wheel',e=>{if(ready){e.preventDefault();zoom(Math.exp(M
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(log.join('\n'));$('copy').textContent='コピー済み'}catch{const r=document.createRange();r.selectNodeContents($('status'));const s=getSelection();s.removeAllRanges();s.addRange(r)}};
 addEventListener('pagehide',cleanup,{once:true});
 async function run(){
- report('MVT専用 v2 / 旧JSONなし / '+navigator.userAgent);
+ report('MVT専用 v4 / 旧JSONなし / '+navigator.userAgent);
  const modules=[['MVT loader',W+'maps/mvt-loader.js'],['XYZ grid',W+'maps/xyz-mvt-grid.js'],['MVT build input',W+'maps/mvt-build-input.js'],['World map builder',W+'maps/map-builder.js'],['World coordinates',W+'maps/map-coordinates.js'],['Engine factory',E+'RendererFactory.js'],['Engine snapshot',E+'MeshRenderSnapshot.js'],['World daylight',W+'daylight.js'],['World facade',W+'maps/map-facade-textures.js']];
  async function probe([label,url]){
   try{const m=await import(url);report('IMPORT OK '+label);return m}
@@ -43,7 +43,7 @@ async function run(){
  if(failed.length)throw Error('Module imports failed: '+failed.join(', '));
  const [{openMvtSnapshot},{xyzAt},{prepareMvtBuildInput},{createMapBuildSteps},{createMapCoordinates},{createRenderer},{createMeshGeometry,createMeshRenderSnapshot},{createDaylightController},{createMapFacadeTextureLayer,prepareFacadeImageMetadata}]=results.map(r=>r.value);
  if(disposed)return;renderSnapshot=createMeshRenderSnapshot;
- report('共通World・Engineモジュール読込 OK');
+ report('共通World・Engineモジュール読込 OK / World de0ceb92316fddbf000ba7f2fb2b70facdd9eaa5');
  const lat=35.78444,lon=139.90061,{x,y}=xyzAt(lat,lon);
  const snapshot=await openMvtSnapshot({publicationSha:SHA,signal:controller.signal});
  report('配信SHA '+snapshot.publicationSha+' / XYZ 15/'+x+'/'+y);
