@@ -27,9 +27,21 @@ canvas.addEventListener('wheel',e=>{if(ready){e.preventDefault();zoom(Math.exp(M
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(log.join('\n'));$('copy').textContent='コピー済み'}catch{const r=document.createRange();r.selectNodeContents($('status'));const s=getSelection();s.removeAllRanges();s.addRange(r)}};
 addEventListener('pagehide',cleanup,{once:true});
 async function run(){
- report('MVT専用 / 旧JSONなし / '+navigator.userAgent);
- const [{openMvtSnapshot},{xyzAt},{prepareMvtBuildInput},{createMapBuildSteps},{createMapCoordinates},{createRenderer},{createMeshGeometry,createMeshRenderSnapshot},{createWorldEnvironment},{createMapFacadeTextureLayer,prepareFacadeImageMetadata}]=await Promise.all([
- import(W+'maps/mvt-loader.js'),import(W+'maps/xyz-mvt-grid.js'),import(W+'maps/mvt-build-input.js'),import(W+'maps/map-builder.js'),import(W+'maps/map-coordinates.js'),import(E+'RendererFactory.js'),import(E+'MeshRenderSnapshot.js'),import(W+'world-environment.js'),import(W+'maps/map-facade-textures.js')]);
+ report('MVT専用 v2 / 旧JSONなし / '+navigator.userAgent);
+ const modules=[['MVT loader',W+'maps/mvt-loader.js'],['XYZ grid',W+'maps/xyz-mvt-grid.js'],['MVT build input',W+'maps/mvt-build-input.js'],['World map builder',W+'maps/map-builder.js'],['World coordinates',W+'maps/map-coordinates.js'],['Engine factory',E+'RendererFactory.js'],['Engine snapshot',E+'MeshRenderSnapshot.js'],['World daylight',W+'daylight.js'],['World facade',W+'maps/map-facade-textures.js']];
+ async function probe([label,url]){
+  try{const m=await import(url);report('IMPORT OK '+label);return m}
+  catch(error){
+   report('IMPORT FAIL '+label+' / '+url+' / '+String(error));
+   try{const r=await fetch(url,{signal:controller.signal,cache:'no-store'});report('HTTP '+label+' '+r.status+' / '+r.headers.get('content-type'))}
+   catch(e){report('HTTP FAIL '+label+' / '+String(e))}
+   throw error;
+  }
+ }
+ const results=await Promise.allSettled(modules.map(probe));
+ const failed=results.map((r,i)=>r.status==='rejected'?modules[i][0]:null).filter(Boolean);
+ if(failed.length)throw Error('Module imports failed: '+failed.join(', '));
+ const [{openMvtSnapshot},{xyzAt},{prepareMvtBuildInput},{createMapBuildSteps},{createMapCoordinates},{createRenderer},{createMeshGeometry,createMeshRenderSnapshot},{createDaylightController},{createMapFacadeTextureLayer,prepareFacadeImageMetadata}]=results.map(r=>r.value);
  if(disposed)return;renderSnapshot=createMeshRenderSnapshot;
  report('共通World・Engineモジュール読込 OK');
  const lat=35.78444,lon=139.90061,{x,y}=xyzAt(lat,lon);
@@ -45,7 +57,8 @@ async function run(){
  report('未対応内訳 '+JSON.stringify(reasons));
  const instance=await createRenderer('A',{profile:'mesh',settings:{background:{color:'#c0d6c5'},fog:{enabled:false,mode:'linear',color:'#c0d6c5',start:1000,end:2200}}});
  if(disposed){instance.dispose();return}renderer=instance;await renderer.initialize({canvas});if(disposed)return;
- const environment=createWorldEnvironment({latitude:lat,longitude:lon});environment.setGuides(false);environment.setMinutes(720);detach=environment.attach(renderer);
+ // Geometry-only preview: use shared daylight without star catalog JSON module.
+ const daylight=createDaylightController(lat,lon);daylight.setMinutes(720);daylight.apply(renderer);
  facades=createMapFacadeTextureLayer(renderer);await prepareFacadeImageMetadata();if(disposed)return;
  report('Engine A 初期化 OK');
  const steps=createMapBuildSteps(input.map,{halfSize:half,timeBatched:true,splitPreparation:true});
